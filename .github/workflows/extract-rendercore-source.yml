@@ -1,0 +1,32 @@
+name: Extract RenderCore source
+on:
+  push:
+    branches:
+      - rendercore-0.25.0-dev
+    paths:
+      - "RenderCore-0.24.0-dev-source (1).zip"
+permissions:
+  contents: write
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout working branch
+        uses: actions/checkout@v4
+        with:
+          ref: rendercore-0.25.0-dev
+          persist-credentials: true
+      - name: Extract source archive
+        run: |
+          unzip -q "RenderCore-0.24.0-dev-source (1).zip" -d .
+          test -f "RenderCore-0.24.0-dev/build.gradle"
+          test -d "RenderCore-0.24.0-dev/src/main/java"
+      - name: Commit extracted source
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "RenderCore-0.24.0-dev"
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: extract RenderCore 0.24.0 source"
+            git push
+          fi
