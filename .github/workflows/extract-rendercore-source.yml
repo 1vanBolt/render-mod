@@ -3,6 +3,8 @@ on:
   push:
     branches:
       - rendercore-0.25.0-dev
+    paths:
+      - "RenderCore-0.24.0-dev-source (1).zip"
 permissions:
   contents: write
 jobs:
@@ -16,6 +18,7 @@ jobs:
           persist-credentials: true
       - name: Extract source archive
         run: |
+          rm -rf "RenderCore-0.24.0-dev"
           unzip -q "RenderCore-0.24.0-dev-source (1).zip" -d .
           test -f "RenderCore-0.24.0-dev/build.gradle"
           test -d "RenderCore-0.24.0-dev/src/main/java"
