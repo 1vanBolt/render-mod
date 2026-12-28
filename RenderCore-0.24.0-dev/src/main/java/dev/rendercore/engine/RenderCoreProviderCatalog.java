@@ -90,6 +90,8 @@ public final class RenderCoreProviderCatalog {
 
     private record ExternalBackend(String id, String name, RendererApi api, ProviderStatus status, String reason)
             implements RendererBackendProvider {
+        /** Compatibility backends still receive OpenGL commands from Minecraft/LWJGL. */
+        @Override public RendererCommandApi commandApi() { return RendererCommandApi.OPENGL; }
         @Override public ProviderInfo info() { return new ProviderInfo(id, name, status, reason); }
         @Override public boolean ownsPresentation() { return status == ProviderStatus.EXTERNAL_PRESENT; }
         @Override public boolean supportsShaderPacks() { return true; }
