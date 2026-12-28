@@ -1,0 +1,51 @@
+name: RenderCore build
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "RenderCore-0.24.0-dev/**"
+      - ".github/workflows/rendercore-build.yml"
+  push:
+    branches:
+      - rendercore-0.25.0-dev
+    paths:
+      - "RenderCore-0.24.0-dev/**"
+      - ".github/workflows/rendercore-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build RenderCore
+        working-directory: RenderCore-0.24.0-dev
+        run: gradle build --no-daemon --stacktrace
+
+      - name: Upload build artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendercore-0.25.0-dev
+          path: |
+            RenderCore-0.24.0-dev/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
