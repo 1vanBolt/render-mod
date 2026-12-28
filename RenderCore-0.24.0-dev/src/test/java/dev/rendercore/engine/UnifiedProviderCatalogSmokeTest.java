@@ -19,6 +19,14 @@ public final class UnifiedProviderCatalogSmokeTest {
                 "GGTU FG must be classified as frame generation");
         require(catalog.backends().find("apirender.dx12").orElseThrow().info().status() == ProviderStatus.EXTERNAL_PRESENT,
                 "APIRender presence must be represented as externally managed");
+        RendererBackendProvider apirender = catalog.backends().find("apirender.dx12").orElseThrow();
+        require(apirender.commandApi() == RendererCommandApi.OPENGL,
+                "APIRender must expose the OpenGL command API to Minecraft");
+        require(apirender.api() == RendererApi.DIRECT3D12,
+                "APIRender DX12 provider must report Direct3D 12 as its GPU execution API");
+        RendererBackendProvider apirenderVk = catalog.backends().find("apirender.vulkan").orElseThrow();
+        require(apirenderVk.commandApi() == RendererCommandApi.OPENGL && apirenderVk.api() == RendererApi.VULKAN,
+                "APIRender Vulkan must keep OpenGL commands separate from Vulkan execution");
         require(catalog.upscalers().find("rendercore.fsr1").orElseThrow().info().isAvailable(),
                 "Built-in FSR1 spatial provider must be available");
         require(catalog.upscalers().find("ggtu.temporal").orElseThrow().info().status() == ProviderStatus.EXTERNAL_PRESENT,
