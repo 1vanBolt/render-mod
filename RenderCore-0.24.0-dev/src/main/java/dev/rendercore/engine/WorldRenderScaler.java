@@ -1,0 +1,378 @@
+package dev.rendercore.engine;
+
+import com.mojang.blaze3d.pipeline.MainTarget;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import dev.rendercore.RenderCore;
+import dev.rendercore.config.RenderCoreConfig;
+import dev.rendercore.config.UpscalerMode;
+import dev.rendercore.logging.RenderCoreLog;
+import dev.rendercore.temporal.TemporalColorHistory;
+import dev.rendercore.temporal.TemporalFrameTracker;
+import dev.rendercore.temporal.TemporalInputMonitor;
+import dev.rendercore.temporal.TemporalReconstruction;
+import dev.rendercore.accessor.MinecraftMainRenderTargetAccess;
+import net.minecraft.client.Minecraft;
+import net.neoforged.fml.ModList;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
+
+/**
+ * First live RenderCore world-scaling backend for Minecraft 1.21.1.
+ *
+ * The world pass is rendered into a lower-resolution MainTarget. The original
+ * Minecraft target is restored and receives a filtered color blit before the
+ * regular GUI/HUD rendering continues at native resolution.
+ *
+ * The target swap is intentionally scoped to GameRenderer.renderLevel only.
+ * If setup/compositing fails, the original target is restored and scaling is
+ * disabled for the rest of the session (fail-closed).
+ */
+public final class WorldRenderScaler {
+    private static final String[] CONFLICTING_SCALERS = {
+            "renderscale", "resolutioncontrol", "resolutioncontrolplus",
+            "resolutioncontrolplusplus", "superresolution"
+    };
+
+    private static MainTarget worldTarget;
+    private static RenderTarget frameOutputTarget;
+    private static boolean active;
+    private static boolean failedClosed;
+    private static boolean loggedFirstFrame;
+    private static boolean warnedConflict;
+    private static int targetWidth = -1;
+    private static int targetHeight = -1;
+    private static int targetScale = -1;
+
+    private WorldRenderScaler() {
+    }
+
+    /** Called at GameRenderer.renderLevel HEAD. */
+    public static void beginWorldPass() {
+        Minecraft minecraft = Minecraft.getInstance();
+        RenderCoreConfig config = RenderCoreConfig.get();
+        int scale = config.getRenderScale();
+
+        if (!config.isEnabled() || minecraft.level == null || scale >= 100
+                || (config.getUpscalerMode() == UpscalerMode.NATIVE && !config.isTemporalReconstructionEnabled())) {
+            GpuPassTimer.updatePipeline("NATIVE / UPSCALER INACTIVE");
+            if (active) endWorldPass();
+            // Keep auxiliary outline rendering at native resolution when the world pass is native.
+            if (minecraft.level != null) {
+                RenderTarget nativeTarget = minecraft.getMainRenderTarget();
+                if (nativeTarget != null) {
+                    resizeEntityOutlineTarget(minecraft, nativeTarget.width, nativeTarget.height);
+                }
+            }
+            // Explicitly returning to native mode permits a later retry after a transient failure.
+            if (!config.isEnabled() || scale >= 100 || config.getUpscalerMode() == UpscalerMode.NATIVE) {
+                failedClosed = false;
+            }
+            return;
+        }
+        if (failedClosed) {
+            GpuPassTimer.updatePipeline("INACTIVE / SCALER FAILED CLOSED");
+            return;
+        }
+        if (hasConflictingScaler()) {
+            GpuPassTimer.updatePipeline("INACTIVE / OTHER SCALER DETECTED");
+            if (!warnedConflict) {
+                warnedConflict = true;
+                RenderCoreLog.warn("World scaling skipped: another resolution-scaling mod is loaded. Native rendering remains active.");
+            }
+            return;
+        }
+
+        RenderTarget output = minecraft.getMainRenderTarget();
+        if (output == null || output.width < 1 || output.height < 1) return;
+
+        // If a previous callback was interrupted, first put Minecraft back on its native target.
+        if (output == worldTarget && frameOutputTarget != null) {
+            restoreMainTarget(minecraft, frameOutputTarget);
+            output = frameOutputTarget;
+            active = false;
+        }
+
+        int width = scaledDimension(output.width, scale);
+        int height = scaledDimension(output.height, scale);
+
+        try {
+            if (worldTarget == null) {
+                worldTarget = new MainTarget(width, height);
+                targetWidth = width;
+                targetHeight = height;
+                targetScale = scale;
+                RenderCoreLog.info("World target allocated | native=" + output.width + "x" + output.height
+                        + " | scaled=" + width + "x" + height + " | scale=" + scale + "%");
+            } else if (width != targetWidth || height != targetHeight) {
+                worldTarget.resize(width, height, true);
+                targetWidth = width;
+                targetHeight = height;
+                targetScale = scale;
+                RenderCoreLog.info("World target resized | native=" + output.width + "x" + output.height
+                        + " | scaled=" + width + "x" + height + " | scale=" + scale + "%");
+            } else if (scale != targetScale) {
+                targetScale = scale;
+            }
+
+            // Preserve the entity-outline auxiliary target at the same resolution as the world pass.
+            resizeEntityOutlineTarget(minecraft, width, height);
+
+            // Preserve a stencil-capable target if a shader/mod enabled stencil on the main target.
+            if (output.isStencilEnabled() && !worldTarget.isStencilEnabled()) {
+                worldTarget.enableStencil();
+            }
+
+            frameOutputTarget = output;
+            ((MinecraftMainRenderTargetAccess) minecraft).rendercore$setMainRenderTarget(worldTarget);
+            worldTarget.setFilterMode(GL11.GL_LINEAR);
+            worldTarget.bindWrite(true);
+            active = true;
+
+            if (!loggedFirstFrame) {
+                loggedFirstFrame = true;
+                RenderCore.LOGGER.info("Live world scaling active: {}x{} -> {}x{} ({}%); GUI/HUD stays native.",
+                        output.width, output.height, width, height, scale);
+                RenderCoreLog.info("Live world scaling active | native=" + output.width + "x" + output.height
+                        + " | world=" + width + "x" + height + " | scale=" + scale
+                        + "% | requested-upscaler=" + config.getUpscalerMode() + " | guiHud=native");
+            }
+
+        } catch (RuntimeException exception) {
+            failAndRestore(minecraft, output, "Could not prepare the scaled world target", exception);
+        }
+    }
+
+    /** Rebinds the scaled world target before the first-person hand is drawn. */
+    public static void bindWorldTargetForHand() {
+        if (!active || worldTarget == null) return;
+        try {
+            worldTarget.bindWrite(true);
+        } catch (RuntimeException exception) {
+            Minecraft minecraft = Minecraft.getInstance();
+            failAndRestore(minecraft, frameOutputTarget, "Could not rebind the scaled target before hand rendering", exception);
+        }
+    }
+
+    /** Called at GameRenderer.renderLevel RETURN. */
+    public static void endWorldPass() {
+        if (!active) return;
+
+        Minecraft minecraft = Minecraft.getInstance();
+        RenderTarget output = frameOutputTarget;
+        active = false;
+        if (output == null || worldTarget == null) {
+            failedClosed = true;
+            RenderCoreLog.error("World scaling lost its output target; disabling scaling for this session.", null);
+            return;
+        }
+
+        try {
+            // Store the completed scaled world color+depth before the temporal/spatial composite.
+            TemporalInputMonitor.captureFrameHistory(worldTarget);
+            // Restore Minecraft's native target first; compositors write into this target.
+            restoreMainTarget(minecraft, output);
+            output.bindWrite(true);
+            RenderCoreConfig config = RenderCoreConfig.get();
+            boolean composited = false;
+            if (config.isTemporalReconstructionEnabled()) {
+                TemporalFrameTracker.Snapshot temporalSnapshot = TemporalInputMonitor.snapshot();
+                composited = TemporalReconstruction.blit(worldTarget, output, temporalSnapshot,
+                        TemporalColorHistory.previousTextureIdForLatestCapture(),
+                        TemporalColorHistory.previousDepthTextureIdForLatestCapture(),
+                        config.getTemporalHistoryWeight(), 10, config.isTemporalStabilityGuardEnabled(),
+                        config.getMotionVectorDebugMode(), config.isTemporalOpticalFlowEnabled());
+            }
+            if (!composited) {
+                composited = SpatialUpscaler.blit(worldTarget, output,
+                        config.getUpscalerMode(), config.getSharpeningMode(),
+                        config.getSharpness(), config.getRcasDenoise());
+            }
+            if (!composited) {
+                composited = blitLinearFallback(worldTarget, output);
+                if (composited) {
+                    RenderCoreLog.warn("Temporal/spatial shader pass unavailable for this frame; completed a direct GPU blit to the native output target.");
+                } else {
+                    throw new IllegalStateException("All world compositors failed; native output target was not updated");
+                }
+            }
+        } catch (RuntimeException exception) {
+            failedClosed = true;
+            RenderCore.LOGGER.error("RenderCore world upscaling failed; restoring native rendering.", exception);
+            RenderCoreLog.error("World upscaling/composite failed; native rendering restored and scaling disabled for this session.", exception);
+            try {
+                restoreMainTarget(minecraft, output);
+                output.bindWrite(true);
+                resizeEntityOutlineTarget(minecraft, output.width, output.height);
+            } catch (RuntimeException restoreException) {
+                RenderCoreLog.error("Failed to restore Minecraft's original render target after a composite error.", restoreException);
+            }
+        } finally {
+            frameOutputTarget = null;
+        }
+    }
+
+
+    /**
+     * Last-resort compositor that copies the completed world target directly into
+     * Minecraft's native target. Unlike RenderTarget.blitToScreen(), this explicitly
+     * targets the game's main FBO, so the subsequent HUD/GUI pass stays on the same
+     * output surface. Color is filtered linearly; depth and compatible stencil
+     * attachments are copied with nearest sampling.
+     */
+    private static boolean blitLinearFallback(RenderTarget source, RenderTarget output) {
+        if (source == null || output == null || source.width <= 0 || source.height <= 0
+                || output.width <= 0 || output.height <= 0) return false;
+
+        int oldReadFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int oldDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        int oldReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
+        int oldDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
+        boolean oldScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+        try {
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, output.frameBufferId);
+            GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
+            GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
+
+            int readStatus = GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER);
+            int drawStatus = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
+            if (readStatus != GL30.GL_FRAMEBUFFER_COMPLETE || drawStatus != GL30.GL_FRAMEBUFFER_COMPLETE) {
+                RenderCoreLog.error("Direct compositor rejected incomplete framebuffer(s) | read=0x"
+                        + Integer.toHexString(readStatus) + " | draw=0x" + Integer.toHexString(drawStatus), null);
+                return false;
+            }
+
+            GL30.glBlitFramebuffer(0, 0, source.width, source.height,
+                    0, 0, output.width, output.height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
+            int colorError = GL11.glGetError();
+            if (colorError != GL11.GL_NO_ERROR) {
+                RenderCoreLog.error("Direct color blit failed with OpenGL error 0x" + Integer.toHexString(colorError), null);
+                return false;
+            }
+
+            // Keep the native depth buffer coherent for later render stages. The two
+            // Minecraft MainTargets use the same depth format in the supported path.
+            GL30.glBlitFramebuffer(0, 0, source.width, source.height,
+                    0, 0, output.width, output.height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+            int depthError = GL11.glGetError();
+            if (depthError != GL11.GL_NO_ERROR) {
+                RenderCoreLog.warn("Direct compositor copied color but skipped depth due to OpenGL error 0x"
+                        + Integer.toHexString(depthError) + ". HUD/GUI output remains valid.");
+            }
+
+            boolean stencilRequired = source.isStencilEnabled() && output.isStencilEnabled();
+            boolean stencilCopied = false;
+            if (stencilRequired) {
+                GL30.glBlitFramebuffer(0, 0, source.width, source.height,
+                        0, 0, output.width, output.height, GL11.GL_STENCIL_BUFFER_BIT, GL11.GL_NEAREST);
+                int stencilError = GL11.glGetError();
+                stencilCopied = stencilError == GL11.GL_NO_ERROR;
+                if (!stencilCopied) {
+                    RenderCoreLog.warn("Direct compositor copied color but skipped stencil due to OpenGL error 0x"
+                            + Integer.toHexString(stencilError) + ".");
+                }
+            }
+            RenderCoreLog.info("Direct native-target blit complete | source=" + source.width + "x" + source.height
+                    + " | output=" + output.width + "x" + output.height + " | color=linear | depth="
+                    + (depthError == GL11.GL_NO_ERROR ? "copied" : "skipped")
+                    + " | stencil=" + (stencilRequired ? (stencilCopied ? "copied" : "skipped") : "not-required"));
+            return true;
+        } catch (RuntimeException exception) {
+            RenderCoreLog.error("Direct GPU blit fallback failed.", exception);
+            return false;
+        } finally {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
+            GL11.glReadBuffer(oldReadBuffer);
+            GL11.glDrawBuffer(oldDrawBuffer);
+            if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            else GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        }
+    }
+
+    /** A compact status string for diagnostics and logs. */
+    public static String status() {
+        if (failedClosed) return "disabled after render error";
+        if (active) return "active";
+        if (worldTarget != null) return "ready " + targetWidth + "x" + targetHeight + " @ " + targetScale + "%";
+        return "waiting";
+    }
+
+    /** Releases GPU resources if the client renderer is closing. */
+    public static void close() {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (worldTarget != null && frameOutputTarget != null
+                && (active || minecraft.getMainRenderTarget() == worldTarget)) {
+            restoreMainTarget(minecraft, frameOutputTarget);
+            try {
+                frameOutputTarget.bindWrite(true);
+            } catch (RuntimeException exception) {
+                RenderCoreLog.error("Could not bind the native output target while closing the world scaler.", exception);
+            }
+            active = false;
+            frameOutputTarget = null;
+        }
+        try {
+            TemporalColorHistory.close();
+            TemporalReconstruction.close();
+        } catch (RuntimeException exception) {
+            RenderCoreLog.error("Failed to release temporal reconstruction resources cleanly.", exception);
+        }
+        try {
+            SpatialUpscaler.close();
+        } catch (RuntimeException exception) {
+            RenderCoreLog.error("Failed to release spatial upscaler GPU resources cleanly.", exception);
+        }
+        if (worldTarget != null) {
+            try {
+                worldTarget.destroyBuffers();
+            } catch (RuntimeException exception) {
+                RenderCoreLog.error("Failed to release the scaled world target cleanly.", exception);
+            }
+        }
+        worldTarget = null;
+        targetWidth = targetHeight = targetScale = -1;
+    }
+
+    private static int scaledDimension(int nativeSize, int scale) {
+        return Math.max(1, Math.round(nativeSize * Math.max(25, Math.min(100, scale)) / 100.0f));
+    }
+
+    private static void resizeEntityOutlineTarget(Minecraft minecraft, int width, int height) {
+        RenderTarget outlineTarget = minecraft.levelRenderer.entityTarget();
+        if (outlineTarget != null && outlineTarget != minecraft.getMainRenderTarget()
+                && (outlineTarget.width != width || outlineTarget.height != height)) {
+            outlineTarget.resize(width, height, true);
+            RenderCoreLog.debug("Entity-outline target resized | " + width + "x" + height, true);
+        }
+    }
+
+    private static void restoreMainTarget(Minecraft minecraft, RenderTarget output) {
+        ((MinecraftMainRenderTargetAccess) minecraft).rendercore$setMainRenderTarget(output);
+    }
+
+    private static boolean hasConflictingScaler() {
+        for (String id : CONFLICTING_SCALERS) {
+            if (ModList.get().isLoaded(id)) return true;
+        }
+        return false;
+    }
+
+    private static void failAndRestore(Minecraft minecraft, RenderTarget output, String reason, RuntimeException exception) {
+        failedClosed = true;
+        active = false;
+        if (output != null) {
+            try {
+                restoreMainTarget(minecraft, output);
+                output.bindWrite(true);
+                resizeEntityOutlineTarget(minecraft, output.width, output.height);
+            } catch (RuntimeException restoreException) {
+                exception.addSuppressed(restoreException);
+            }
+        }
+        frameOutputTarget = null;
+        RenderCore.LOGGER.error("{}; native rendering remains selected.", reason, exception);
+        RenderCoreLog.error(reason + "; scaling disabled for this session and native render target restored where possible.", exception);
+    }
+}

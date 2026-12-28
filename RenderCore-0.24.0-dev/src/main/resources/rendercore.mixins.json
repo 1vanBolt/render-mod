@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.rendercore.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "dev.rendercore.nativebackend.RenderCoreMixinPlugin",
+  "client": [
+    "MinecraftMainRenderTargetAccessor",
+    "GameRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
