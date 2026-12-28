@@ -3,8 +3,6 @@ on:
   push:
     branches:
       - rendercore-0.25.0-dev
-    paths:
-      - "RenderCore-0.24.0-dev-source (1).zip"
 permissions:
   contents: write
 jobs:
