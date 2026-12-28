@@ -19,7 +19,7 @@ jobs:
       - name: Extract source archive
         run: |
           rm -rf "RenderCore-0.24.0-dev"
-          unzip -q "RenderCore-0.24.0-dev-source (1).zip" -d .
+          unzip -o -q "RenderCore-0.24.0-dev-source (1).zip" -d .
           test -f "RenderCore-0.24.0-dev/build.gradle"
           test -d "RenderCore-0.24.0-dev/src/main/java"
       - name: Commit extracted source
