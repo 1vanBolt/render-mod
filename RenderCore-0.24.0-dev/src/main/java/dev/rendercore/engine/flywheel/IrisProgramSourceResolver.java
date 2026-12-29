@@ -46,10 +46,10 @@ public final class IrisProgramSourceResolver {
     }
 
     static ProgramId selectProgramId(FlywheelProgramRole role, boolean shadowPass) {
-        if (shadowPass) return ProgramId.Shadow;
-        return switch (role) {
+        return switch (FlywheelIrisProgramMapping.select(role, shadowPass)) {
+            case SHADOW -> ProgramId.Shadow;
             case BLOCK -> ProgramId.Block;
-            case CRUMBLING -> ProgramId.DamagedBlock;
+            case DAMAGED_BLOCK -> ProgramId.DamagedBlock;
         };
     }
 
