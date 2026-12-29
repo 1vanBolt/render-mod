@@ -2,6 +2,7 @@ package dev.rendercore.engine.flywheel;
 
 import io.github.douira.glsl_transformer.ast.node.Version;
 import io.github.douira.glsl_transformer.ast.query.RootSupplier;
+import io.github.douira.glsl_transformer.ast.transform.JobParameters;
 import io.github.douira.glsl_transformer.ast.transform.SingleASTTransformer;
 
 import java.util.LinkedHashMap;
@@ -63,7 +64,7 @@ public final class FlywheelVertexBuiltinRewriter {
         }
         int version = Integer.parseInt(versionMatcher.group(1));
 
-        SingleASTTransformer<Void> transformer = new SingleASTTransformer<>();
+        SingleASTTransformer<JobParameters> transformer = new SingleASTTransformer<>();
         transformer.setRootSupplier(RootSupplier.PREFIX_UNORDERED_ED_EXACT);
         transformer.getLexer().version = Version.fromNumber(version);
         transformer.setTransformation((tree, root) -> root.indexBuildSession(() ->
