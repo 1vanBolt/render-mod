@@ -147,3 +147,13 @@ tasks.register('nativeRendererBackendSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('nativeRendererBackendSmokeTest')
 }
+
+tasks.register('glStateRestoreSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.GlStateRestoreSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('glStateRestoreSmokeTest')
+}
