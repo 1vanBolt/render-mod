@@ -549,3 +549,13 @@ The world color compositor scales a lower-resolution world target into the nativ
 - This separates CPU-side monitor/session state from GPU-resource ownership and prevents stale camera samples or one-time capability-log flags surviving a renderer teardown/reinitialization.
 - Commits: `3aa534a` (monitor reset), `3b15298` (shutdown wiring).
 - Build/runtime status: latest code requires a fresh CI build; no Minecraft runtime validation has been performed.
+
+
+## 31. Preserve target recovery handle after failed restoration (2026-12-29)
+
+- Hardened `WorldRenderScaler` exceptional-exit recovery: `frameOutputTarget` is no longer unconditionally cleared when restoring Minecraft's native target reference or binding its framebuffer fails.
+- A failed restoration now retains the original native-target handle so the next world frame or `GameRenderer.close()` can retry before the scaled target is destroyed.
+- The next `beginWorldPass()` also clears stale recovery handles when Minecraft already points to a different/non-scaled main target, while still invalidating temporal history when it actually recovers a leaked world-target swap.
+- This closes a teardown hazard where an exceptional compositor/renderer exit could leave Minecraft referencing `worldTarget`, after which shutdown might destroy that target while it remained installed as the main target.
+- Commits: `7a61865` (retain handle across failure), `1b07d4f` (missing-output guard).
+- Build/runtime status: latest code requires a fresh CI build; no Minecraft runtime validation has been performed.
