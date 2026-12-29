@@ -302,29 +302,35 @@ public final class WorldRenderScaler {
     /** Releases GPU resources if the client renderer is closing. */
     public static void close() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (worldTarget != null && frameOutputTarget != null
-                && (active || minecraft.getMainRenderTarget() == worldTarget)) {
-            restoreMainTarget(minecraft, frameOutputTarget);
+        if (worldTarget != null && frameOutputTarget != null) {
             try {
-                frameOutputTarget.bindWrite(true);
+                if (active || minecraft.getMainRenderTarget() == worldTarget) {
+                    restoreMainTarget(minecraft, frameOutputTarget);
+                    frameOutputTarget.bindWrite(true);
+                }
             } catch (RuntimeException exception) {
-                RenderCoreLog.error("Could not bind the native output target while closing the world scaler.", exception);
+                RenderCoreLog.error("Could not restore the native output target while closing the world scaler.", exception);
             }
-            active = false;
-            frameOutputTarget = null;
         }
+
+        // Every owner is closed independently. A failure in one GL subsystem must not
+        // prevent the remaining query pools, temporal passes, or render targets from
+        // releasing their resources.
         try {
-            // Temporal-only pipelines can allocate timer queries without ever initializing SpatialUpscaler.
-            // Release the query pools here rather than relying on SpatialUpscaler.close() to own them.
+            // Temporal-only pipelines can allocate timer queries without initializing SpatialUpscaler.
             GpuPassTimer.close();
         } catch (RuntimeException exception) {
             RenderCoreLog.error("Failed to release GPU pass timer queries cleanly.", exception);
         }
         try {
             TemporalColorHistory.close();
+        } catch (RuntimeException exception) {
+            RenderCoreLog.error("Failed to release temporal color-history resources cleanly.", exception);
+        }
+        try {
             TemporalReconstruction.close();
         } catch (RuntimeException exception) {
-            RenderCoreLog.error("Failed to release temporal reconstruction resources cleanly.", exception);
+            RenderCoreLog.error("Failed to release temporal reconstruction and motion-pass resources cleanly.", exception);
         }
         try {
             SpatialUpscaler.close();
@@ -338,7 +344,13 @@ public final class WorldRenderScaler {
                 RenderCoreLog.error("Failed to release the scaled world target cleanly.", exception);
             }
         }
+
         worldTarget = null;
+        frameOutputTarget = null;
+        active = false;
+        failedClosed = false;
+        loggedFirstFrame = false;
+        warnedConflict = false;
         targetWidth = targetHeight = targetScale = -1;
     }
 
