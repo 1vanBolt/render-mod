@@ -143,6 +143,7 @@ public final class RenderCoreClientEvents {
     /** Releases client-owned diagnostic GPU resources before the OpenGL context is destroyed. */
     public static void close() {
         TARGET_PROBE.release();
+        TemporalInputMonitor.close();
         LEDGER.clear();
         previousFrameStartNanos = 0L;
         nextLogNanos = 0L;
