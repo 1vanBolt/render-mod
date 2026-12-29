@@ -24,6 +24,8 @@ public final class TemporalMatrixUtilsSmokeTest {
         assertMatrixNear(identity(), identityCheck, 1.0e-5f, "current VP inverse");
         assertMatrixNear(projection, matrices.previousViewProjection(), 1.0e-5f, "previous VP");
 
+        verifyCameraReprojection(matrices, currentViewProjection, projection);
+
         tracker.record(sample(1_033_333_334L, 40.0, identity, projection));
         require(!tracker.snapshot().metadataHistoryValid(), "teleport must invalidate temporal history");
         require(TemporalMatrixUtils.build(tracker.snapshot()) == null,
@@ -40,6 +42,71 @@ public final class TemporalMatrixUtilsSmokeTest {
         require(TemporalMatrixUtils.invert(new float[16]) == null,
                 "singular view-projection matrices must fail closed");
         System.out.println("TemporalMatrixUtilsSmokeTest: PASS");
+    }
+
+    /**
+     * Exercises the exact convention used by the GPU pass:
+     * current depth -> inverse current VP -> world -> previous VP.
+     * A camera translated one world unit to the right must move a static
+     * world point one unit left in current clip space and reproject it back
+     * to its previous-frame UV/depth.
+     */
+    private static void verifyCameraReprojection(TemporalMatrixUtils.Bundle matrices,
+                                                 float[] currentViewProjection,
+                                                 float[] previousViewProjection) {
+        float[] world = {0.0f, 0.0f, -5.0f, 1.0f};
+        float[] currentClip = transform(currentViewProjection, world);
+        float currentDepth = (currentClip[2] / currentClip[3]) * 0.5f + 0.5f;
+        float[] currentClipFromDepth = {
+                currentClip[0] / currentClip[3],
+                currentClip[1] / currentClip[3],
+                currentDepth * 2.0f - 1.0f,
+                1.0f
+        };
+        float[] reconstructedWorld = transform(matrices.inverseCurrentViewProjection(), currentClipFromDepth);
+        divideByW(reconstructedWorld);
+        assertVectorNear(world, reconstructedWorld, 1.0e-4f, "depth unprojection");
+
+        float[] previousClip = transform(matrices.previousViewProjection(), reconstructedWorld);
+        divideByW(previousClip);
+        float expectedPreviousU = previousClip[0] * 0.5f + 0.5f;
+        float expectedPreviousV = previousClip[1] * 0.5f + 0.5f;
+        float currentU = currentClip[0] / currentClip[3] * 0.5f + 0.5f;
+        float currentV = currentClip[1] / currentClip[3] * 0.5f + 0.5f;
+        require(expectedPreviousU > currentU,
+                "rightward camera translation should produce positive previousUV-currentUV X motion");
+        require(Math.abs(expectedPreviousV - currentV) < 1.0e-5f,
+                "horizontal camera translation must not introduce vertical reprojection motion");
+        require(expectedPreviousU >= 0.0f && expectedPreviousU <= 1.0f
+                        && expectedPreviousV >= 0.0f && expectedPreviousV <= 1.0f,
+                "reprojected static point should remain inside the previous frame");
+        require(Math.abs(previousClip[2] * 0.5f + 0.5f - 0.9809809f) < 0.01f,
+                "previous depth should follow conventional OpenGL [0,1] mapping");
+    }
+
+    /** Multiplies a column-major 4x4 matrix by a column vector. */
+    private static float[] transform(float[] matrix, float[] vector) {
+        float[] result = new float[4];
+        for (int row = 0; row < 4; row++) {
+            for (int column = 0; column < 4; column++) {
+                result[row] += matrix[column * 4 + row] * vector[column];
+            }
+        }
+        return result;
+    }
+
+    private static void divideByW(float[] vector) {
+        require(Math.abs(vector[3]) > 1.0e-7f, "homogeneous coordinate W must be non-zero");
+        float inverseW = 1.0f / vector[3];
+        for (int i = 0; i < 4; i++) vector[i] *= inverseW;
+    }
+
+    private static void assertVectorNear(float[] expected, float[] actual, float tolerance, String label) {
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(expected[i] - actual[i]) > tolerance) {
+                throw new AssertionError(label + " differs at " + i + ": expected=" + expected[i] + ", actual=" + actual[i]);
+            }
+        }
     }
 
     private static TemporalFrameTracker.FrameSample sample(long time, double cameraX, float[] view, float[] projection) {
