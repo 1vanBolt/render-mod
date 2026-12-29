@@ -9,7 +9,8 @@
     "LevelRendererPostChainAccessor",
     "GameRendererMixin",
     "FlywheelFlwProgramsMixin",
-    "FlywheelPipelineCompilerMixin"
+    "FlywheelPipelineCompilerMixin",
+    "IrisRenderingPipelineAccessorMixin"
   ],
   "injectors": {
     "defaultRequire": 1
