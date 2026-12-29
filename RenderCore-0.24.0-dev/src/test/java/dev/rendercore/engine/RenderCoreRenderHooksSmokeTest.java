@@ -26,8 +26,7 @@ public final class RenderCoreRenderHooksSmokeTest {
         }
         require(duplicateRejected, "duplicate IDs must be rejected case-insensitively");
 
-        RenderCoreRenderContext context = new RenderCoreRenderContext(
-                1L, null, null, 1920, 1080, 1440, 810, 75);
+        RenderCoreRenderContext context = createContext(1L, 1920, 1080, 1440, 810, 75);
         RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.WORLD_PASS_BEGIN, context);
         RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.BEFORE_COMPOSITE, context);
 
@@ -48,13 +47,35 @@ public final class RenderCoreRenderHooksSmokeTest {
 
         boolean invalidScaleRejected = false;
         try {
-            new RenderCoreRenderContext(2L, null, null, 1, 1, 1, 1, 101);
+            createContext(2L, 1, 1, 1, 1, 101);
         } catch (IllegalArgumentException expected) {
             invalidScaleRejected = true;
         }
         require(invalidScaleRejected, "invalid render scale must be rejected");
 
         System.out.println("RenderCoreRenderHooksSmokeTest: PASS");
+    }
+
+    /**
+     * Construct the context reflectively so this dependency-light test does not need
+     * Minecraft's RenderTarget type on its compile classpath. The test runtime still
+     * supplies Minecraft through NeoForge's test runtime classpath.
+     */
+    private static RenderCoreRenderContext createContext(
+            long frameIndex, int nativeWidth, int nativeHeight,
+            int worldWidth, int worldHeight, int scale) {
+        try {
+            for (var constructor : RenderCoreRenderContext.class.getDeclaredConstructors()) {
+                if (constructor.getParameterCount() == 8) {
+                    return (RenderCoreRenderContext) constructor.newInstance(
+                            frameIndex, null, null, nativeWidth, nativeHeight,
+                            worldWidth, worldHeight, scale);
+                }
+            }
+            throw new AssertionError("RenderCoreRenderContext canonical constructor not found");
+        } catch (ReflectiveOperationException failure) {
+            throw new AssertionError("Could not construct RenderCoreRenderContext", failure);
+        }
     }
 
     private static void require(boolean condition, String message) {
