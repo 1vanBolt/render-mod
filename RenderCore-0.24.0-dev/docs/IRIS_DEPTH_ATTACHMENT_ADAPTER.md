@@ -49,3 +49,12 @@ CI does not validate mixin application, private-field access in the running clie
 8. Verify Iris-owned framebuffers reference the currently active Minecraft main depth texture.
 
 Any missing hook or failed reflective check must preserve native rendering.
+
+## Upstream source cross-check (2026-12-29)
+
+The adapter's private-field and method assumptions were rechecked against the public Iris `1.21.1` source branch:
+
+- [Iris RenderTargets.java](https://github.com/IrisShaders/Iris/blob/1.21.1/common/src/main/java/net/irisshaders/iris/targets/RenderTargets.java): confirms the exact six-argument `boolean resizeIfNeeded(...)` signature, private `currentDepthTexture` and `cachedDepthBufferVersion` fields, and that depth reattachment is gated by a version change. When that gate opens, Iris updates the cached texture/version and reattaches depth on owned framebuffers.
+- [Iris DHCompatInternal.java](https://github.com/IrisShaders/Iris/blob/1.21.1/common/src/main/java/net/irisshaders/iris/compat/dh/DHCompatInternal.java): confirms `void reconnectDHTextures(int)`, private `storedDepthTex`, and the `storedDepthTex != depthTex` guard before DH terrain/water/generic framebuffer attachments are restored.
+
+This confirms that the current mixin target names, method signatures and shadowed field name match the upstream 1.21.1 source inspected. It also confirms why invalidating `storedDepthTex` is necessary after Iris reattaches its owned framebuffers. This is a source cross-check only: it does not prove that the mixins apply successfully in the user's exact Iris/NeoForge jar or that the GL attachments are correct at runtime.
