@@ -187,10 +187,18 @@ public final class DepthAttachmentUpscaler {
     }
 
     private static void closeGlResources() {
-        if (program != 0) glDeleteProgram(program);
-        if (vertexArray != 0) glDeleteVertexArrays(vertexArray);
-        if (sampler != 0) glDeleteSamplers(sampler);
+        int oldProgram = program;
+        int oldVertexArray = vertexArray;
+        int oldSampler = sampler;
         program = vertexArray = sampler = 0;
+        initialized = false;
+        failed = false;
+
+        GlResourceCleanup cleanup = new GlResourceCleanup();
+        if (oldProgram != 0) cleanup.attempt(() -> glDeleteProgram(oldProgram));
+        if (oldVertexArray != 0) cleanup.attempt(() -> glDeleteVertexArrays(oldVertexArray));
+        if (oldSampler != 0) cleanup.attempt(() -> glDeleteSamplers(oldSampler));
+        cleanup.finish();
     }
 
     private static final class GlState implements AutoCloseable {
