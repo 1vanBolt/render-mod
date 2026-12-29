@@ -275,7 +275,7 @@ public final class WorldRenderScaler {
 
         // Keep restoration steps independent: resizing a post chain can itself fail
         // after RenderTarget.resize() has rebound framebuffer 0.
-        boolean nativeTargetRestored = output == null;
+        boolean nativeTargetRestored = output == null && minecraft.getMainRenderTarget() != worldTarget;
         if (output != null) {
             try {
                 restoreMainTarget(minecraft, output);
