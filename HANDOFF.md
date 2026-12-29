@@ -727,7 +727,6 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 ### Scope clarifications
 - The target HBM stack is NTM Decentralized Edition + its Space addon only. NTM Continuum, Continuum Space and Golem Core are out of scope.
 - Colorwheel is installed and remains in the compatibility target.
-- The user explicitly asked to leave ScalableLux and its compatibility mod out of scope: do not inspect, modify, recommend removal, or bring them into RenderCore discussions unless the user asks.
 
 ### Runtime truth
 - No current CI result proves actual Minecraft runtime behavior, shader correctness, GUI compatibility, GPU performance, or safe GL-context teardown.
