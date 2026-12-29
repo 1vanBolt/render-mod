@@ -31,6 +31,17 @@ This is a compatibility design, not a claim that the user's current modpack is a
 - Colorwheel's indirect backend is a substantially deeper path: GPU transforms, compute culling, depth pyramid, indirect command generation, and separate shadow handling. It also reserves ten SSBO binding points in the inspected implementation.
 - The inspected source branches are not byte-for-byte proof of the exact Flywheel 1.0.7-48 and Iris 1.8.14 beta binaries. Runtime ABI compatibility remains unverified.
 
+### Iris bridge baseline gap — explicit gate
+
+The inspected IrisFLW NeoForge branch and Colorwheel 1.21.1 branch both declare Iris 1.8.8 and Sodium 0.6.13 in their build configuration. The target environment uses Iris 1.8.14-beta.1 and Sodium 0.8.15. Iris' 1.8.14-beta.1 release notes explicitly state that the release updates to Sodium 0.8.
+
+This is a meaningful integration-baseline gap, not evidence that the APIs definitely broke. It means:
+1. Do not treat successful compilation against Iris 1.8.8 / Sodium 0.6.13 as proof of compatibility with the target stack.
+2. Re-audit exact Iris pipeline classes, constructors, accessors, lifecycle methods, shader-program creation and shadow hooks against Iris 1.8.14-beta.1.
+3. Re-check Sodium-owned renderer hooks and class origins against Sodium 0.8.15.
+4. Keep every Iris-dependent mixin/version adapter disabled until its exact target descriptors and injection points pass validation.
+5. The Colorwheel/IrisFLW implementations remain architectural references only; no direct binary compatibility claim is made.
+
 ## Non-negotiable invariants
 
 1. Ordinary RenderCore OpenGL rendering works when Iris is absent.
