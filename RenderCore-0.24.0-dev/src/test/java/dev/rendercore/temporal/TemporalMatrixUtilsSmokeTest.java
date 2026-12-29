@@ -80,7 +80,7 @@ public final class TemporalMatrixUtilsSmokeTest {
         require(expectedPreviousU >= 0.0f && expectedPreviousU <= 1.0f
                         && expectedPreviousV >= 0.0f && expectedPreviousV <= 1.0f,
                 "reprojected static point should remain inside the previous frame");
-        require(Math.abs(previousClip[2] * 0.5f + 0.5f - 0.9809809f) < 0.01f,
+        require(Math.abs(previousClip[2] * 0.5f + 0.5f - 0.980098f) < 1.0e-4f,
                 "previous depth should follow conventional OpenGL [0,1] mapping");
     }
 
