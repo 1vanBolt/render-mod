@@ -30,6 +30,13 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.endsWith(".FlywheelPipelineCompilerMixin")) {
             return isFlywheelIrisRuntimePresent();
         }
+        if (mixinClassName.endsWith(".IrisRenderingPipelineAccessorMixin")) {
+            ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+            ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
+            return isFlywheelIrisRuntimePresent()
+                    && hasField(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
+                            "resolver", "Lnet/irisshaders/iris/shaderpack/programs/ProgramFallbackResolver;");
+        }
         return true;
     }
 
@@ -61,6 +68,21 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                     method.name.equals(methodName)
                             && method.desc.equals(descriptor)
                             && (((method.access & Opcodes.ACC_STATIC) != 0) == requireStatic));
+        } catch (IOException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private static boolean hasField(ClassLoader loader, String className,
+                                    String fieldName, String descriptor) {
+        String resourceName = className.replace('.', '/') + ".class";
+        try (InputStream input = loader.getResourceAsStream(resourceName)) {
+            if (input == null) return false;
+            ClassNode node = new ClassNode();
+            new ClassReader(input).accept(node,
+                    ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            return node.fields.stream().anyMatch(field ->
+                    field.name.equals(fieldName) && field.desc.equals(descriptor));
         } catch (IOException | RuntimeException | LinkageError ignored) {
             return false;
         }
