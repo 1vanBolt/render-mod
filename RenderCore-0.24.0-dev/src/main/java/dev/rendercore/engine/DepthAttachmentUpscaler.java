@@ -181,9 +181,12 @@ public final class DepthAttachmentUpscaler {
             return;
         }
         RenderSystem.assertOnRenderThread();
-        closeGlResources();
-        initialized = false;
-        failed = false;
+        try {
+            closeGlResources();
+        } finally {
+            initialized = false;
+            failed = false;
+        }
     }
 
     private static void closeGlResources() {
@@ -192,7 +195,6 @@ public final class DepthAttachmentUpscaler {
         int oldSampler = sampler;
         program = vertexArray = sampler = 0;
         initialized = false;
-        failed = false;
 
         GlResourceCleanup cleanup = new GlResourceCleanup();
         if (oldProgram != 0) cleanup.attempt(() -> glDeleteProgram(oldProgram));
