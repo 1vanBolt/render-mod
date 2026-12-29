@@ -24,13 +24,17 @@ public final class TemporalFrameTrackerSmokeTest {
         require(!tracker.snapshot().metadataHistoryValid(), "resize must invalidate history");
         require(tracker.snapshot().resetReason().contains("resized"), "resize reset reason must be clear");
 
-        tracker.record(frame(1_050_000_001L, 1280, 720, "minecraft:the_nether", 0.3, 64, 0, 3, 0));
+        tracker.record(frameWithProjection(1_050_000_001L, 1280, 720, "minecraft:overworld", 0.3, 64, 0, 3, 0, 0x33L));
+        require(tracker.snapshot().resetReason().contains("projection"),
+                "projection/FOV changes must invalidate temporal history without a resize");
+
+        tracker.record(frame(1_066_666_668L, 1280, 720, "minecraft:the_nether", 0.4, 64, 0, 4, 0));
         require(tracker.snapshot().resetReason().contains("dimension"), "dimension change must invalidate history");
 
-        tracker.record(frame(1_600_000_002L, 1280, 720, "minecraft:the_nether", 0.4, 64, 0, 4, 0));
+        tracker.record(frame(1_600_000_002L, 1280, 720, "minecraft:the_nether", 0.5, 64, 0, 5, 0));
         require(tracker.snapshot().resetReason().contains("timing"), "large frame gap must invalidate history");
 
-        tracker.record(frame(1_616_000_000L, 1280, 720, "minecraft:the_nether", 30, 64, 0, 5, 0));
+        tracker.record(frame(1_616_000_000L, 1280, 720, "minecraft:the_nether", 30, 64, 0, 6, 0));
         require(tracker.snapshot().resetReason().contains("camera cut"), "teleport must invalidate history");
 
         float[] matrix = new float[16];
@@ -51,6 +55,14 @@ public final class TemporalFrameTrackerSmokeTest {
                                                            double x, double y, double z, float yaw, float pitch) {
         return new TemporalFrameTracker.FrameSample(nanos, width, height, dimension,
                 x, y, z, yaw, pitch, 11, 12, 1, 0x11L, 0x22L,
+                new float[16], new float[16]);
+    }
+
+    private static TemporalFrameTracker.FrameSample frameWithProjection(long nanos, int width, int height, String dimension,
+                                                                         double x, double y, double z, float yaw, float pitch,
+                                                                         long projectionHash) {
+        return new TemporalFrameTracker.FrameSample(nanos, width, height, dimension,
+                x, y, z, yaw, pitch, 11, 12, 1, 0x11L, projectionHash,
                 new float[16], new float[16]);
     }
 
