@@ -1,0 +1,59 @@
+package dev.rendercore.engine.flywheel;
+
+import dev.rendercore.mixin.IrisRenderingPipelineAccessorMixin;
+import net.irisshaders.iris.Iris;
+import net.irisshaders.iris.api.v0.IrisApi;
+import net.irisshaders.iris.pipeline.IrisRenderingPipeline;
+import net.irisshaders.iris.pipeline.WorldRenderingPipeline;
+import net.irisshaders.iris.shaderpack.loading.ProgramId;
+import net.irisshaders.iris.shaderpack.programs.ProgramFallbackResolver;
+import net.irisshaders.iris.shaderpack.programs.ProgramSource;
+
+import java.util.Optional;
+
+/**
+ * Resolves the active shaderpack's world program corresponding to a Flywheel draw role.
+ *
+ * <p>This only selects the shaderpack source. Vertex-source adaptation, Iris shader
+ * construction, and GL program binding are separate stages and are not performed here.</p>
+ */
+public final class IrisProgramSourceResolver {
+    private IrisProgramSourceResolver() {
+    }
+
+    public static Optional<ResolvedProgram> resolve(FlywheelProgramRole role, boolean shadowPass) {
+        if (role == null) return Optional.empty();
+        if (!IrisApi.getInstance().isShaderPackInUse()) return Optional.empty();
+
+        try {
+            WorldRenderingPipeline activePipeline = Iris.getPipelineManager().getPipelineNullable();
+            if (!(activePipeline instanceof IrisRenderingPipeline irisPipeline)) {
+                return Optional.empty();
+            }
+
+            ProgramId programId = selectProgramId(role, shadowPass);
+            ProgramFallbackResolver resolver =
+                    ((IrisRenderingPipelineAccessorMixin) irisPipeline).rendercore$getProgramResolver();
+            return resolver.resolve(programId)
+                    .map(source -> new ResolvedProgram(programId, source, shadowPass));
+        } catch (LinkageError | RuntimeException exception) {
+            return Optional.empty();
+        }
+    }
+
+    static ProgramId selectProgramId(FlywheelProgramRole role, boolean shadowPass) {
+        if (shadowPass) return ProgramId.Shadow;
+        return switch (role) {
+            case BLOCK -> ProgramId.Block;
+            case CRUMBLING -> ProgramId.DamagedBlock;
+        };
+    }
+
+    public record ResolvedProgram(ProgramId programId, ProgramSource source, boolean shadowPass) {
+        public ResolvedProgram {
+            if (programId == null || source == null) {
+                throw new IllegalArgumentException("Resolved Iris program requires an ID and source");
+            }
+        }
+    }
+}
