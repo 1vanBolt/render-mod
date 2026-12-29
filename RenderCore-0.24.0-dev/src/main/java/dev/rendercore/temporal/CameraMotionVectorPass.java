@@ -181,6 +181,10 @@ public final class CameraMotionVectorPass {
         int vertex = compileShader(GL_VERTEX_SHADER, VERTEX_SHADER, label + " vertex");
         int fragment = 0;
         int linkedProgram = glCreateProgram();
+        if (linkedProgram == 0) {
+            glDeleteShader(vertex);
+            throw new IllegalStateException(label + " program allocation returned id 0");
+        }
         try {
             fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource, label + " fragment");
             glAttachShader(linkedProgram, vertex);
@@ -200,6 +204,9 @@ public final class CameraMotionVectorPass {
 
     private static int compileShader(int type, String source, String label) {
         int shader = glCreateShader(type);
+        if (shader == 0) {
+            throw new IllegalStateException(label + " shader allocation returned id 0");
+        }
         glShaderSource(shader, source);
         glCompileShader(shader);
         if (glGetShaderi(shader, GL_COMPILE_STATUS) == GL_FALSE) {
