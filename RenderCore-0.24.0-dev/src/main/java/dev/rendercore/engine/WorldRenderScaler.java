@@ -113,7 +113,6 @@ public final class WorldRenderScaler {
             return;
         }
         warnedTransparencyFallback = false;
-        warnedDepthCopyFailure = false;
 
         int width = scaledDimension(output.width, scale);
         int height = scaledDimension(output.height, scale);
@@ -488,6 +487,7 @@ public final class WorldRenderScaler {
         loggedFirstFrame = false;
         warnedConflict = false;
         warnedTransparencyFallback = false;
+        warnedDepthCopyFailure = false;
         targetWidth = targetHeight = targetScale = -1;
     }
 
