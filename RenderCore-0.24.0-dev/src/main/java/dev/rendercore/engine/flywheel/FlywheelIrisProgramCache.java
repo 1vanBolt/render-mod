@@ -21,6 +21,7 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
     private final Runnable unregisterInvalidator;
     private long observedReloadGeneration;
     private long observedInvalidationGeneration;
+    private long observedIrisPipelineGeneration;
     private final AtomicBoolean generationDirty = new AtomicBoolean();
     private volatile boolean closed;
 
@@ -29,6 +30,7 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
         FlywheelIrisBridgeLifecycle.Snapshot snapshot = FlywheelIrisBridgeLifecycle.snapshot();
         observedReloadGeneration = snapshot.programReloadGeneration();
         observedInvalidationGeneration = snapshot.compilerInvalidationGeneration();
+        observedIrisPipelineGeneration = snapshot.irisPipelineGeneration();
         unregisterInvalidator = FlywheelIrisBridgeLifecycle.registerProgramInvalidator(this::invalidateFromLifecycle);
     }
 
@@ -63,12 +65,14 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
         boolean dirty = generationDirty.getAndSet(false);
         FlywheelIrisBridgeLifecycle.Snapshot snapshot = FlywheelIrisBridgeLifecycle.snapshot();
         if (!dirty && snapshot.programReloadGeneration() == observedReloadGeneration
-                && snapshot.compilerInvalidationGeneration() == observedInvalidationGeneration) {
+                && snapshot.compilerInvalidationGeneration() == observedInvalidationGeneration
+                && snapshot.irisPipelineGeneration() == observedIrisPipelineGeneration) {
             return;
         }
         clearEntries();
         observedReloadGeneration = snapshot.programReloadGeneration();
         observedInvalidationGeneration = snapshot.compilerInvalidationGeneration();
+        observedIrisPipelineGeneration = snapshot.irisPipelineGeneration();
     }
 
     private void invalidateFromLifecycle() {
