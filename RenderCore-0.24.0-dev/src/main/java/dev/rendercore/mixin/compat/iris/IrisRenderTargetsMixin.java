@@ -28,4 +28,16 @@ public abstract class IrisRenderTargetsMixin {
         IrisDepthAttachmentCompat.onRenderTargetsResize(this,
                 newDepthBufferVersion, newDepthTextureId);
     }
+
+    @Inject(method = "resizeIfNeeded", at = @At("RETURN"), require = 0, remap = false)
+    private void rendercore$confirmDepthAttachmentResize(
+            int newDepthBufferVersion,
+            int newDepthTextureId,
+            int newWidth,
+            int newHeight,
+            @Coerce Object newDepthFormat,
+            @Coerce Object packDirectives,
+            CallbackInfoReturnable<Boolean> callbackInfo) {
+        IrisDepthAttachmentCompat.afterRenderTargetsResize();
+    }
 }
