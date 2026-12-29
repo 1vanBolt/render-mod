@@ -559,3 +559,10 @@ The world color compositor scales a lower-resolution world target into the nativ
 - This closes a teardown hazard where an exceptional compositor/renderer exit could leave Minecraft referencing `worldTarget`, after which shutdown might destroy that target while it remained installed as the main target.
 - Commits: `7a61865` (retain handle across failure), `1b07d4f` (missing-output guard).
 - Build/runtime status: latest code requires a fresh CI build; no Minecraft runtime validation has been performed.
+
+
+### 31a. Setup-failure recovery handle
+
+- Applied the same retained-native-target rule to `failAndRestore()`. A failure while the newly swapped world target is being bound can occur after Minecraft's main-target reference has changed; if restoration then also fails, the original output handle must survive for shutdown/next-frame retry.
+- Commit: `6242675`.
+- This is a follow-up to section 31, not a separate runtime claim.
