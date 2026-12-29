@@ -173,6 +173,13 @@ Inspected Iris source at commit f8d7bea2ab82d21737e7aa8e4b2fb3a429078106 (the 1.
 - RenderCore currently calls endWorldPass() from GameRenderer.renderLevel RETURN. That RETURN and Iris's TAIL are both end-of-method injection points; their execution order must be verified rather than assumed. If RenderCore restores/upscales first, Iris may process the native-resolution output using a converter allocated for scaled dimensions. If Iris runs first, it processes the scaled target before RenderCore upscales.
 - Default Iris color space is SRGB and both Iris converter implementations return early for SRGB, so this risk is conditional on a non-SRGB setting (DCI_P3, DISPLAY_P3, REC2020 or ADOBE_RGB). Treat as a medium-priority compatibility edge case, not a proven default-path bug.
 
+### Sodium 0.8.15 main world-target path (positive finding)
+
+Inspected the 1.21.1 tag mc1.21.1-0.8.15 (commit 8cd84c26d1c06a5816e9c6656945882a2e13f0a3):
+- Sodium's LevelRendererMixin overwrites LevelRenderer.renderSectionLayer() and delegates terrain drawing to SodiumWorldRenderer.drawChunkLayer() inside RenderDevice.enterManagedCode()/exitManagedCode().
+- SodiumWorldRenderer.drawChunkLayer() dispatches the current solid/cutout/translucent layer to RenderSectionManager. The inspected path does not independently bind a replacement Minecraft main framebuffer; it executes under the RenderType state established by LevelRenderer.
+- This supports the expectation that RenderCore's active main-target swap is visible to Sodium's normal terrain draw path. It is not a full Sodium compatibility proof: inspect translucent/depth-copy paths, entity/block-entity rendering, clouds/weather, and mod callbacks that may bind separate targets.
+
 ### Sable sub-level rendering path (initial source audit)
 
 Inspected Sable source revision ddc665e57b83abfeccce861f45530af7939ff2d9:
