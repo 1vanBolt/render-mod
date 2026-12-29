@@ -167,6 +167,11 @@ public final class DepthAttachmentUpscaler {
         glDisable(GL_FRAMEBUFFER_SRGB);
         glDisable(GL_RASTERIZER_DISCARD);
         glDisable(GL_POLYGON_OFFSET_FILL);
+        // Multisample coverage can suppress fragments even when depth testing is forced to ALWAYS.
+        // The resolve must write every destination pixel.
+        glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+        glDisable(GL_SAMPLE_COVERAGE);
+        glDisable(GL_SAMPLE_MASK);
     }
 
     public static void close() {
@@ -191,7 +196,8 @@ public final class DepthAttachmentUpscaler {
     private static final class GlState implements AutoCloseable {
         private static final int[] CAPABILITIES = {
                 GL_BLEND, GL_DEPTH_TEST, GL_CULL_FACE, GL_SCISSOR_TEST,
-                GL_STENCIL_TEST, GL_FRAMEBUFFER_SRGB, GL_RASTERIZER_DISCARD, GL_POLYGON_OFFSET_FILL
+                GL_STENCIL_TEST, GL_FRAMEBUFFER_SRGB, GL_RASTERIZER_DISCARD, GL_POLYGON_OFFSET_FILL,
+                GL_SAMPLE_ALPHA_TO_COVERAGE, GL_SAMPLE_COVERAGE, GL_SAMPLE_MASK
         };
 
         private final boolean[] enabled = new boolean[CAPABILITIES.length];
