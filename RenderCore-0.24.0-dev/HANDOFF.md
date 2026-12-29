@@ -93,3 +93,4 @@ Never describe CI success as a successful Minecraft runtime test.
 - CI and source checks do not replace runtime validation in the user's Minecraft 1.21.1 OpenGL modpack. Do not mark Iris/MakeUp, DH, Create, HBM/NTM or GUI compatibility as runtime-verified until tested in-game.
 - `RenderCoreConfig` persists `dynamicResolutionTargetFps` and `dynamicResolutionMinScale`; render-scale changes must re-normalize the minimum scale against the configured base.
 - Sodium's RenderCore page exposes the Dynamic Resolution toggle, target FPS and minimum-scale controls; keep all three bound to the persisted config settings.
+- Dynamic Resolution eligibility also excludes the vanilla Fabulous transparency PostChain path: RenderCore intentionally renders that path at native resolution because its passes retain captured main-target references. Keep the controller suspended there, and cover every eligibility blocker in the smoke test.

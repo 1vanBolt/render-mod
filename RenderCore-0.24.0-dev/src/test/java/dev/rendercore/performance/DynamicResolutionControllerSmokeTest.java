@@ -8,6 +8,7 @@ public final class DynamicResolutionControllerSmokeTest {
         cooldown();
         clampsAndInvalidConfig();
         disabledAndReset();
+        eligibilityGuards();
         System.out.println("DynamicResolutionControllerSmokeTest passed");
     }
 
@@ -81,6 +82,19 @@ public final class DynamicResolutionControllerSmokeTest {
         controller.configure(true, 75, 50, 60);
         controller.recordFrameNanos(30_000_000L);
         require(controller.getState() == DynamicResolutionController.State.WARMING_UP, "disabled reset restarts warm-up");
+    }
+
+    private static void eligibilityGuards() {
+        require(DynamicResolutionEligibility.isAvailable(true, true, true, true),
+                "all world-scaler prerequisites permit dynamic resolution");
+        require(!DynamicResolutionEligibility.isAvailable(false, true, true, true),
+                "failed-closed scaler blocks dynamic resolution");
+        require(!DynamicResolutionEligibility.isAvailable(true, false, true, true),
+                "conflicting scaler blocks dynamic resolution");
+        require(!DynamicResolutionEligibility.isAvailable(true, true, false, true),
+                "unverified Iris/DH attachments block dynamic resolution");
+        require(!DynamicResolutionEligibility.isAvailable(true, true, true, false),
+                "vanilla transparency chain blocks dynamic resolution");
     }
 
     private static DynamicResolutionController newController() {

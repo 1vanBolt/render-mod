@@ -7,6 +7,7 @@ import dev.rendercore.config.RenderCoreConfig;
 import dev.rendercore.config.UpscalerMode;
 import dev.rendercore.compat.iris.IrisDepthAttachmentCompat;
 import dev.rendercore.logging.RenderCoreLog;
+import dev.rendercore.performance.DynamicResolutionEligibility;
 import dev.rendercore.performance.DynamicResolutionRuntime;
 import dev.rendercore.temporal.TemporalColorHistory;
 import dev.rendercore.temporal.TemporalFrameTracker;
@@ -58,11 +59,19 @@ public final class WorldRenderScaler {
     /**
      * Whether the live world scaler can currently consume a dynamic scale.
      * Keep the controller at its configured base while another scaler owns the
-     * target, an earlier render failure disabled scaling, or Iris is not ready.
+     * target, an earlier render failure disabled scaling, Iris is not ready,
+     * or vanilla Fabulous transparency owns a captured main-target chain.
      */
     public static boolean isDynamicResolutionAvailable() {
-        return !failedClosed && !hasConflictingScaler()
-                && !IrisDepthAttachmentCompat.shouldSkipWorldScaling();
+        Minecraft minecraft = Minecraft.getInstance();
+        boolean transparencyChainActive = minecraft.level != null
+                && ((LevelRendererPostChainAccess) minecraft.levelRenderer)
+                        .rendercore$getTransparencyChain() != null;
+        return DynamicResolutionEligibility.isAvailable(
+                !failedClosed,
+                !hasConflictingScaler(),
+                !IrisDepthAttachmentCompat.shouldSkipWorldScaling(),
+                !transparencyChainActive);
     }
 
     /** Called at GameRenderer.renderLevel HEAD. */
