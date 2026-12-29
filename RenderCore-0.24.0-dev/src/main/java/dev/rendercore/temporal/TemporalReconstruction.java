@@ -172,9 +172,21 @@ public final class TemporalReconstruction {
         } catch (IOException | RuntimeException exception) {
             failed = true;
             lastStatus = "temporal shader/runtime failure; spatial fallback active";
-            closeGlResources();
-            CameraMotionVectorPass.close();
-            OpticalFlowPass.close();
+            try {
+                closeGlResources();
+            } catch (RuntimeException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
+            try {
+                CameraMotionVectorPass.close();
+            } catch (RuntimeException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
+            try {
+                OpticalFlowPass.close();
+            } catch (RuntimeException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
             RenderCore.LOGGER.error("RenderCore temporal reconstruction failed; falling back to spatial upscaling.", exception);
             RenderCoreLog.error("Temporal reconstruction failed; spatial upscaler fallback selected.", exception);
             return false;
