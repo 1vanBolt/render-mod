@@ -50,7 +50,7 @@ It does NOT currently create a DX12 device, prove JNI initialization, or prove M
 - Repo: https://github.com/1vanBolt/render-mod
 - Active branch: `rendercore-0.25.0-dev`
 - Open PR #1: https://github.com/1vanBolt/render-mod/pull/1 (title: Rendercore 0.25.0 dev), base `main`, unmerged.
-- Latest known PR head at handoff creation: `6625a3a7f024f2d6448eaadbb3a43aced97a0909`.
+- Latest known branch/PR head before this update: `97752b3ef7c3c1623b09a858e192ada46b8e0ac5`.
 - Source tree: `RenderCore-0.24.0-dev/`; original source archive retained in repo.
 - Workflow: `.github/workflows/rendercore-build.yml`; Gradle 8.10.2, Java 21, `gradle build --no-daemon --stacktrace`, uploads `build/libs/*.jar` for 14 days.
 - **Never modify `main` or merge PR #1 without explicit user approval and meaningful Minecraft testing.** Work on the active branch.
@@ -96,7 +96,7 @@ Do not claim temporal capture is fixed in-game until a user test/log confirms su
 ## 9. CI state at handoff creation
 
 Latest known commit: `6625a3a7f024f2d6448eaadbb3a43aced97a0909`.
-GitHub Actions run #36, ID `52419866932`: completed successfully; build and artifact upload passed. Run #35 also passed. CI proves compilation/artifact upload only, not Minecraft runtime, shaders, native DX12 or mod compatibility.
+GitHub Actions run #36, ID `52419866932`: completed successfully; build and artifact upload passed. Runs #37 (`52420444794`, `6ab6107`) and #38 (`52420521451`, `3be2d3b`) also passed. CI proves compilation/artifact upload only, not Minecraft runtime, shaders, native DX12 or mod compatibility.
 
 ### Follow-up shutdown cleanup audit (2026-12-29)
 - `WorldRenderScaler.close()` now attempts restoration separately and closes GPU timer queries, temporal color history, temporal reconstruction/motion passes, spatial upscaler and world target independently. A failure in one owner no longer skips the later owners.
@@ -130,3 +130,36 @@ Do not drift into unrelated optimization/cosmetic refactoring while correctness 
 - Never claim a feature works merely because it compiles.
 - Communicate in concise Russian; distinguish proven bugs from defensive hardening.
 - Do not merge PR #1 or modify `main` without explicit approval.
+
+
+## 12. Render-target swap audit — transparency pipeline finding (2026-12-29)
+
+### Confirmed source-level behavior
+
+- RenderCore's WorldRenderScaler.beginWorldPass() stores the current Minecraft.mainRenderTarget, then swaps Minecraft.mainRenderTarget to its lower-resolution worldTarget for the duration of GameRenderer.renderLevel(). It explicitly resizes only LevelRenderer.entityTarget() (the entity-outline target).
+- In Minecraft 1.21.1, LevelRenderer.entityTarget() maps to the entity-outline framebuffer, not the general entity color target. The separate transparency pipeline exposes translucentTarget, itemEntityTarget, particlesTarget, weatherTarget and cloudsTarget.
+- Vanilla LevelRenderer.initTransparency() constructs a PostChain using the then-current minecraft.getMainRenderTarget(), resizes the chain to window dimensions, and stores its five temporary targets.
+- Vanilla PostChain stores its constructor's screen target in a final screenTarget field. The special minecraft:main identifier resolves to that stored reference, not dynamically to Minecraft.getMainRenderTarget().
+- LevelRenderer.renderLevel() renders transparent geometry, particles, clouds and weather into those auxiliary targets and calls transparencyChain.process(). After processing it binds the current minecraft.getMainRenderTarget() again. Therefore, when RenderCore has swapped the main target, the transparency chain's captured main output and the currently swapped world target can diverge.
+- Vanilla LevelRenderer.resize(width,height) resizes the transparency PostChain when it exists; RenderCore's per-frame target swap does not currently update/rebind that chain or its temporary targets.
+
+### Impact / confidence
+
+This is a HIGH-priority integration risk, conditional on the Fabulous/transparency PostChain being active. It is not yet a demonstrated in-game regression. In that mode, the vanilla transparency pipeline can continue targeting the original native-resolution RenderTarget while RenderCore expects the scaled worldTarget to contain the complete world image. Transparent terrain, particles, clouds and weather may therefore be composited outside the scaled world image or at mismatched dimensions, then be omitted/overwritten by RenderCore's final upscale. Confirm with a runtime test before calling it a user-visible bug.
+
+Do not attempt a quick per-frame PostChain recreation. It owns GL resources and captures its screen target; a correct fix needs an explicit target lifecycle/integration strategy, preserving native-resolution GUI and avoiding repeated framebuffer reallocations. Investigate how Iris/Sodium replace or manage the Fabulous transparency path before choosing an implementation.
+
+### Evidence references
+
+- Minecraft 1.21.1 LevelRenderer mappings: https://mappings.dev/1.21.1/net/minecraft/client/renderer/LevelRenderer.html
+- NeoForge 1.21.1 LevelRenderer API (target fields/getters and resize/initTransparency methods): https://aldak.netlify.app/javadoc/1.21.1-21.1.x/net/minecraft/client/renderer/levelrenderer
+- Source inspection used for vanilla LevelRenderer.initTransparency(), LevelRenderer.renderLevel(), LevelRenderer.resize(), and PostChain.screenTarget/process/getRenderTarget(): https://github.com/Yeet-Masta/MCP-1.21/blob/d10c4f0e18a68975e9a540d54821303725c58f4b/src/main/java/net/minecraft/client/renderer/LevelRenderer.java and https://github.com/Yeet-Masta/MCP-1.21/blob/d10c4f0e18a68975e9a540d54821303725c58f4b/src/main/java/net/minecraft/client/renderer/PostChain.java
+- RenderCore implementation reviewed: RenderCore-0.24.0-dev/src/main/java/dev/rendercore/engine/WorldRenderScaler.java, branch rendercore-0.25.0-dev.
+
+### Next checks
+
+1. Inspect exact 1.21.1 NeoForge/Minecraft source and verify the source snapshot's patch-level equivalence before coding.
+2. Trace the vanilla transparency JSON passes and RenderStateShard target bindings.
+3. Inspect Iris/Fabulous compatibility and determine whether Iris bypasses, replaces or mutates this PostChain.
+4. Decide whether to integrate at the PostChain/RenderTarget abstraction level or temporarily gate only the incompatible path with a clearly logged native-resolution fallback.
+5. Separately audit GameRenderer.renderLevel @RETURN: a thrown exception can skip the RETURN injection and leave the main target swapped. Verify a supported exception-safe Mixin wrapping option before changing it.
