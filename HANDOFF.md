@@ -277,3 +277,10 @@ Inspected Sable source revision ddc665e57b83abfeccce861f45530af7939ff2d9:
 ### CI status at this handoff
 
 - Latest documented branch head `011261a603aa4959912516fb2b92b008abd749bc` has a successful GitHub Actions build: run #64, ID `52424662524`, conclusion SUCCESS. Artifact `rendercore-0.25.0-dev` (303,400 bytes) is available until 2027-01-12. This is compilation/CI evidence only, not Minecraft runtime validation.
+
+
+### DH API event evidence refinement
+
+- The DH API Javadoc for `DhApiColorDepthTextureCreatedEvent` explicitly says it fires whenever DH recreates the color and depth textures it renders to; its event parameter reports previous/new texture dimensions. This confirms DH owns size-managed color/depth render resources, but does **not** by itself prove the final composite framebuffer is private or bypasses the currently bound Minecraft target. Reference: https://distant-horizons-f74d0f.gitlab.io/com/seibel/distanthorizons/api/methods/events/abstractEvents/DhApiColorDepthTextureCreatedEvent.html and https://distant-horizons-f74d0f.gitlab.io/com/seibel/distanthorizons/api/methods/events/abstractEvents/DhApiColorDepthTextureCreatedEvent.EventParam.html
+- `DhApiAfterRenderEvent` documents that DH finishes cleaning up its OpenGL state and returns it to Minecraft defaults after the frame. This is useful as a safe post-pass observation point, but it does not certify target routing or that every GL state is restored correctly in every 3.4.1 path. Reference: https://distant-horizons-f74d0f.gitlab.io/com/seibel/distanthorizons/api/methods/events/abstractEvents/DhApiAfterRenderEvent.html
+- Integration implication: a future optional diagnostic can observe DH's resize/pass lifecycle through reflection or a separately compiled optional API adapter. Do not bind RenderCore directly to DH's internal texture IDs, and do not assume the resize event exposes texture/FBO handles; its documented payload only exposes dimensions.
