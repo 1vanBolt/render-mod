@@ -80,7 +80,7 @@ public final class FlywheelVertexBuiltinRewriter {
         mappings.put("gl_MultiTexCoord0", "vec4(flw_vertexTexCoord, 0.0, 1.0)");
         mappings.put("gl_Normal", "flw_vertexNormal");
         mappings.put("gl_Color", "flw_vertexColor");
-        return Map.copyOf(mappings);
+        return java.util.Collections.unmodifiableMap(mappings);
     }
 
     public static String rewriteStandardBuiltins(String irisVertexSource) {
