@@ -1,7 +1,5 @@
 package dev.rendercore.engine.flywheel;
 
-import java.util.Objects;
-
 /**
  * Cheap fail-closed validation for a fully composed Iris/Flywheel vertex shader.
  * This is lexical validation only; the OpenGL driver remains the GLSL semantic validator.
