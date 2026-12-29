@@ -73,10 +73,11 @@ public final class RenderCoreClientEvents {
         if (CONFIG.isFrameLedger() && (nextLogNanos == 0L || now >= nextLogNanos)) {
             FrameLedger.Snapshot snapshot = LEDGER.snapshot();
             if (snapshot.samples() >= 30) {
-                RenderCore.LOGGER.info(
-                        "FrameLedger | avg {:.1f} FPS ({:.2f} ms) | p95 {:.2f} ms | p99 {:.2f} ms | 1% low {:.1f} FPS | max {:.2f} ms | n={}",
+                String frameLedgerSummary = String.format(Locale.ROOT,
+                        "FrameLedger | avg %.1f FPS (%.2f ms) | p95 %.2f ms | p99 %.2f ms | 1%% low %.1f FPS | max %.2f ms | n=%d",
                         snapshot.averageFps(), snapshot.averageMs(), snapshot.p95Ms(),
                         snapshot.p99Ms(), snapshot.onePercentLowFps(), snapshot.maxMs(), snapshot.samples());
+                RenderCore.LOGGER.info("{}", frameLedgerSummary);
                 RenderCoreLog.info(String.format(Locale.ROOT,
                         "FrameLedger | now %.1f FPS (%.2f ms) | recent60 avg %.1f FPS (p95 %.2f ms) | rolling avg %.1f FPS (%.2f ms) | p95 %.2f ms | p99 %.2f ms | 1%% low %.1f FPS | max %.2f ms | samples=%d | window=%.1fs",
                         snapshot.currentFps(), snapshot.currentMs(), snapshot.recentFps(), snapshot.recentP95Ms(),
