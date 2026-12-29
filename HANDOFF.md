@@ -668,3 +668,12 @@ A follow-up source audit found that the direct linear compositor fallback and th
 Both paths now use the shared GlStateRestore sequencer. Read-FBO/read-buffer restoration, draw-FBO/draw-buffer restoration, and scissor enable restoration are independent actions; a failure in one no longer skips the remaining cleanup attempts. The original state values and FBO-specific buffer selections are preserved.
 
 This is defensive GL-state hardening, not a claim that a runtime leak was reproduced. CI must validate the commit; in-game verification remains outstanding.
+
+
+## 38. Preserve the original depth-resolve failure during cleanup
+
+- Source review found that `DepthAttachmentUpscaler.copyScaledDepth()` caught a shader/GL/runtime failure and then called `closeGlResources()` directly inside the catch block.
+- The shared cleanup helper deliberately rethrows aggregated deletion failures. If cleanup itself failed, that secondary exception could escape the pass and replace the original depth-resolve failure, bypassing the intended `false` fallback result and obscuring the primary cause.
+- The failure handler now treats teardown as best-effort, attaches any cleanup exception as suppressed to the original failure, logs the original failure, and returns `false`. The pass remains fail-closed until explicit close/reinitialization.
+- This is an exception-path correction found by source inspection; it does not claim a reproduced driver failure. CI compilation and Minecraft runtime validation are still required.
+- Commit: `796dfd3`.
