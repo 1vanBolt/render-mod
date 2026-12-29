@@ -335,11 +335,14 @@ public final class SpatialUpscaler {
             return;
         }
         RenderSystem.assertOnRenderThread();
-        closeGlResources();
-        initialized = false;
-        failed = false;
-        LOGGED_UNSUPPORTED.clear();
-        LOGGED_ACTIVE.clear();
+        try {
+            closeGlResources();
+        } finally {
+            initialized = false;
+            failed = false;
+            LOGGED_UNSUPPORTED.clear();
+            LOGGED_ACTIVE.clear();
+        }
     }
 
     private static void closeGlResources() {
@@ -355,9 +358,6 @@ public final class SpatialUpscaler {
         vertexArray = sampler = intermediateFramebuffer = intermediateTexture = 0;
         intermediateWidth = intermediateHeight = -1;
         initialized = false;
-        failed = false;
-        LOGGED_UNSUPPORTED.clear();
-        LOGGED_ACTIVE.clear();
 
         GlResourceCleanup cleanup = new GlResourceCleanup();
         if (oldSpatialProgram != 0) cleanup.attempt(() -> glDeleteProgram(oldSpatialProgram));
