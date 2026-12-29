@@ -32,6 +32,8 @@ public final class TemporalMatrixUtilsSmokeTest {
         verifyRotatedCameraReprojection(projection);
         verifyTemporalShaderRejectsNonFiniteSamples();
         verifyOpticalFlowShaderRejectsNonFiniteSamples();
+        verifyCameraMotionShaderRejectsNonFiniteDepthAndProjection();
+        verifyTemporalMotionThresholdsUseInputResolution();
 
         tracker.record(sample(1_033_333_334L, 40.0, identity, projection));
         require(!tracker.snapshot().metadataHistoryValid(), "teleport must invalidate temporal history");
@@ -91,6 +93,38 @@ public final class TemporalMatrixUtilsSmokeTest {
                     "invalid forward/reverse match costs must be rejected");
         } catch (IOException exception) {
             throw new AssertionError("Could not read optical-flow shader resource", exception);
+        }
+    }
+
+    /** Camera reprojection must reject invalid depth and non-finite projected coordinates. */
+    private static void verifyCameraMotionShaderRejectsNonFiniteDepthAndProjection() {
+        String resource = "assets/rendercore/shaders/upscale/camera_motion_vectors.fsh";
+        try (InputStream stream = TemporalMatrixUtilsSmokeTest.class.getClassLoader().getResourceAsStream(resource)) {
+            require(stream != null, "camera motion-vector shader resource must be packaged");
+            String shader = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            require(shader.contains("isnan(value)") && shader.contains("isinf(value)"),
+                    "camera motion-vector shader must define finite-value guards");
+            require(shader.contains("!finiteFloat(currentDepth)"),
+                    "non-finite depth must not enter world-position reconstruction");
+            require(shader.contains("!finiteVec4(worldPosition)") && shader.contains("!finiteVec4(previousClip)"),
+                    "non-finite projected positions must produce invalid vectors");
+        } catch (IOException exception) {
+            throw new AssertionError("Could not read camera motion-vector shader resource", exception);
+        }
+    }
+
+    /** Motion thresholds are measured in source pixels because vectors use source-normalized UVs. */
+    private static void verifyTemporalMotionThresholdsUseInputResolution() {
+        String resource = "assets/rendercore/shaders/upscale/temporal_reproject.fsh";
+        try (InputStream stream = TemporalMatrixUtilsSmokeTest.class.getClassLoader().getResourceAsStream(resource)) {
+            require(stream != null, "temporal reprojection shader resource must be packaged");
+            String shader = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            require(shader.contains("(flowMotion.xy - cameraMotion.xy) * vec2(inputSize)"),
+                    "flow-vs-camera displacement must use source resolution");
+            require(shader.contains("length(motion.xy * vec2(inputSize))"),
+                    "motion rejection must use source-resolution pixel displacement");
+        } catch (IOException exception) {
+            throw new AssertionError("Could not read temporal reprojection shader resource", exception);
         }
     }
 
