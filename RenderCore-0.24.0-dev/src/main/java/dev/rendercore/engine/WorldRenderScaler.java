@@ -435,6 +435,7 @@ public final class WorldRenderScaler {
     }
 
     private static void logPreexistingGlErrors(String stage) {
+        if (!RenderCoreConfig.get().isVerboseDiagnostics()) return;
         String errors = drainGlErrors();
         if (!errors.isEmpty() && !warnedPreexistingGlErrors) {
             warnedPreexistingGlErrors = true;
@@ -443,6 +444,9 @@ public final class WorldRenderScaler {
     }
 
     private static String drainGlErrors() {
+        // glGetError consumes the context-wide error queue shared by every mod.
+        // Only poll it when the user explicitly enables verbose diagnostics.
+        if (!RenderCoreConfig.get().isVerboseDiagnostics()) return "";
         StringBuilder errors = new StringBuilder();
         for (int i = 0; i < 16; i++) {
             int error = GL11.glGetError();
