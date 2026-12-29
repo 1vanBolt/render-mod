@@ -273,6 +273,14 @@ public final class TemporalInputMonitor {
         return "FG: locked | hist " + s.consecutiveFrames() + " | " + flow + " | native object-vectors missing | present --";
     }
 
+    /**
+     * Invalidates both camera metadata and GPU history after an interrupted world pass.
+     * The next successful frames must warm up a fresh, aligned history pair.
+     */
+    public static void invalidateHistory(String reason) {
+        invalidateMissedCapture(reason == null ? "world pass interrupted" : reason);
+    }
+
     public static TemporalFrameTracker.Snapshot snapshot() {
         return TRACKER.snapshot();
     }
