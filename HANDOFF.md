@@ -586,3 +586,12 @@ The world color compositor scales a lower-resolution world target into the nativ
 
 
 - Shutdown follow-up (`b3e814d`): retry the saved framebuffer bind only when Minecraft still references that saved target. If another system has replaced the main target, shutdown no longer binds an obsolete FBO merely because a stale recovery handle remains.
+
+## 32. Restore temporal output FBO draw-buffer selection (2026-12-29)
+
+- `TemporalReconstruction.GlState` now preserves the draw-buffer selection belonging to the temporal output framebuffer itself, in addition to the draw-buffer selection of the framebuffer that was bound before the pass.
+- The temporal resolve explicitly selects `GL_COLOR_ATTACHMENT0`. Because draw-buffer selection is persistent framebuffer-object state, restoring only the previously bound FBO left the output FBO mutated when the two FBOs differed.
+- The state guard now captures the output FBO and its prior `GL_DRAW_BUFFER`, restores that selection while the output FBO is rebound, then restores the caller's original draw FBO and draw-buffer selection.
+- This is a targeted OpenGL state-isolation fix; it does not claim that every modded framebuffer uses a non-default draw buffer, nor that runtime compatibility has been verified.
+- Commit: `76f6681`.
+- Build status: CI run #122 is queued for this commit. Minecraft runtime validation remains outstanding.
