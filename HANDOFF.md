@@ -1,0 +1,124 @@
+# RenderCore — Handoff / Development Context
+
+> Read this file before continuing work. It records the project's purpose, constraints, current state, and next tasks. The live GitHub state takes precedence if this document becomes stale.
+
+## 1. Purpose and architecture
+
+RenderCore targets Minecraft 1.21.1 NeoForge. Long-term goal: a unified renderer integration that can translate Minecraft/LWJGL OpenGL-facing commands into a native GPU backend, with real world rendering on DX12 first and Vulkan later, retaining OpenGL fallback.
+
+This is NOT a frame-capture wrapper. Do not introduce PBO readback, CPU frame copies, shared-memory/IPC frame transport, a second presentation process, or a design that renders the world in OpenGL and merely captures the finished frame for DX12.
+
+Practical user testing priority: stable OpenGL first, then Iris + MakeUp compatibility. Architectural native backend target: DX12, then Vulkan, with OpenGL fallback.
+
+## 2. User goals and compatibility constraints
+
+- Target: Minecraft 1.21.1, NeoForge 21.1.265, Java 21.
+- Do not solve performance by casually removing functional mods. Prefer renderer/config/compatibility fixes.
+- Preserve Sodium/Iris integration and shader compatibility.
+- FancyMenu and JEI are first-class compatibility targets: custom screens, overlays, search widgets, input/focus, mouse and camera interaction. Never assume stock Minecraft UI.
+- Keep Create/Flywheel, Distant Horizons, HBM/NTM and moving/sub-level rendering in mind.
+- Known regression cases:
+  - HBM/NTM Continuum doors have been reported fully transparent.
+  - Sable moving/sub-level visuals (wheels/cart) can disappear while ordinary blocks render. Treat this as a moving-object/sub-level render-path issue, not automatically texture alpha.
+- User prefers large coherent work batches and minimal Minecraft reinstall/retest cycles. CI can run after meaningful commits; request in-game testing at useful checkpoints, not every tiny change.
+- A user message of `+` means continue. Work autonomously where possible.
+
+## 3. Known test machine
+
+Windows 10 22H2; Intel i7-9750H; 32 GB RAM; NVIDIA GTX 1650 4 GB + Intel UHD 630; Prism Launcher; Java 21. Shader preference: MakeUp. Desired balance: restrained shadows/color grading, avoid unnecessary grass/water animation. Do not assume other GPUs/OS are the immediate target; keep capability detection and graceful fallback.
+
+## 4. APIRender research and legal boundary
+
+APIRender was investigated as a possible foundation:
+- Java source is present in the source archive; native C/C++ engine source was NOT supplied.
+- Native binaries seen: `dx12gl.dll`, `dx12gl_vk.dll`, `dx12gl_dx11.dll`. DLLs are binaries, not source.
+- Java bootstrap observed: extracts runtime dependencies/DXC, selects backend DLL, copies it into the Minecraft instance's `dx12gl/`, sets LWJGL OpenGL library configuration and invokes native early init.
+- JNI controls observed include adapter, mode, async/sync, FPS cap, frames ahead, upscaler, frame generation, latency and sharpness.
+- Java world integration touches world rendering, Iris, camera matrices, coordinates, textures and additional render targets.
+- Licensing caution: APIRender Java was identified as LGPL-3.0-only; bundled/vendor DLLs and FidelityFX components have separate terms. FidelityFX terms prohibit reverse engineering/decompilation/disassembly. Do not reverse engineer vendor DLLs or imply Java source access grants rights to native source/binaries. A request to the APIRender author for Java + native source/repository access was prepared; response unknown. Native integration depends on source/licensing clarity or an independently implemented backend.
+
+## 5. Current native bootstrap — do not overclaim
+
+Current branch has architectural preparation: `RendererApi`, `RendererCommandApi`, `NativeRendererBootstrap`, `NativeRendererBackend`, `RenderCoreProviderCatalog`, `RendererBackendProvider`, `RenderPipelineResolver`.
+
+Config: `nativeRendererEnabled` (default false), `nativeRendererBackend` (default OPENGL), `nativeLibraryPath`. Bootstrap checks Windows x64, searches configured/local or packaged native library, validates a PE header, and prepares LWJGL's OpenGL library override.
+
+It does NOT currently create a DX12 device, prove JNI initialization, or prove Minecraft world rendering executes natively on DX12. Native DLLs are not bundled as a working native backend. Never describe this as completed DX12 rendering. A genuine backend needs a documented ABI/command translation path, device/swapchain/resource lifecycle, synchronization, shader/resource compatibility and in-game proof.
+
+## 6. Repository and Git workflow
+
+- Repo: https://github.com/1vanBolt/render-mod
+- Active branch: `rendercore-0.25.0-dev`
+- Open PR #1: https://github.com/1vanBolt/render-mod/pull/1 (title: Rendercore 0.25.0 dev), base `main`, unmerged.
+- Latest known PR head at handoff creation: `6625a3a7f024f2d6448eaadbb3a43aced97a0909`.
+- Source tree: `RenderCore-0.24.0-dev/`; original source archive retained in repo.
+- Workflow: `.github/workflows/rendercore-build.yml`; Gradle 8.10.2, Java 21, `gradle build --no-daemon --stacktrace`, uploads `build/libs/*.jar` for 14 days.
+- **Never modify `main` or merge PR #1 without explicit user approval and meaningful Minecraft testing.** Work on the active branch.
+- Use GitHub tools to inspect/edit files. Read the full current file and relevant callers before editing. Never guess existing contents. Keep commits focused and descriptive.
+- User does not want to manage Git manually; handle commits and CI checks directly where possible.
+
+## 7. Implemented robustness work
+
+These are committed code-audit fixes, not proof that the original FPS/stutter issue is solved.
+
+### Temporal history/capture
+- Split color/depth blits; added packed depth-stencil support for depth24-stencil8 and depth32f-stencil8.
+- Unsupported/unknown depth formats fail closed rather than silently selecting an unsafe fallback.
+- Capture failures release resources and stop repeated failing captures until reset; diagnostics include source/depth format and resolution.
+- Projection hash changes invalidate history (FOV/zoom/projection changes).
+- Missing/stale metadata, missing source target, dimension mismatch and failed capture invalidate tracker and GPU history.
+- Temporal reconstruction restores previous draw-buffer state.
+- Reprojection math tests cover inverse VP, conventional OpenGL depth and combined camera translation/rotation.
+- Motion-vector/optical-flow shaders reject non-finite values.
+- Motion thresholds use source-render-target pixels, not output pixels.
+
+### GL state and allocation safety
+- `CameraMotionVectorPass` and `OpticalFlowPass` save/restore `GL_DRAW_BUFFER` with framebuffer bindings to prevent leaking draw-buffer selection into Minecraft/Sodium/Iris.
+- Spatial upscaler, temporal reconstruction, camera motion vectors and optical flow validate GL object/program/shader allocation IDs and fail safely.
+
+### Resource lifecycle
+- `GpuPassTimer` query pools are explicitly closed from `WorldRenderScaler.close()`, including temporal-only paths.
+- `RenderCoreClientEvents.close()` releases diagnostic `RenderTargetProbe`, clears FrameLedger and resets diagnostic timing state.
+- `GameRendererMixin` invokes that cleanup during renderer shutdown, before main renderer resources are closed.
+
+These were concrete lifecycle/state correctness gaps or defensive hardening. They have not yet been shown to fix reported frame-time spikes.
+
+## 8. Recent runtime evidence
+
+User log showed:
+- Header said `RenderCore 0.24.0-dev`, stack traces included `rendercore@0.25.0-dev` (likely cosmetic hardcoded version string; defer).
+- `TemporalColorHistory.capture()` repeatedly hit `GL_INVALID_OPERATION (0x502)` during framebuffer copies.
+- Temporal captures remained zero; frame generation NOT_READY.
+- FSR1 + CAS spatial upscaling ran; measured costs approx. 0.51 ms EASU and 0.20 ms CAS in that session.
+- Severe frame-time spikes; average FPS alone did not represent the problem.
+Do not claim temporal capture is fixed in-game until a user test/log confirms successful captures.
+
+## 9. CI state at handoff creation
+
+Latest known commit: `6625a3a7f024f2d6448eaadbb3a43aced97a0909`.
+GitHub Actions run #36, ID `52419866932`: completed successfully; build and artifact upload passed. Run #35 also passed. CI proves compilation/artifact upload only, not Minecraft runtime, shaders, native DX12 or mod compatibility.
+
+## 10. Next development priorities
+
+Inspect current source and callers before each change. Continue in this order:
+
+1. Verify shutdown hook correctness: inspect exact `GameRendererMixin` injection point; confirm GL context remains valid and cleanup runs on render/client thread when `RenderCoreClientEvents.close()` releases the probe. Check shutdown/reload edge cases.
+2. Audit lifecycle/context ownership: GL resources across renderer/world reload, duplicate close paths, context loss, allocations before GL context. Prefer idempotent close/reset.
+3. Audit native bootstrap timing: confirm mixin/plugin invocation occurs before LWJGL OpenGL library initialization and before any GL call. Setting the property late cannot replace an already-loaded library.
+4. Audit auxiliary render-pass state restoration: framebuffer, draw/read buffers, viewport, program, VAO, texture/sampler bindings, blend/depth/stencil and active texture. Avoid speculative rewrites.
+5. Improve actionable diagnostics; keep logs bounded, distinguish unsupported capability from allocation/runtime failure, report fail-closed feature disablement.
+6. Plan a deliberate in-game checkpoint after a coherent batch: OpenGL baseline, world rendering, Iris + MakeUp, FancyMenu/JEI input/UI, moving/sub-level visuals, then temporal features. Ask for one grouped test, not repeated installs.
+
+Do not drift into unrelated optimization/cosmetic refactoring while correctness and backend feasibility remain unresolved.
+
+## 11. Rules for the next session
+
+- First read this file, `WORKING_BRANCH.md`, current PR head and latest CI. Live GitHub state wins if stale.
+- State the current concrete task briefly, then continue autonomously.
+- Make changes only for a specific code-level reason; read full affected files/callers/tests.
+- Add tests only when they reliably test behavior. Do not add brittle tests that read Java source files as classpath resources.
+- Inspect GitHub Actions after coherent commits; if failed, inspect logs and fix the real cause.
+- Do not ask user to install every intermediate JAR. Batch runtime verification into checkpoints.
+- Never claim a feature works merely because it compiles.
+- Communicate in concise Russian; distinguish proven bugs from defensive hardening.
+- Do not merge PR #1 or modify `main` without explicit approval.
