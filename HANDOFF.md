@@ -614,3 +614,16 @@ The world color compositor scales a lower-resolution world target into the nativ
 - Allocation cleanup now attempts texture-binding restoration, active-unit restoration, draw-framebuffer restoration, and GL error validation independently through GlStateRestore; a failed restoration is preserved and later failures are attached as suppressed exceptions.
 - This is defensive exception-safety hardening, not evidence of an observed in-game state leak. CI and Minecraft runtime validation are required.
 - Commits: 03b6316 (camera motion-vector allocation), 9cf90a0 (optical-flow allocation).
+
+
+## 35. Failure-isolated GL resource teardown (2026-12-29)
+
+- Added `GlResourceCleanup`, a small best-effort cleanup sequencer. It attempts every registered release, preserves the first runtime failure, and attaches later failures as suppressed exceptions.
+- Applied it to the owned GL objects in DepthAttachmentUpscaler, SpatialUpscaler, TemporalReconstruction, CameraMotionVectorPass, OpticalFlowPass, TemporalColorHistory and GpuPassTimer query pools.
+- Resource IDs/references and dimensions are cleared before issuing GL deletion calls. A failed deletion therefore cannot leave stale IDs in static owners that might be reused after a renderer/resource reload.
+- Temporal reconstruction now closes camera-motion and optical-flow child passes independently, even if its own program/sampler cleanup fails.
+- GPU query-pool cleanup attempts every query deletion and resets timer state even when one deletion reports a failure.
+- Added dependency-free `GlResourceCleanupSmokeTest` for all-actions-attempted, exception aggregation and success paths.
+- This hardens exceptional teardown/reload behavior; it does not prove that the client currently hits a deletion failure or that shutdown is runtime-tested.
+- Relevant commits: `0f0cb2a` (cleanup helper), `f047acd` / `8a4e499` (motion/flow passes), `e5ddac2` / `56c9126` / `3c8ebea` (temporal/spatial/depth passes), `9f1b675` / `463ebb1` / `e956cb0` / `a2a449d` (history, query pools and child teardown), `bfca9e4` (smoke test).
+- CI status: pending for this batch. Minecraft runtime validation remains outstanding.
