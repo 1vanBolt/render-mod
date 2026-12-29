@@ -10,6 +10,7 @@ Reviewed the Iris `1.21.1` source branch, targeting the NeoForge 1.21.1 family u
 - `common/src/main/java/net/irisshaders/iris/mixin/MixinLevelRenderer.java`
 - `common/src/main/java/net/irisshaders/iris/mixin/MixinGameRenderer.java`
 - `common/src/main/java/net/irisshaders/iris/mixin/MixinRenderTarget.java`
+- `common/src/main/java/net/irisshaders/iris/pipeline/PipelineManager.java`
 - `common/src/main/java/net/irisshaders/iris/pipeline/IrisRenderingPipeline.java`
 - `common/src/main/java/net/irisshaders/iris/pipeline/FinalPassRenderer.java`
 - `common/src/main/java/net/irisshaders/iris/targets/RenderTargets.java`
@@ -32,12 +33,15 @@ Consequently, a RenderCore wrapper around `GameRenderer.renderLevel` encloses th
 
 This is the primary source-level compatibility risk.
 
-- When an Iris pipeline is created, `IrisRenderingPipeline` captures the current Minecraft main target's depth texture ID and depth-buffer version, then constructs `RenderTargets` with those values.
-- At each `beginLevelRendering()`, Iris reads the *current* main target and calls `RenderTargets.resizeIfNeeded(version, depthTextureId, width, height, ...)`.
-- `MixinRenderTarget` increments Iris' depth-buffer version when `destroyBuffers()` is called. The version is stored per RenderTarget object; it does not encode the identity of the RenderTarget itself.
-- `RenderTargets.resizeIfNeeded()` updates `currentDepthTexture` and reattaches owned framebuffer depth attachments only when the supplied version differs from its cached version. A different depth texture ID by itself does not trigger that path.
+- `MixinLevelRenderer.iris$setupPipeline` calls `PipelineManager.preparePipeline()` at `LevelRenderer.renderLevel` HEAD.
+- `PipelineManager` caches pipelines per dimension. A pipeline created while RenderCore scaling is inactive can therefore remain cached after scaling is enabled.
+- RenderCore swaps Minecraft's main target before the wrapped world-render invocation. A pipeline first created during an active scaled pass sees the scaled target; the problematic transition is a cached pipeline created earlier against the native target, followed by a switch to the scaled target (and vice versa).
+- `IrisRenderingPipeline.beginLevelRendering()` reads the current main target's depth texture ID and depth-buffer version, then calls `RenderTargets.resizeIfNeeded(version, depthTextureId, width, height, ...)`.
+- `MixinRenderTarget` increments Iris' depth-buffer version when `destroyBuffers()` is called. The version is stored per `RenderTarget` object; it does not encode the identity of the `RenderTarget` itself.
+- `RenderTargets.resizeIfNeeded()` compares the supplied version with `cachedDepthBufferVersion`. It updates `currentDepthTexture` and reattaches Iris-owned framebuffer depth attachments only when those versions differ. A changed depth texture ID alone does not trigger reattachment.
+- The method returns `sizeChanged`, not `recreateDepth`. A depth-only attachment refresh can therefore happen without the pipeline's size-recalculation branch; that is expected because the attachment refresh itself is performed inside `RenderTargets`.
 
-RenderCore creates a separate `MainTarget` for the scaled world pass and temporarily exposes it as Minecraft's main target. A newly created target can have the same initial depth-buffer version as the original main target. If Iris captured the original target during pipeline creation, the first scaled frame can therefore present a different depth texture ID with an equal version. Iris' current change test can miss that target switch and retain attachments referencing the original depth texture.
+RenderCore creates a separate `MainTarget` for the scaled world pass and temporarily exposes it as Minecraft's main target. Two different target objects can have the same initial depth-buffer version. If Iris cached the native target and RenderCore later switches to its scaled target, Iris can receive a different depth texture ID with an equal version. Its current change test can miss that target switch and retain attachments referencing the previous depth texture.
 
 This is a concrete structural mismatch in the inspected source. The exact visual/runtime symptoms still require an in-game test; do not describe them as confirmed without one.
 
@@ -52,10 +56,10 @@ This is a concrete structural mismatch in the inspected source. The exact visual
 ## Recommended integration strategy
 
 1. Keep the generic RenderCore Hook SPI as the outer lifecycle contract; do not pretend it alone provides Iris compatibility.
-2. Build an optional, version-gated Iris adapter/mixin that runs before Iris begins its world rendering and ensures Iris' cached depth texture and framebuffer attachments refer to the currently installed RenderCore world target.
+2. Build an optional, version-gated Iris mixin at the `RenderTargets.resizeIfNeeded()` boundary. It should detect a changed depth texture ID even when the per-target version is unchanged, and make Iris execute its existing owned-framebuffer reattachment path.
 3. Prefer an upstream Iris fix or supported Iris extension that treats a changed depth texture ID as a depth attachment change, in addition to checking the version counter.
 4. Avoid calling Iris' internal pipeline methods manually, replacing its pipeline, or taking ownership of Iris' framebuffer objects.
-5. On unsupported Iris versions or if the adapter cannot establish the expected target state, keep RenderCore scaling disabled for that frame/session and preserve native rendering.
+5. The adapter must be fail-closed: if the expected Iris target/method/fields are unavailable, RenderCore scaling should remain disabled while Iris is active; native rendering must continue.
 6. Runtime-test shader-pack enabled/disabled transitions, target resize, render-scale changes, dimension changes, shader reload, Fabulous transparency, hand rendering, and shutdown.
 
 ## Source references
@@ -63,6 +67,7 @@ This is a concrete structural mismatch in the inspected source. The exact visual
 All references below point to the Iris `1.21.1` branch:
 
 - [IrisApi.java](https://github.com/IrisShaders/Iris/blob/1.21.1/common/src/api/java/net/irisshaders/iris/api/v0/IrisApi.java)
+- [PipelineManager.java](https://github.com/IrisShaders/Iris/blob/1.21.1/common/src/main/java/net/irisshaders/iris/pipeline/PipelineManager.java)
 - [WorldRenderingPipeline.java](https://github.com/IrisShaders/Iris/blob/1.21.1/common/src/main/java/net/irisshaders/iris/pipeline/WorldRenderingPipeline.java)
 - [MixinLevelRenderer.java](https://github.com/IrisShaders/Iris/blob/1.21.1/common/src/main/java/net/irisshaders/iris/mixin/MixinLevelRenderer.java)
 - [MixinGameRenderer.java](https://github.com/IrisShaders/Iris/blob/1.21.1/common/src/main/java/net/irisshaders/iris/mixin/MixinGameRenderer.java)
