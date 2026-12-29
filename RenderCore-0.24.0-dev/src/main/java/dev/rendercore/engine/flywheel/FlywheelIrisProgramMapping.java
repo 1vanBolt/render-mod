@@ -7,7 +7,7 @@ public final class FlywheelIrisProgramMapping {
 
     public enum Program {
         BLOCK,
-        EMBEDDED,
+        TERRAIN,
         DAMAGED_BLOCK,
         SHADOW
     }
