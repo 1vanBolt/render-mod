@@ -74,11 +74,6 @@ void main() {
         fragColor = vec4(0.0);
         return;
     }
-    if (HistoryValid == 0) {
-        fragColor = current;
-        return;
-    }
-
     ivec2 inputSize = textureSize(CurrentDepth, 0);
     ivec2 currentPixel = clamp(ivec2(uv * vec2(inputSize)), ivec2(0), inputSize - 1);
     float currentDepth = texelFetch(CurrentDepth, currentPixel, 0).r;
@@ -143,6 +138,14 @@ void main() {
         }
         float magnitude = clamp(motionPixels / 32.0, 0.0, 1.0);
         fragColor = vec4(confidenceHeat(magnitude), 1.0);
+        return;
+    }
+
+    // Diagnostic vector views are useful even when temporal history is invalid
+    // (for example during sprint/FOV projection changes). Only the history blend
+    // below is gated by HistoryValid.
+    if (HistoryValid == 0) {
+        fragColor = current;
         return;
     }
 

@@ -5,7 +5,10 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.rendercore.RenderCore;
 import dev.rendercore.config.RenderCoreConfig;
 import dev.rendercore.config.UpscalerMode;
+import dev.rendercore.compat.iris.IrisDepthAttachmentCompat;
 import dev.rendercore.logging.RenderCoreLog;
+import dev.rendercore.performance.DynamicResolutionEligibility;
+import dev.rendercore.performance.DynamicResolutionRuntime;
 import dev.rendercore.temporal.TemporalColorHistory;
 import dev.rendercore.temporal.TemporalFrameTracker;
 import dev.rendercore.temporal.TemporalInputMonitor;
@@ -41,6 +44,7 @@ public final class WorldRenderScaler {
     private static boolean failedClosed;
     private static boolean loggedFirstFrame;
     private static boolean warnedConflict;
+    private static boolean warnedIrisDepthFallback;
     private static boolean warnedTransparencyFallback;
     private static boolean warnedDepthCopyFailure;
     private static boolean warnedStencilScale;
@@ -52,11 +56,35 @@ public final class WorldRenderScaler {
     private WorldRenderScaler() {
     }
 
+    /**
+     * Whether the live world scaler can currently consume a dynamic scale.
+     * Keep the controller at its configured base while another scaler owns the
+     * target, an earlier render failure disabled scaling, Iris is not ready,
+     * or vanilla Fabulous transparency owns a captured main-target chain.
+     */
+    public static boolean isDynamicResolutionAvailable() {
+        // Avoid reflective Iris checks once a cheaper prerequisite already blocks scaling.
+        if (failedClosed || hasConflictingScaler()) return false;
+
+        Minecraft minecraft = Minecraft.getInstance();
+        RenderTarget output = minecraft.getMainRenderTarget();
+        boolean mainTargetAvailable = output != null && output.width > 0 && output.height > 0;
+        boolean transparencyChainActive = minecraft.level != null
+                && ((LevelRendererPostChainAccess) minecraft.levelRenderer)
+                        .rendercore$getTransparencyChain() != null;
+        if (!mainTargetAvailable || transparencyChainActive) return false;
+
+        return DynamicResolutionEligibility.isAvailable(
+                true, true,
+                !IrisDepthAttachmentCompat.shouldSkipWorldScaling(),
+                true, true);
+    }
+
     /** Called at GameRenderer.renderLevel HEAD. */
     public static void beginWorldPass() {
         Minecraft minecraft = Minecraft.getInstance();
         RenderCoreConfig config = RenderCoreConfig.get();
-        int scale = config.getRenderScale();
+        int scale = DynamicResolutionRuntime.effectiveScale();
 
         // Recovery must run before native/disabled-mode early returns too: a prior
         // failed compositor may have left the scaled target installed as main.
@@ -77,8 +105,13 @@ public final class WorldRenderScaler {
                     nativeTarget.bindWrite(true);
                 }
             }
-            // Explicitly returning to native mode permits a later retry after a transient failure.
-            if (!config.isEnabled() || scale >= 100 || config.getUpscalerMode() == UpscalerMode.NATIVE) {
+            // A temporary 100% scale can be the controller's fail-closed reset,
+            // not an explicit user request to retry a failed render path.
+            boolean nativeUpscalerPath = config.getUpscalerMode() == UpscalerMode.NATIVE
+                    && !config.isTemporalReconstructionEnabled();
+            if (DynamicResolutionEligibility.shouldClearFailedClosed(
+                    config.isEnabled(), config.isDynamicResolution(),
+                    nativeUpscalerPath, scale >= 100)) {
                 failedClosed = false;
             }
             return;
@@ -87,6 +120,15 @@ public final class WorldRenderScaler {
             GpuPassTimer.updatePipeline("INACTIVE / SCALER FAILED CLOSED");
             return;
         }
+        if (IrisDepthAttachmentCompat.shouldSkipWorldScaling()) {
+            GpuPassTimer.updatePipeline("NATIVE / IRIS DEPTH ATTACHMENT ADAPTER NOT READY");
+            if (!warnedIrisDepthFallback) {
+                warnedIrisDepthFallback = true;
+                RenderCoreLog.warn("World scaling skipped while an Iris shader pack is active because the Iris depth-attachment compatibility hook has not verified its target layout. Native rendering remains active.");
+            }
+            return;
+        }
+        warnedIrisDepthFallback = false;
         if (hasConflictingScaler()) {
             GpuPassTimer.updatePipeline("INACTIVE / OTHER SCALER DETECTED");
             if (!warnedConflict) {
@@ -339,6 +381,8 @@ public final class WorldRenderScaler {
         int oldDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int oldReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
         int oldDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
+        int sourceReadBuffer = readBufferForFramebuffer(source.frameBufferId);
+        int outputDrawBuffer = drawBufferForFramebuffer(output.frameBufferId);
         boolean oldScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         try {
             logPreexistingGlErrors("direct compositor");
@@ -380,19 +424,44 @@ public final class WorldRenderScaler {
             return false;
         } finally {
             GlStateRestore restore = new GlStateRestore();
+            // Read/draw buffer selection is persistent state on each FBO, not
+            // merely part of the current binding. Restore the touched targets
+            // before restoring whichever FBOs were bound on entry.
             restore.attempt(() -> {
-                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
-                GL11.glReadBuffer(oldReadBuffer);
+                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
+                GL11.glReadBuffer(sourceReadBuffer);
             });
             restore.attempt(() -> {
-                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
-                GL11.glDrawBuffer(oldDrawBuffer);
+                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, output.frameBufferId);
+                GL11.glDrawBuffer(outputDrawBuffer);
             });
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer));
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer));
             restore.attempt(() -> {
                 if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
                 else GL11.glDisable(GL11.GL_SCISSOR_TEST);
             });
             restore.finish();
+        }
+    }
+
+    private static int readBufferForFramebuffer(int framebuffer) {
+        int previous = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        try {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, framebuffer);
+            return GL11.glGetInteger(GL11.GL_READ_BUFFER);
+        } finally {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previous);
+        }
+    }
+
+    private static int drawBufferForFramebuffer(int framebuffer) {
+        int previous = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        try {
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, framebuffer);
+            return GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
+        } finally {
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previous);
         }
     }
 
@@ -425,16 +494,12 @@ public final class WorldRenderScaler {
 
         int oldReadFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int oldDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        int oldReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
-        int oldDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
         boolean oldScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         try {
             logPreexistingGlErrors("depth/stencil preservation");
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, output.frameBufferId);
-            GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
-            GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
 
             int readStatus = GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER);
             int drawStatus = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
@@ -468,14 +533,10 @@ public final class WorldRenderScaler {
             warnDepthCopyFailure("depth/stencil attachment copy failed: " + exception.getMessage());
         } finally {
             GlStateRestore restore = new GlStateRestore();
-            restore.attempt(() -> {
-                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
-                GL11.glReadBuffer(oldReadBuffer);
-            });
-            restore.attempt(() -> {
-                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
-                GL11.glDrawBuffer(oldDrawBuffer);
-            });
+            // This depth/stencil-only path never changes color read/draw buffer
+            // selection, so restoring the previous framebuffer bindings is enough.
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer));
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer));
             restore.attempt(() -> {
                 if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
                 else GL11.glDisable(GL11.GL_SCISSOR_TEST);
@@ -523,6 +584,7 @@ public final class WorldRenderScaler {
 
     /** Releases GPU resources if the client renderer is closing. */
     public static void close() {
+        DynamicResolutionRuntime.reset();
         Minecraft minecraft = Minecraft.getInstance();
         if (worldTarget != null && frameOutputTarget != null) {
             try {
@@ -587,6 +649,7 @@ public final class WorldRenderScaler {
         failedClosed = false;
         loggedFirstFrame = false;
         warnedConflict = false;
+        warnedIrisDepthFallback = false;
         warnedTransparencyFallback = false;
         warnedDepthCopyFailure = false;
         warnedStencilScale = false;

@@ -157,3 +157,24 @@ tasks.register('glStateRestoreSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('glStateRestoreSmokeTest')
 }
+
+
+tasks.register('irisDepthAttachmentCompatSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.compat.iris.IrisDepthAttachmentCompatSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('irisDepthAttachmentCompatSmokeTest')
+}
+
+tasks.register('dynamicResolutionSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.performance.DynamicResolutionControllerSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('dynamicResolutionSmokeTest')
+}

@@ -7,7 +7,9 @@ import dev.rendercore.telemetry.FrameLedger;
 import dev.rendercore.temporal.TemporalInputMonitor;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import dev.rendercore.engine.GpuPassTimer;
+import dev.rendercore.engine.WorldRenderScaler;
 import dev.rendercore.logging.RenderCoreLog;
+import dev.rendercore.performance.DynamicResolutionRuntime;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
@@ -24,6 +26,7 @@ public final class RenderCoreClientEvents {
 
     private static long previousFrameStartNanos;
     private static long nextLogNanos;
+    private static long nextDynamicLogNanos;
     private static long nextGpuLogNanos;
     private static boolean previousGpuTimingEnabled;
 
@@ -33,6 +36,11 @@ public final class RenderCoreClientEvents {
     /** Measures the normal Minecraft/OpenGL frame loop and services the optional target probe. */
     public static void onFramePre(RenderFrameEvent.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
+        boolean worldAvailable = minecraft.level != null && minecraft.screen == null;
+        boolean dynamicResolutionRequested = CONFIG.isEnabled() && CONFIG.isDynamicResolution();
+        boolean scalerAvailable = dynamicResolutionRequested && worldAvailable
+                && WorldRenderScaler.isDynamicResolutionAvailable();
+        DynamicResolutionRuntime.update(CONFIG, scalerAvailable);
         // The old capability probe is only useful while the live scaler is not owning the world target.
         boolean probeAllowed = CONFIG.isEnabled() && CONFIG.isRenderTargetProbe()
                 && !CONFIG.isTemporalReconstructionEnabled()
@@ -56,17 +64,22 @@ public final class RenderCoreClientEvents {
         }
 
         boolean enabled = CONFIG.isEnabled();
-        boolean collect = enabled && (CONFIG.isFrameLedger() || CONFIG.isTelemetryOverlay());
+        boolean collect = enabled
+                && (CONFIG.isFrameLedger() || CONFIG.isTelemetryOverlay() || CONFIG.isDynamicResolution());
         if (!collect) {
             if (previousFrameStartNanos != 0L) LEDGER.clear();
             previousFrameStartNanos = 0L;
             nextLogNanos = 0L;
+            nextDynamicLogNanos = 0L;
+            DynamicResolutionRuntime.reset();
             return;
         }
 
         long now = System.nanoTime();
         if (previousFrameStartNanos != 0L) {
-            LEDGER.recordFrameNanos(now - previousFrameStartNanos);
+            long frameNanos = now - previousFrameStartNanos;
+            LEDGER.recordFrameNanos(frameNanos);
+            DynamicResolutionRuntime.recordFrameNanos(frameNanos);
         }
         previousFrameStartNanos = now;
 
@@ -87,6 +100,11 @@ public final class RenderCoreClientEvents {
                 RenderCoreLog.debug("FrameLedger collecting samples (" + snapshot.samples() + "/30).", CONFIG.isVerboseDiagnostics());
             }
             nextLogNanos = now + LOG_INTERVAL_NANOS;
+        }
+        if (CONFIG.isDynamicResolution()
+                && (nextDynamicLogNanos == 0L || now >= nextDynamicLogNanos)) {
+            RenderCoreLog.debug(DynamicResolutionRuntime.diagnosticsLine(), CONFIG.isVerboseDiagnostics());
+            nextDynamicLogNanos = now + LOG_INTERVAL_NANOS;
         }
     }
 
@@ -113,6 +131,7 @@ public final class RenderCoreClientEvents {
             lineList.add(String.format(Locale.ROOT, "P95 %.2f ms  |  1%% low %.0f FPS", snapshot.p95Ms(), snapshot.onePercentLowFps()));
         }
         if (CONFIG.isGpuPassTiming()) lineList.add(GpuPassTimer.overlaySummary());
+        if (CONFIG.isDynamicResolution()) lineList.add(DynamicResolutionRuntime.diagnosticsLine());
         if (CONFIG.isTemporalInputDiagnostics() || CONFIG.isTemporalReconstructionEnabled()) {
             lineList.add(TemporalInputMonitor.temporalOverlayLine());
         }
@@ -145,8 +164,10 @@ public final class RenderCoreClientEvents {
         TARGET_PROBE.release();
         TemporalInputMonitor.close();
         LEDGER.clear();
+        DynamicResolutionRuntime.reset();
         previousFrameStartNanos = 0L;
         nextLogNanos = 0L;
+        nextDynamicLogNanos = 0L;
         nextGpuLogNanos = 0L;
         previousGpuTimingEnabled = false;
     }

@@ -62,13 +62,22 @@ public final class TemporalReconstruction {
         if (failed) return reject("temporal shader failed; spatial fallback active");
         if (snapshot == null || input.width <= 0 || input.height <= 0 || output.width <= 0 || output.height <= 0)
             return reject("waiting for valid frame metadata/targets");
-        if (input.getDepthTextureId() <= 0 || previousColorTexture <= 0 || previousDepthTexture <= 0)
-            return reject("waiting for previous color+depth history");
         MotionVectorDebugMode requestedDebugMode = motionVectorDebugMode == null ? MotionVectorDebugMode.OFF : motionVectorDebugMode;
-        if (historyWeightPercent <= 0 && requestedDebugMode == MotionVectorDebugMode.OFF)
+        boolean debugOnly = requestedDebugMode != MotionVectorDebugMode.OFF;
+        boolean opticalFlowRequested = opticalFlowEnabled
+                || requestedDebugMode == MotionVectorDebugMode.OPTICAL_FLOW
+                || requestedDebugMode == MotionVectorDebugMode.FLOW_CONFIDENCE
+                || requestedDebugMode == MotionVectorDebugMode.CONSISTENCY;
+        if (input.getDepthTextureId() <= 0) return reject("current depth texture unavailable");
+        if (!debugOnly && (previousColorTexture <= 0 || previousDepthTexture <= 0))
+            return reject("waiting for previous color+depth history");
+        if (historyWeightPercent <= 0 && !debugOnly)
             return reject("history blend is 0%; spatial fallback active");
-        if (!snapshot.metadataHistoryValid()) return reject("camera history reset: " + snapshot.resetReason());
-        TemporalMatrixUtils.Bundle matrices = TemporalMatrixUtils.build(snapshot);
+        if (!debugOnly && !snapshot.metadataHistoryValid())
+            return reject("camera history reset: " + snapshot.resetReason());
+        TemporalMatrixUtils.Bundle matrices = debugOnly
+                ? TemporalMatrixUtils.buildForDebug(snapshot)
+                : TemporalMatrixUtils.build(snapshot);
         if (matrices == null) return reject("camera matrices unsupported or invalid; conventional OpenGL depth is required");
 
         RenderSystem.assertOnRenderThread();
@@ -83,12 +92,8 @@ public final class TemporalReconstruction {
         int motionVectorTexture = CameraMotionVectorPass.textureId();
         if (motionVectorTexture <= 0) return reject("camera motion-vector texture unavailable");
 
-        boolean opticalFlowRequested = opticalFlowEnabled
-                || requestedDebugMode == MotionVectorDebugMode.OPTICAL_FLOW
-                || requestedDebugMode == MotionVectorDebugMode.FLOW_CONFIDENCE
-                || requestedDebugMode == MotionVectorDebugMode.CONSISTENCY;
         if (!opticalFlowRequested && (OpticalFlowPass.isReady() || OpticalFlowPass.isFailed())) OpticalFlowPass.close();
-        boolean opticalFlowReady = opticalFlowRequested
+        boolean opticalFlowReady = opticalFlowRequested && previousColorTexture > 0
                 && OpticalFlowPass.render(currentColor, previousColorTexture, motionVectorTexture, input.width, input.height);
         int opticalFlowTexture = opticalFlowReady ? OpticalFlowPass.textureId() : motionVectorTexture;
 
@@ -145,7 +150,8 @@ public final class TemporalReconstruction {
                 uniform1f("MotionRejectEndPixels", 64.0f);
                 uniform1f("ColorRejectStart", 0.08f);
                 uniform1f("ColorRejectEnd", 0.35f);
-                uniform1i("HistoryValid", 1);
+                uniform1i("HistoryValid", !debugOnly && snapshot.metadataHistoryValid()
+                        && previousColorTexture > 0 && previousDepthTexture > 0 ? 1 : 0);
                 TemporalGlErrors.check("temporal composite setup");
 
                 boolean timed = GpuPassTimer.begin(GpuPassTimer.Pass.TEMPORAL_RESOLVE);

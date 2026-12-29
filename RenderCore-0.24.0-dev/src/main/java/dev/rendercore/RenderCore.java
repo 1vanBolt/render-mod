@@ -21,7 +21,14 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod(value = RenderCore.MOD_ID, dist = Dist.CLIENT)
 public final class RenderCore {
     public static final String MOD_ID = "rendercore";
-    public static final String VERSION = "0.24.0-dev";
+    public static final String VERSION = resolveVersion();
+
+    private static String resolveVersion() {
+        Package modPackage = RenderCore.class.getPackage();
+        String implementationVersion = modPackage == null ? null : modPackage.getImplementationVersion();
+        return implementationVersion == null || implementationVersion.isBlank()
+                ? "development" : implementationVersion;
+    }
     public static final Logger LOGGER = LoggerFactory.getLogger("RenderCore");
     private static volatile RenderCoreProviderCatalog providerCatalog;
     private static final Set<String> registeredIntegrations = ConcurrentHashMap.newKeySet();

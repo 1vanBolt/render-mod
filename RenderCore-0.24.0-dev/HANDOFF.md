@@ -83,3 +83,19 @@ GitHub Actions build for baseline commit `e482d0162ed8499adb30244c28c8492af29397
 6. Only after a stable OpenGL baseline, evaluate alternate/native backends.
 
 Never describe CI success as a successful Minecraft runtime test.
+
+## Dynamic Resolution + Iris integration follow-up
+
+- Integration branch: `agent/dynamic-iris-integration`, Draft PR #13.
+- The integration must carry both `dev.rendercore.performance.DynamicResolutionController` and `DynamicResolutionRuntime`; the scaler and client event loop depend on them.
+- Keep `DynamicResolutionControllerSmokeTest` under `src/test/java` and register `dynamicResolutionSmokeTest` in Gradle `check`. A successful compile alone is not enough to validate the controller.
+- The frame-loop eligibility guard suspends dynamic scaling when the world scaler is failed closed, another scaler owns the target, or Iris/DH depth attachment readiness is not established.
+- CI and source checks do not replace runtime validation in the user's Minecraft 1.21.1 OpenGL modpack. Do not mark Iris/MakeUp, DH, Create, HBM/NTM or GUI compatibility as runtime-verified until tested in-game.
+- `RenderCoreConfig` persists `dynamicResolutionTargetFps` and `dynamicResolutionMinScale`; render-scale changes must re-normalize the minimum scale against the configured base.
+- Sodium's RenderCore page exposes the Dynamic Resolution toggle, target FPS and minimum-scale controls; keep all three bound to the persisted config settings.
+- Dynamic Resolution eligibility also excludes the vanilla Fabulous transparency PostChain path: RenderCore intentionally renders that path at native resolution because its passes retain captured main-target references. Keep the controller suspended there, and cover every eligibility blocker in the smoke test.
+- When temporal reconstruction forces the base render scale from 100% to 75%, normalize the Dynamic Resolution minimum again. Apply the same bound normalization on config load and when either temporal-mode setter changes the base scale, so Sodium never displays a minimum above the actual base.
+- A Dynamic Resolution fail-closed reset to 100% is not an explicit user request to retry the scaler. Preserve `failedClosed` while Dynamic Resolution remains enabled; clear it only when RenderCore is explicitly disabled or Dynamic Resolution is disabled while selecting a native path. The smoke test covers this distinction.
+- Eligibility also requires a live, non-zero-sized Minecraft main render target. During target teardown/minimization or an unavailable output surface, the controller must stop sampling rather than react to frame intervals that cannot be affected by world scaling.
+- Fail-closed recovery distinguishes an explicit native-upscaler selection from a temporary 100% controller reset. Selecting the native upscaler or disabling RenderCore clears the failure; merely returning to 100% while Dynamic Resolution remains enabled does not.
+- Keep the per-frame eligibility check cheap when Dynamic Resolution is unused: skip it entirely unless RenderCore and Dynamic Resolution are enabled, and short-circuit failed-closed/conflicting-scaler/invalid-target/transparency cases before querying Iris' reflective shader-pack API.
