@@ -21,7 +21,9 @@ public record ShaderPackRuntimeDiagnostics(
 
     /** Startup snapshot: do not infer shader activity before a world render exists. */
     public static ShaderPackRuntimeDiagnostics inspect() {
-        return resolve(ExternalModDiscovery.detect(MOD_IDS), ShaderPackState.UNKNOWN,
+        ExternalModDiscovery.DetectionResult discovery = ExternalModDiscovery.detectWithStatus(MOD_IDS);
+        if (!discovery.available()) return discoveryUnavailable();
+        return resolve(discovery.loadedModIds(), ShaderPackState.UNKNOWN,
                 "Active shaderpack state will be queried after world rendering starts");
     }
 
@@ -30,7 +32,10 @@ public record ShaderPackRuntimeDiagnostics(
      * world exists; no graphics calls or backend changes are performed.
      */
     public static ShaderPackRuntimeDiagnostics refresh(boolean worldAvailable) {
-        Set<String> loaded = ExternalModDiscovery.detect(MOD_IDS);
+        ExternalModDiscovery.DetectionResult discovery = ExternalModDiscovery.detectWithStatus(MOD_IDS);
+        if (!discovery.available()) return discoveryUnavailable();
+
+        Set<String> loaded = discovery.loadedModIds();
         if (!loaded.contains("iris")) {
             return resolve(loaded, ShaderPackState.NONE, "Iris was not detected");
         }
@@ -54,6 +59,11 @@ public record ShaderPackRuntimeDiagnostics(
             return resolve(loaded, ShaderPackState.UNKNOWN,
                     "Iris public API unavailable: " + exception.getClass().getSimpleName());
         }
+    }
+
+    static ShaderPackRuntimeDiagnostics discoveryUnavailable() {
+        return resolve(Set.of(), ShaderPackState.UNKNOWN,
+                "NeoForge mod discovery unavailable; shaderpack state remains unknown");
     }
 
     private static ShaderPackRuntimeDiagnostics resolve(

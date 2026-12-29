@@ -70,7 +70,13 @@ public final class ShaderPackCapabilitySmokeTest {
         require(runtime.format().contains("shaderpackState=UNKNOWN"),
                 "Runtime inventory must expose the unresolved active-pack state");
 
-        System.out.println("PASS | shaderpack capability fail-closed cases=9");
+        ShaderPackRuntimeDiagnostics discoveryFailure = ShaderPackRuntimeDiagnostics.discoveryUnavailable();
+        require(discoveryFailure.capabilityReport().shaderPackState() == ShaderPackState.UNKNOWN,
+                "Failed mod discovery must not be reported as no active shaderpack");
+        require(discoveryFailure.capabilityReport().reason().contains("discovery unavailable"),
+                "Failed mod discovery must expose its reason");
+
+        System.out.println("PASS | shaderpack capability fail-closed cases=10");
     }
 
     private static ShaderPackBridgeEvidence verifiedEvidence(ShaderPackSupportLevel level) {
