@@ -60,7 +60,7 @@ The remaining assumption is that `WorldRenderScaler.close()` is reached for ever
 
 **Severity: Medium — source-level improvement, timing unverified.**
 
-`RenderCoreClientEvents.close()` releases `TARGET_PROBE`, clears the frame ledger, and resets diagnostic scheduling state. `GameRendererMixin` invokes this method before `WorldRenderScaler.close()` from an injection at `GameRenderer.close()` HEAD.
+`RenderCoreClientEvents.close()` releases `TARGET_PROBE`, calls `TemporalInputMonitor.close()` to clear CPU-side session metadata/diagnostic flags, clears the frame ledger, and resets diagnostic scheduling state. `WorldRenderScaler.close()` remains responsible for GPU history/reconstruction resources. `GameRendererMixin` invokes this method before `WorldRenderScaler.close()` from an injection at `GameRenderer.close()` HEAD.
 
 The source does not prove that the OpenGL context is valid at this exact injection point across all client shutdown/reload paths. It also does not prove that the diagnostic target cannot be used again after cleanup during an unusual close/recreate sequence.
 
