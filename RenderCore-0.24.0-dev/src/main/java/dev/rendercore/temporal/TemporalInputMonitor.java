@@ -2,6 +2,7 @@ package dev.rendercore.temporal;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.rendercore.config.RenderCoreConfig;
+import dev.rendercore.engine.GlResourceCleanup;
 import dev.rendercore.logging.RenderCoreLog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Camera;
@@ -180,11 +181,25 @@ public final class TemporalInputMonitor {
                 || config.getMotionVectorDebugMode() == dev.rendercore.config.MotionVectorDebugMode.OPTICAL_FLOW
                 || config.getMotionVectorDebugMode() == dev.rendercore.config.MotionVectorDebugMode.FLOW_CONFIDENCE
                 || config.getMotionVectorDebugMode() == dev.rendercore.config.MotionVectorDebugMode.CONSISTENCY;
+        // Feature toggles can release multiple independent GL owners in the same
+        // frame. A deletion failure in one owner must not skip the remaining close
+        // operation or leave the transition flags stale (which would retry cleanup
+        // on every subsequent frame).
+        GlResourceCleanup transitionCleanup = new GlResourceCleanup();
         if (!historyCaptureEnabled && wasHistoryCaptureEnabled) {
-            TemporalColorHistory.close();
+            transitionCleanup.attempt(TemporalColorHistory::close);
             lastMissedCaptureStatus = "";
         }
-        if (!reconstructionEnabled && wasTemporalReconstructionEnabled) TemporalReconstruction.close();
+        if (!reconstructionEnabled && wasTemporalReconstructionEnabled) {
+            transitionCleanup.attempt(TemporalReconstruction::close);
+        }
+        try {
+            transitionCleanup.finish();
+        } catch (RuntimeException exception) {
+            RenderCoreLog.error(
+                    "Temporal feature shutdown encountered a GL resource cleanup failure; remaining owners were still closed.",
+                    exception);
+        }
         if (!temporalEnabled && !frameGenEnabled && !historyCaptureEnabled) {
             if (wasTemporalEnabled || wasFrameGenEnabled || wasHistoryCaptureEnabled) TRACKER.clear();
             wasTemporalEnabled = false;
