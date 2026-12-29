@@ -498,7 +498,7 @@ The world color compositor scales a lower-resolution world target into the nativ
 ### Evidence / caveats
 
 - Code commits: `52dadf7` (depth resolve pass), `45e1674` (shader), `24cf88a` (scaled depth integration), `0b97b24` (polygon-offset isolation), `0fa5076` (centralize depth handling for shader and direct-blit compositors), `c504c8a` (preserve depth range and avoid changing draw-buffer routing), `234dc31` (force non-comparison sampling on the depth sampler).
-- This is compile/runtime-unverified until the current CI run covers the final branch head and a Minecraft test confirms native depth behavior.
+- CI #100 built the branch head `3636b36` successfully (artifact SHA-256 `6276183dcb455a3a172e5304551eac1a6062a02bc7cd87f6d30d394270e04c5a`). A follow-up GL-state hardening commit was added afterward; it requires its own CI result. Minecraft runtime behavior remains unverified.
 - The shader performs nearest depth resampling; it does not reconstruct missing geometry or provide a true high-resolution depth buffer. Stencil-dependent downstream effects may remain limited at scaled resolution.
 - Temporal history capture uses the scaled source target and is a separate path; this change does not claim to fix the earlier temporal capture GL_INVALID_OPERATION report.
 
@@ -509,3 +509,11 @@ The world color compositor scales a lower-resolution world target into the nativ
 - The resolve temporarily sets depth range to [0, 1] and restores the previous range, so custom depth-range state does not remap copied values.
 - The dedicated sampler explicitly disables depth comparison; the shader reads raw depth values rather than comparison results.
 - These follow-up commits are newer than CI #96. They still require a fresh CI build and Minecraft runtime test.
+
+
+## 27. Depth resolve multisample-coverage isolation (2026-12-29)
+
+- Hardened `DepthAttachmentUpscaler` against inherited multisample coverage state. `GL_SAMPLE_ALPHA_TO_COVERAGE`, `GL_SAMPLE_COVERAGE`, and `GL_SAMPLE_MASK` are now disabled for the fullscreen depth resolve and their enable states are captured/restored with the rest of the pass state.
+- Rationale: even with `GL_DEPTH_FUNC=GL_ALWAYS`, inherited sample-coverage state can suppress destination fragments on multisampled paths. The resolve must write every destination pixel deterministically.
+- Commit: `9ed1872` (`Isolate depth resolve from multisample coverage state`).
+- This is a defensive state-isolation fix; the current Minecraft MainTarget is not assumed to be multisampled. Await CI for the new head and verify in-game when the next runtime test is available.
