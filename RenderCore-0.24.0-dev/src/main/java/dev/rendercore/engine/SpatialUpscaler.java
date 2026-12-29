@@ -160,6 +160,9 @@ public final class SpatialUpscaler {
         if (initialized) return;
         vertexArray = glGenVertexArrays();
         sampler = glGenSamplers();
+        if (vertexArray == 0 || sampler == 0) {
+            throw new IllegalStateException("Could not allocate spatial upscaler VAO/sampler");
+        }
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         glSamplerParameteri(sampler, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -202,6 +205,10 @@ public final class SpatialUpscaler {
         int vertex = compileShader(GL_VERTEX_SHADER, VERTEX_SHADER, label + " vertex");
         int fragment = 0;
         int program = glCreateProgram();
+        if (program == 0) {
+            glDeleteShader(vertex);
+            throw new IllegalStateException(label + " program allocation returned id 0");
+        }
         try {
             fragment = compileShader(GL_FRAGMENT_SHADER, fragmentSource, label + " fragment");
             glAttachShader(program, vertex);
@@ -247,6 +254,9 @@ public final class SpatialUpscaler {
     private static void ensureIntermediate(int width, int height) {
         if (intermediateTexture == 0) intermediateTexture = glGenTextures();
         if (intermediateFramebuffer == 0) intermediateFramebuffer = glGenFramebuffers();
+        if (intermediateTexture == 0 || intermediateFramebuffer == 0) {
+            throw new IllegalStateException("Could not allocate spatial upscaler intermediate texture/FBO");
+        }
         if (width == intermediateWidth && height == intermediateHeight) return;
 
         glBindTexture(GL_TEXTURE_2D, intermediateTexture);
