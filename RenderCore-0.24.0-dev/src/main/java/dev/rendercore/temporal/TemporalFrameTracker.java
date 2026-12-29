@@ -110,7 +110,10 @@ public final class TemporalFrameTracker {
         // Projection changes invalidate the reprojection mapping even when the
         // framebuffer dimensions stay identical (FOV, zoom, projection mode,
         // shader-pack camera changes, etc.). Never blend history across them.
-        if (old.projectionHash() != next.projectionHash()) return "projection changed";
+        if (old.projectionHash() != next.projectionHash()) {
+            return "projection changed | " + describeProjectionChange(
+                    old.projectionMatrix(), next.projectionMatrix());
+        }
         long delta = next.timestampNanos() - old.timestampNanos();
         if (delta <= 0L || delta > MAX_FRAME_GAP_NANOS) return "frame timing discontinuity";
         double translation = distance(old, next);
@@ -120,6 +123,29 @@ public final class TemporalFrameTracker {
             return "camera cut / teleport";
         }
         return null;
+    }
+
+    /** Reports the magnitude and positions of exact-bit projection changes without changing reset policy. */
+    static String describeProjectionChange(float[] previous, float[] current) {
+        if (previous == null || current == null || previous.length != 16 || current.length != 16) {
+            return "matrix-delta=unavailable";
+        }
+        int changed = 0;
+        float maxAbsDelta = 0.0f;
+        StringBuilder indices = new StringBuilder("[");
+        for (int i = 0; i < 16; i++) {
+            if (Float.floatToIntBits(previous[i]) == Float.floatToIntBits(current[i])) continue;
+            changed++;
+            maxAbsDelta = Math.max(maxAbsDelta, Math.abs(current[i] - previous[i]));
+            if (changed <= 8) {
+                if (indices.length() > 1) indices.append(',');
+                indices.append(i);
+            }
+        }
+        if (changed > 8) indices.append(",...");
+        indices.append(']');
+        return "changed-elements=" + changed + " | max-abs-delta=" + Float.toString(maxAbsDelta)
+                + " | changed-indices=" + indices;
     }
 
     private static double distance(FrameSample a, FrameSample b) {

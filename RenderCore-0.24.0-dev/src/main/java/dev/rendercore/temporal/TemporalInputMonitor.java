@@ -72,6 +72,9 @@ public final class TemporalInputMonitor {
                 modelView, projection);
         TRACKER.record(sample);
         TemporalFrameTracker.Snapshot snapshot = TRACKER.snapshot();
+        if (snapshot.consecutiveFrames() == 1 && snapshot.resetReason().startsWith("projection changed")) {
+            RenderCoreLog.info("Temporal projection reset | " + snapshot.resetReason());
+        }
 
         // The metadata event is early enough to capture matrices, but the world target
         // may still receive the first-person hand afterwards. Copy color+depth at

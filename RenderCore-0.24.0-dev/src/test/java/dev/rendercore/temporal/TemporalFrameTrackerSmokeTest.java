@@ -45,6 +45,20 @@ public final class TemporalFrameTrackerSmokeTest {
         require(immutable.modelViewMatrix()[0] == 0.0f, "matrix arrays must be defensive copies");
         require(TemporalFrameTracker.matrixHash(matrix) == TemporalFrameTracker.matrixHash(matrix.clone()),
                 "matrix hashing must be deterministic");
+        float[] stableProjection = new float[16];
+        stableProjection[0] = 1.0f;
+        stableProjection[5] = 1.0f;
+        float[] slightlyChangedProjection = stableProjection.clone();
+        slightlyChangedProjection[0] = Math.nextUp(1.0f);
+        String tinyDelta = TemporalFrameTracker.describeProjectionChange(stableProjection, slightlyChangedProjection);
+        require(tinyDelta.contains("changed-elements=1") && tinyDelta.contains("changed-indices=[0]"),
+                "projection diagnostics must identify a one-element ULP change");
+        require(tinyDelta.contains("max-abs-delta=" + Float.toString(Math.nextUp(1.0f) - 1.0f)),
+                "projection diagnostics must report the exact magnitude of a tiny change");
+        String realChange = TemporalFrameTracker.describeProjectionChange(stableProjection, new float[16]);
+        require(realChange.contains("changed-elements=2"),
+                "projection diagnostics must count multiple changed elements");
+
         tracker.clear();
         require(tracker.snapshot().current() == null && tracker.snapshot().frameCount() == 0,
                 "clear must reset all tracked state");
