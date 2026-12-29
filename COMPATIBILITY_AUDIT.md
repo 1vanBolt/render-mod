@@ -1,6 +1,6 @@
 # RenderCore Compatibility Audit
 
-Audit scope: Minecraft 1.21.1 NeoForge, RenderCore source in `RenderCore-0.24.0-dev`, and public 1.21.1/upstream sources available at audit time.
+Audit baseline: RenderCore source in `RenderCore-0.24.0-dev` (0.24.0-dev), with public 1.21.1/upstream sources available at audit time. This is a historical compatibility review, not a complete re-audit of every later 0.25.0-dev change. The separate `OPENGL_STATE_AUDIT.md` covers the later OpenGL state pass; current runtime compatibility still requires testing.
 
 ## 1. Executive Summary
 
