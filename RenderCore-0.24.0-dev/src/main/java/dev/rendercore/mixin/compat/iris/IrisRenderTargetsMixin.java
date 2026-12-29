@@ -1,6 +1,5 @@
 package dev.rendercore.mixin.compat.iris;
 
-import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import dev.rendercore.compat.iris.IrisDepthAttachmentCompat;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
