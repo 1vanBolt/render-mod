@@ -7,6 +7,7 @@ public final class FlywheelIrisProgramMapping {
 
     public enum Program {
         BLOCK,
+        EMBEDDED,
         DAMAGED_BLOCK,
         SHADOW
     }
@@ -16,6 +17,7 @@ public final class FlywheelIrisProgramMapping {
         if (shadowPass) return Program.SHADOW;
         return switch (role) {
             case BLOCK -> Program.BLOCK;
+            case EMBEDDED -> Program.TERRAIN;
             case CRUMBLING -> Program.DAMAGED_BLOCK;
         };
     }
