@@ -1,5 +1,7 @@
 package dev.rendercore.temporal;
 
+import dev.rendercore.engine.GlResourceCleanup;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.rendercore.engine.GpuPassTimer;
 import dev.rendercore.logging.RenderCoreLog;
@@ -387,16 +389,14 @@ public final class TemporalColorHistory {
     }
 
     private static void destroyResources(boolean log) {
-        if (sourceFramebuffer != 0) GL30.glDeleteFramebuffers(sourceFramebuffer);
+        int oldSourceFramebuffer = sourceFramebuffer;
         sourceFramebuffer = 0;
-        for (int i = 0; i < BUFFER_COUNT; i++) {
-            if (historyFramebuffers[i] != 0) GL30.glDeleteFramebuffers(historyFramebuffers[i]);
-            if (historyTextures[i] != 0) GL11.glDeleteTextures(historyTextures[i]);
-            if (historyDepthTextures[i] != 0) GL11.glDeleteTextures(historyDepthTextures[i]);
-            historyFramebuffers[i] = 0;
-            historyTextures[i] = 0;
-            historyDepthTextures[i] = 0;
-        }
+        int[] oldFramebuffers = historyFramebuffers.clone();
+        int[] oldTextures = historyTextures.clone();
+        int[] oldDepthTextures = historyDepthTextures.clone();
+        java.util.Arrays.fill(historyFramebuffers, 0);
+        java.util.Arrays.fill(historyTextures, 0);
+        java.util.Arrays.fill(historyDepthTextures, 0);
         width = 0;
         height = 0;
         internalFormat = 0;
@@ -417,6 +417,18 @@ public final class TemporalColorHistory {
             captureCount = 0L;
             failureCount = 0L;
         }
+
+        GlResourceCleanup cleanup = new GlResourceCleanup();
+        if (oldSourceFramebuffer != 0) cleanup.attempt(() -> GL30.glDeleteFramebuffers(oldSourceFramebuffer));
+        for (int i = 0; i < BUFFER_COUNT; i++) {
+            final int framebuffer = oldFramebuffers[i];
+            final int colorTexture = oldTextures[i];
+            final int depthTexture = oldDepthTextures[i];
+            if (framebuffer != 0) cleanup.attempt(() -> GL30.glDeleteFramebuffers(framebuffer));
+            if (colorTexture != 0) cleanup.attempt(() -> GL11.glDeleteTextures(colorTexture));
+            if (depthTexture != 0) cleanup.attempt(() -> GL11.glDeleteTextures(depthTexture));
+        }
+        cleanup.finish();
     }
 
     public static boolean snapshotHasPrevious() { return lastPreviousFrameValid; }
