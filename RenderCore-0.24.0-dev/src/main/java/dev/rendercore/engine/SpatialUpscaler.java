@@ -229,6 +229,9 @@ public final class SpatialUpscaler {
 
     private static int compileShader(int type, String source, String label) {
         int shader = glCreateShader(type);
+        if (shader == 0) {
+            throw new IllegalStateException(label + " shader allocation returned id 0");
+        }
         glShaderSource(shader, source);
         glCompileShader(shader);
         if (glGetShaderi(shader, GL_COMPILE_STATUS) == GL_FALSE) {
