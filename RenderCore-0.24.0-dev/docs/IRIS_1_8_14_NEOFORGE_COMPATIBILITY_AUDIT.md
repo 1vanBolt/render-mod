@@ -78,3 +78,47 @@ These upstream reports span NeoForge 21.1.233–21.1.248 and Sodium 0.8.12 beta�
 - Aeronautics issue #1228: https://github.com/Creators-of-Aeronautics/Simulated-Project/issues/1228
 - Iris issue #3318: https://github.com/IrisShaders/Iris/issues/3318
 - Iris issue #3454: https://github.com/IrisShaders/Iris/issues/3454
+
+
+## Additional report: Iris #3543 — stale depth-format metadata and incomplete shadow FBOs
+
+Source: https://github.com/IrisShaders/Iris/issues/3543 (opened 2026-12-13).
+
+### Reported environment
+
+- Minecraft 1.21.1 / NeoForge 21.1.268 / Java 21.
+- Iris 1.8.14-beta.1, Sodium 0.8.13.
+- NVIDIA RTX 4060 Laptop, OpenGL 4.6.0 NVIDIA 610.91.
+- Photon v1.4, Sable 2.0.6, Veil 4.3.2, Create 6.0.10, Voxy/Roxy.
+- Colorwheel 1.3.3 and ThreatenGL were enabled in a later follow-up run; the reporter says the issue also persisted with Colorwheel disabled and without ThreatenGL.
+
+### Evidence and limits
+
+The report describes a mismatch between Iris' cached level-zero depth texture internal format and the driver's actual format in `GlFramebuffer.addDepthAttachment`:
+- Cache: `GL_DEPTH32F_STENCIL8` (`0x8CAD`).
+- Driver query: `GL_DEPTH_COMPONENT` (`0x1902`), 2048×2048.
+- Iris consequently attempted both depth and stencil attachment for a depth-only texture.
+- The reporter measured all 33 shadow FBOs as `GL_FRAMEBUFFER_INCOMPLETE_ATTACHMENT` (`0x8CD6`).
+- Detaching only the stencil attachment made all 33 complete and stopped the observed GL error 1286 callbacks; restoring the attachments brought the errors back.
+
+This is strong reproduction evidence for the reported attachment decision and its immediate effect, but it does **not** establish which allocation, texture lifetime, or cache invalidation event first made `TextureInfoCache` stale. The reporter explicitly leaves that root cause unresolved. A local call-site mixin using the driver-reported format fixed the attachment decision in a follow-up, but is a workaround, not an upstream cache-lifecycle fix.
+
+### RenderCore relevance
+
+This is directly relevant to RenderCore's depth/stencil correctness and Iris shadow-pass qualification. It is not evidence that RenderCore caused the problem, nor proof that the same mismatch occurs on the user's exact stack.
+
+The user's target differs: NeoForge 21.1.265, Sodium 0.8.15, Sable 2.0.7 and Veil 4.6.0. Create 6.0.10 and Iris 1.8.14-beta.1 match the report. Treat the issue as a high-value regression test, not a confirmed current defect.
+
+### Required diagnostic checks
+
+1. When Iris shadow FBOs are incomplete or GL error 1286 appears, log the texture ID, cached internal format, actual level-zero internal format, dimensions, and attachment points at the attachment decision.
+2. On contexts supporting OpenGL 4.5 DSA (or a verified equivalent extension path), compare the cache against `glGetTextureLevelParameteri(texture, 0, GL_TEXTURE_INTERNAL_FORMAT)`. Do not issue this query from a non-render thread or assume DSA availability from GPU model alone.
+3. Record FBO status after each depth/stencil attachment, not only after the whole shadow target is assembled.
+4. Distinguish depth-only from packed depth-stencil formats. Never attach a stencil point solely because stale metadata claims the texture is packed.
+5. Keep any diagnostic read-only by default. Do not patch Iris' attachment choice or mutate user shader state without an explicit, separately reviewed compatibility implementation.
+6. Re-run after resource reload, shader-pack reload, world re-entry, resize and shutdown/restart to probe cache invalidation/lifetime boundaries.
+
+### Source
+
+- Iris issue #3543: https://github.com/IrisShaders/Iris/issues/3543
+- Iris attachment site cited by the report: https://github.com/IrisShaders/Iris/blob/12ea3bf16b39c0a70ec31dc9de1483c77bd3ccc3/common/src/main/java/net/irisshaders/iris/gl/framebuffer/GlFramebuffer.java#L27
