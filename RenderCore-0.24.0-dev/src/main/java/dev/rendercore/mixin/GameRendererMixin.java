@@ -1,6 +1,7 @@
 package dev.rendercore.mixin;
 
 import dev.rendercore.engine.WorldRenderScaler;
+import dev.rendercore.client.RenderCoreClientEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.GameRenderer;
 import org.joml.Matrix4f;
@@ -30,6 +31,7 @@ public abstract class GameRendererMixin {
 
     @Inject(method = "close", at = @At("HEAD"))
     private void rendercore$releaseWorldTarget(CallbackInfo callbackInfo) {
+        RenderCoreClientEvents.close();
         WorldRenderScaler.close();
     }
 }
