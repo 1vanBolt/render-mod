@@ -7,6 +7,7 @@ import dev.rendercore.telemetry.FrameLedger;
 import dev.rendercore.temporal.TemporalInputMonitor;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import dev.rendercore.engine.GpuPassTimer;
+import dev.rendercore.engine.capability.FlywheelEmitterAbiProbe;
 import dev.rendercore.engine.capability.ShaderPackRuntimeDiagnostics;
 import dev.rendercore.logging.RenderCoreLog;
 import net.minecraft.client.Minecraft;
@@ -39,7 +40,8 @@ public final class RenderCoreClientEvents {
         long shaderDiagnosticNow = System.nanoTime();
         if (minecraft.level != null
                 && (nextShaderPackDiagnosticNanos == 0L || shaderDiagnosticNow >= nextShaderPackDiagnosticNanos)) {
-            String shaderDiagnostic = ShaderPackRuntimeDiagnostics.refresh(true).format();
+            String shaderDiagnostic = ShaderPackRuntimeDiagnostics.refresh(true).format()
+                    + " | " + FlywheelEmitterAbiProbe.inspect(Thread.currentThread().getContextClassLoader()).format();
             if (!shaderDiagnostic.equals(lastShaderPackDiagnostic)) {
                 RenderCoreLog.info(shaderDiagnostic);
                 lastShaderPackDiagnostic = shaderDiagnostic;
