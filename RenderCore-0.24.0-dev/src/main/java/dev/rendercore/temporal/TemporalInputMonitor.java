@@ -29,6 +29,7 @@ public final class TemporalInputMonitor {
     private static String graphicsApi = "unknown";
     private static boolean graphicsInfoLogged;
     private static boolean capabilityReportLogged;
+    private static String lastMissedCaptureStatus = "";
 
     private TemporalInputMonitor() { }
 
@@ -118,21 +119,25 @@ public final class TemporalInputMonitor {
         RenderCoreConfig config = RenderCoreConfig.get();
         boolean captureEnabled = config.isEnabled()
                 && (config.isTemporalColorHistoryCapture() || config.isTemporalReconstructionEnabled());
-        if (!captureEnabled || source == null || source.width <= 0 || source.height <= 0) return null;
+        if (!captureEnabled) return null;
+        if (source == null || source.width <= 0 || source.height <= 0) {
+            invalidateMissedCapture("completed world target unavailable");
+            return null;
+        }
 
         TemporalFrameTracker.Snapshot snapshot = TRACKER.snapshot();
         TemporalFrameTracker.FrameSample frame = snapshot.current();
         if (frame == null) {
-            TemporalColorHistory.invalidate("waiting for current AFTER_LEVEL metadata");
+            invalidateMissedCapture("waiting for current AFTER_LEVEL metadata");
             return null;
         }
         long age = System.nanoTime() - frame.timestampNanos();
         if (age < 0L || age > 250_000_000L) {
-            TemporalColorHistory.invalidate("stale camera metadata");
+            invalidateMissedCapture("stale camera metadata");
             return null;
         }
         if (frame.width() != source.width || frame.height() != source.height) {
-            TemporalColorHistory.invalidate("render target and camera metadata dimensions differ");
+            invalidateMissedCapture("render target and camera metadata dimensions differ");
             return null;
         }
         if (!snapshot.metadataHistoryValid()) TemporalColorHistory.invalidate(snapshot.resetReason());
@@ -141,14 +146,26 @@ public final class TemporalInputMonitor {
                 source.getColorTextureId(), source.getDepthTextureId(),
                 source.width, source.height, frame.dimension());
         if (!result.captured()) {
-            // Keep camera metadata and GPU history on the same frame index. If a
-            // capture is skipped, the next successful GPU copy must not be paired
-            // with matrices from the immediately preceding (uncaptured) frame.
-            TemporalColorHistory.invalidate("history capture missed a frame: " + result.status());
-            TRACKER.clear();
-            RenderCoreLog.warn("Temporal frame history capture skipped; camera/history pair reset | " + result.status());
+            invalidateMissedCapture("history capture missed a frame: " + result.status());
+        } else {
+            lastMissedCaptureStatus = "";
         }
         return result;
+    }
+
+    /**
+     * A GPU history slot and camera metadata are an inseparable frame pair. On
+     * any missed capture, discard both sides so a later successful copy cannot
+     * be reprojected with matrices from a different frame. Dedupe the warning:
+     * a fail-closed capture backend may report the same failure every frame.
+     */
+    private static void invalidateMissedCapture(String reason) {
+        TemporalColorHistory.invalidate(reason);
+        TRACKER.clear();
+        if (!reason.equals(lastMissedCaptureStatus)) {
+            RenderCoreLog.warn("Temporal frame/history pair reset | " + reason);
+            lastMissedCaptureStatus = reason;
+        }
     }
 
     /** Called from the per-frame event; logging stays out of the rendering stage. */
