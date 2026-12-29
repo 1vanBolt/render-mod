@@ -43,6 +43,7 @@ public final class WorldRenderScaler {
     private static boolean warnedConflict;
     private static boolean warnedTransparencyFallback;
     private static boolean warnedDepthCopyFailure;
+    private static boolean warnedStencilScale;
     private static boolean warnedPreexistingGlErrors;
     private static int targetWidth = -1;
     private static int targetHeight = -1;
@@ -381,6 +382,20 @@ public final class WorldRenderScaler {
             return;
         }
 
+        // OpenGL only permits depth/stencil framebuffer blits when source and
+        // destination rectangles have identical dimensions. Color compositing
+        // scales the world image, so resolve depth with a nearest-sample shader.
+        if (source.width != output.width || source.height != output.height) {
+            if (!DepthAttachmentUpscaler.copyScaledDepth(source, output)) {
+                warnDepthCopyFailure("scaled depth resolve could not be completed");
+            }
+            if (source.isStencilEnabled() && output.isStencilEnabled() && !warnedStencilScale) {
+                warnedStencilScale = true;
+                RenderCoreLog.warn("Stencil was not resampled from the scaled world target: OpenGL 3.3 has no portable fragment output for arbitrary stencil values. Color and depth remain composited; stencil-dependent later passes may be limited.");
+            }
+            return;
+        }
+
         int oldReadFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int oldDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int oldReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
@@ -495,6 +510,11 @@ public final class WorldRenderScaler {
             RenderCoreLog.error("Failed to release GPU pass timer queries cleanly.", exception);
         }
         try {
+            DepthAttachmentUpscaler.close();
+        } catch (RuntimeException exception) {
+            RenderCoreLog.error("Failed to release scaled depth resolve resources cleanly.", exception);
+        }
+        try {
             TemporalColorHistory.close();
         } catch (RuntimeException exception) {
             RenderCoreLog.error("Failed to release temporal color-history resources cleanly.", exception);
@@ -525,6 +545,7 @@ public final class WorldRenderScaler {
         warnedConflict = false;
         warnedTransparencyFallback = false;
         warnedDepthCopyFailure = false;
+        warnedStencilScale = false;
         warnedPreexistingGlErrors = false;
         targetWidth = targetHeight = targetScale = -1;
     }
