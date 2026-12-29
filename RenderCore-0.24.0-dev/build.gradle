@@ -48,7 +48,6 @@ dependencies {
 
     // Compile-only Iris target; the user modpack supplies the actual Iris runtime.
     compileOnly "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
-    testRuntimeOnly "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
 }
 
 sourceSets.main.resources {
