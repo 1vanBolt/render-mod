@@ -50,7 +50,7 @@ It does NOT currently create a DX12 device, prove JNI initialization, or prove M
 - Repo: https://github.com/1vanBolt/render-mod
 - Active branch: `rendercore-0.25.0-dev`
 - Open PR #1: https://github.com/1vanBolt/render-mod/pull/1 (title: Rendercore 0.25.0 dev), base `main`, unmerged.
-- Latest known branch/PR head: `e12d0eb8ab853bf6a32304b8273fd8d703813456` (documentation-only audit updates after the last code build).
+- Latest code branch/PR head before this handoff update: `4557c11bd83b7a24b53cd5af1b732e5310934a64`.
 - Source tree: `RenderCore-0.24.0-dev/`; original source archive retained in repo.
 - Workflow: `.github/workflows/rendercore-build.yml`; Gradle 8.10.2, Java 21, `gradle build --no-daemon --stacktrace`, uploads `build/libs/*.jar` for 14 days.
 - **Never modify `main` or merge PR #1 without explicit user approval and meaningful Minecraft testing.** Work on the active branch.
@@ -95,7 +95,7 @@ Do not claim temporal capture is fixed in-game until a user test/log confirms su
 
 ## 9. CI state at handoff creation
 
-Latest code commit with a successful build: `3be2d3b06e7fcf6d500db18c20d9fc906a07fa27` (run #38, `52420521451`); subsequent commits through `e12d0eb8ab853bf6a32304b8273fd8d703813456` are documentation-only and were not expected to trigger the source build workflow.
+Latest code commit with a successful build: `4557c11bd83b7a24b53cd5af1b732e5310934a64` (run #58, `52423539265`); build and artifact upload succeeded.
 GitHub Actions run #36, ID `52419866932`: completed successfully; build and artifact upload passed. Runs #37 (`52420444794`, `6ab6107`) and #38 (`52420521451`, `3be2d3b`) also passed. CI proves compilation/artifact upload only, not Minecraft runtime, shaders, native DX12 or mod compatibility.
 
 ### Follow-up shutdown cleanup audit (2026-12-29)
@@ -204,3 +204,33 @@ Inspected Sable source revision ddc665e57b83abfeccce861f45530af7939ff2d9:
 5. Separately audit GameRenderer.renderLevel @RETURN: a thrown exception can skip the RETURN injection and leave the main target swapped. Verify a supported exception-safe Mixin wrapping option before changing it.
 6. Continue Iris audit beyond the main target: shadow rendering, hand/translucent hand and DH integration. Verify Mixin ordering for Iris GameRenderer.renderLevel TAIL vs RenderCore RETURN, especially when Iris color space is not SRGB. The main gbuffer target path looks promising but is not yet runtime-verified.
 7. Continue Sable audit from the actual sub-level render data and block-entity dispatcher, then check whether the Create/Aeronautics/Sable moving-object mixins share the same active target.
+
+
+## 13. Vanilla post-chain target sizing and Fabulous fallback (2026-12-29)
+
+### Entity-outline PostChain fix
+
+- Minecraft 1.21.1's entity-outline post effect declares two full-sized targets, `swap` and `final`, and runs blur passes between them. LevelRenderer.entityTarget() is the `final` target.
+- Previous RenderCore logic resized only entityTarget(), leaving the `swap` intermediate target at native resolution. This could make outline post-processing operate across mismatched dimensions.
+- Added LevelRendererPostChainAccess and LevelRendererPostChainAccessor to expose LevelRenderer.entityEffect. WorldRenderScaler now calls entityEffect.resize(width,height), which resizes the complete PostChain full-sized target set; it falls back to resizing entityTarget() only if the chain is absent.
+- Important GL detail: Minecraft RenderTarget.resize() ends by binding framebuffer 0. RenderCore now explicitly rebinds the native output after outline-chain resize on native/fallback/error paths. The scaled path subsequently binds worldTarget before drawing.
+
+### Vanilla Fabulous transparency safety fallback
+
+- The vanilla transparency PostChain is created with the current main RenderTarget as its screen target. Its passes resolve `minecraft:main` to concrete RenderTarget references at chain construction; swapping Minecraft.mainRenderTarget later does not rewrite those already-created pass references.
+- The chain also owns full-sized targets for water/translucent/itemEntity/particles/clouds/weather/final. A naïve target swap would leave its output/input tied to the native output while RenderCore upscales worldTarget, risking lost or mismatched transparent content.
+- Added access to LevelRenderer.transparencyChain. If that chain is active, RenderCore now keeps the world at native resolution for that frame/session path, updates the pipeline diagnostic to `NATIVE / VANILLA TRANSPARENCY CHAIN`, resizes the outline chain to native resolution, and logs one warning. This is a compatibility fallback, not a crash or a failed build.
+- Iris with shader support forces Fabulous back to FANCY, so the vanilla transparency chain is normally absent while an Iris shader pack is active. This means the MakeUp/Iris route should not hit this specific fallback; verify with the installed Iris 1.8.14 beta at runtime.
+
+### CI
+
+- Latest source build: GitHub Actions run #58, ID `52423539265`, commit `4557c11bd83b7a24b53cd5af1b732e5310934a64`: SUCCESS, artifact uploaded.
+- Run #56, ID `52423407779`, also succeeded for the complete transparency fallback and chain-accessor implementation. Earlier intermediate commits were also built; do not treat any transient intermediate run state as the final branch status.
+
+### Next runtime checks
+
+1. Open a world with RenderCore scale below 100%, Iris 1.8.14 beta + MakeUp active; verify Sodium/Iris G-buffer, transparent blocks, particles, entity outlines and first-person hand.
+2. Disable Iris shader support, set vanilla graphics to Fabulous, and verify RenderCore logs the native transparency fallback rather than attempting scaled rendering.
+3. Switch graphics back to Fancy and verify scaling reactivates without a world reload.
+4. Check Sable moving/sub-level visuals and Create contraptions; no source-level framebuffer defect has yet been confirmed in Sable's inspected draw path.
+5. The compatibility agent branch `agent/compatibility-audit` was still at base SHA `97752b3ef7c3c1623b09a858e192ada46b8e0ac5` at the last status check; no audit report commit was visible yet.
