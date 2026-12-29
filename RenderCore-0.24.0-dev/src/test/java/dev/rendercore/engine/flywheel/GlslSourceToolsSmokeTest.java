@@ -33,6 +33,13 @@ public final class GlslSourceToolsSmokeTest {
                 "function declarations must not be rewritten as calls");
         require(callRewritten.contains("gl_Position = flw_position;"),
                 "zero-argument calls must be rewritten across whitespace");
+        String customTypeDeclaration = "MyShaderType ftransform(); void main() { gl_Position = ftransform(); }";
+        String customTypeRewritten = GlslSourceTools.replaceZeroArgumentCalls(
+                customTypeDeclaration, "ftransform", "flw_position");
+        require(customTypeRewritten.startsWith("MyShaderType ftransform();"),
+                "function declarations with user-defined return types must be preserved");
+        require(customTypeRewritten.contains("gl_Position = flw_position;"),
+                "calls after return statements and assignments must still be rewritten");
 
         var main = GlslSourceTools.findMainFunction(source).orElseThrow();
         require(source.substring(main.start(), main.end()).startsWith("void main()"),
