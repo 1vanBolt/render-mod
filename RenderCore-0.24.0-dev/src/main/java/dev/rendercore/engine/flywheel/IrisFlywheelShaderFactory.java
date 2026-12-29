@@ -46,7 +46,7 @@ public final class IrisFlywheelShaderFactory {
                 return Optional.empty();
             }
 
-            Optional<ProgramSource> derived = IrisProgramSourceAdapter.withFlywheelSources(
+            Optional<ProgramSource> derived = IrisProgramSourceAdapter.withFlywheelVertexSource(
                     resolved, derivedName, flywheelVertexSource);
             if (derived.isEmpty()) return Optional.empty();
 
