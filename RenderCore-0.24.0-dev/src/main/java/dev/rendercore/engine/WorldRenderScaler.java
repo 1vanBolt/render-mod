@@ -94,6 +94,9 @@ public final class WorldRenderScaler {
 
         // If a previous callback was interrupted, first put Minecraft back on its native target.
         if (output == worldTarget && frameOutputTarget != null) {
+            // A previous frame escaped without completing its compositor. Do not
+            // reuse camera/depth history across this recovery boundary.
+            TemporalInputMonitor.invalidateHistory("recovered an interrupted world-target swap");
             restoreMainTarget(minecraft, frameOutputTarget);
             output = frameOutputTarget;
             frameOutputTarget = null;
@@ -228,6 +231,7 @@ public final class WorldRenderScaler {
             }
         } catch (RuntimeException exception) {
             failedClosed = true;
+            TemporalInputMonitor.invalidateHistory("world compositor failed");
             RenderCore.LOGGER.error("RenderCore world upscaling failed; restoring native rendering.", exception);
             RenderCoreLog.error("World upscaling/composite failed; native rendering restored and scaling disabled for this session.", exception);
             try {
