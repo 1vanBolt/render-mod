@@ -11,7 +11,6 @@
     "FlywheelFlwProgramsMixin",
     "FlywheelPipelineCompilerMixin",
     "IrisRenderingPipelineAccessorMixin",
-    "IrisProgramSourceMetadataMixin",
     "IrisRenderingPipelineLifecycleMixin"
   ],
   "injectors": {
