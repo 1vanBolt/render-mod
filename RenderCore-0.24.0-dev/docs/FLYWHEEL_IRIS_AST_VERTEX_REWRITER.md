@@ -9,7 +9,7 @@ The pass:
 - rewrites reference expressions for legacy vertex built-ins through the AST;
 - does not perform text substitutions in comments, declarations, or preprocessor directives;
 - rejects missing version directives, empty mapping sets, invalid identifiers, and blank replacement expressions;
-- provides a deterministic baseline mapping set for Flywheel vertex position, UV, normal, and color inputs.
+- provides a deterministic baseline mapping set for Flywheel vertex position, UV, normal, and color inputs;\n- requires both Iris and Flywheel inputs to be preprocessed before parsing;\n- rejects missing version directives and missing Flywheel main definitions.
 
 ## Explicit non-goals
 
@@ -31,6 +31,6 @@ Iris 1.8.14 NeoForge bundles `glsl-transformer 3.0.0-pre3` and `jcpp 1.4.14` as 
 
 ## Validation
 
-`FlywheelVertexBuiltinRewriterSmokeTest` checks the two reference substitutions, confirms the old executable reference is gone, and verifies fail-closed behavior for missing version and empty mappings. Gradle `check` runs this test.
+`FlywheelVertexBuiltinRewriterSmokeTest` checks reference substitutions and fail-closed behavior. `FlywheelVertexTemplateMergerSmokeTest` checks declaration injection, main-body prepending, and fail-closed behavior for missing version/main. Gradle `check` runs both tests.
 
 CI compilation and runtime validation are still required. The compile-only AST version is pinned to Iris 1.8.14's bundled 3.0.0-pre3 dependency. No shaderpack runtime test has been performed.
