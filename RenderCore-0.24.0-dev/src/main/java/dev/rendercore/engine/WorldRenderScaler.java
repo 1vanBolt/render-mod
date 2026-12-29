@@ -11,7 +11,9 @@ import dev.rendercore.temporal.TemporalFrameTracker;
 import dev.rendercore.temporal.TemporalInputMonitor;
 import dev.rendercore.temporal.TemporalReconstruction;
 import dev.rendercore.accessor.MinecraftMainRenderTargetAccess;
+import dev.rendercore.accessor.LevelRendererPostChainAccess;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.PostChain;
 import net.neoforged.fml.ModList;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL30;
@@ -360,10 +362,22 @@ public final class WorldRenderScaler {
 
     private static void resizeEntityOutlineTarget(Minecraft minecraft, int width, int height) {
         RenderTarget outlineTarget = minecraft.levelRenderer.entityTarget();
-        if (outlineTarget != null && outlineTarget != minecraft.getMainRenderTarget()
-                && (outlineTarget.width != width || outlineTarget.height != height)) {
+        if (outlineTarget == null || outlineTarget == minecraft.getMainRenderTarget()
+                || (outlineTarget.width == width && outlineTarget.height == height)) {
+            return;
+        }
+
+        // The entity-outline PostChain owns both "swap" and "final" full-sized targets.
+        // Resizing only entityTarget() leaves the intermediate blur target at the old
+        // resolution, producing mismatched post-process passes.
+        PostChain entityEffect = ((LevelRendererPostChainAccess) minecraft.levelRenderer).rendercore$getEntityEffect();
+        if (entityEffect != null) {
+            entityEffect.resize(width, height);
+            RenderCoreLog.debug("Entity-outline post chain resized | " + width + "x" + height, true);
+        } else {
+            // Defensive fallback for unusual modded LevelRenderer states.
             outlineTarget.resize(width, height, true);
-            RenderCoreLog.debug("Entity-outline target resized | " + width + "x" + height, true);
+            RenderCoreLog.debug("Entity-outline target resized without post chain | " + width + "x" + height, true);
         }
     }
 
