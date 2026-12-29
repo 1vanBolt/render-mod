@@ -25,8 +25,8 @@ public final class ShaderPackCapabilityResolver {
         }
         if (!flywheelDetected) {
             return new ShaderPackCapabilityReport(ShaderPackState.ACTIVE,
-                    ShaderPackSupportLevel.NOT_APPLICABLE, "",
-                    "Flywheel was not detected; Flywheel bridge capability is not applicable");
+                    ShaderPackSupportLevel.FLYWHEEL_ABSENT, "",
+                    "Flywheel is not installed; Iris/Flywheel bridge evaluation is skipped");
         }
         if (evidence == null) {
             return coexistenceOnly("Flywheel is present, but no verified Iris bridge is registered");

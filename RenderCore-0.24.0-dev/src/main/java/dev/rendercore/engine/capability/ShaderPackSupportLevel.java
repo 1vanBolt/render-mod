@@ -6,6 +6,7 @@ package dev.rendercore.engine.capability;
  */
 public enum ShaderPackSupportLevel {
     NOT_APPLICABLE,
+    FLYWHEEL_ABSENT,
     COEXISTENCE_ONLY,
     FALLBACK_ADAPTED,
     NATIVE_EXTENSION,

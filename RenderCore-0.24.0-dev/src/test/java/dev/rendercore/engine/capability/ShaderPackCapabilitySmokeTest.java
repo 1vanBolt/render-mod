@@ -17,10 +17,12 @@ public final class ShaderPackCapabilitySmokeTest {
 
         ShaderPackCapabilityReport noFlywheel = ShaderPackCapabilityResolver.resolve(
                 ShaderPackState.ACTIVE, false, null);
-        require(noFlywheel.supportLevel() == ShaderPackSupportLevel.NOT_APPLICABLE,
-                "An active shaderpack without Flywheel must report bridge capability as not applicable");
-        require(noFlywheel.reason().contains("not applicable"),
-                "No-Flywheel report must explain why bridge support is not applicable");
+        require(noFlywheel.supportLevel() == ShaderPackSupportLevel.FLYWHEEL_ABSENT,
+                "An active shaderpack without Flywheel must use the dedicated absence state");
+        require(noFlywheel.reason().contains("not installed"),
+                "No-Flywheel report must explain why bridge evaluation was skipped");
+        require(!noFlywheel.hasVerifiedFlywheelBridge(),
+                "Flywheel absence must not imply a verified bridge");
 
         ShaderPackCapabilityReport noBridge = ShaderPackCapabilityResolver.resolve(
                 ShaderPackState.ACTIVE, true, null);
@@ -76,7 +78,7 @@ public final class ShaderPackCapabilitySmokeTest {
         require(discoveryFailure.capabilityReport().shaderPackState() == ShaderPackState.UNKNOWN,
                 "Failed mod discovery must not be reported as no active shaderpack");
         require(discoveryFailure.capabilityReport().reason().contains("discovery unavailable"),
-                "Failed mod discovery must expose its reason");
+                "Failed discovery must expose its reason");
 
         System.out.println("PASS | shaderpack capability fail-closed cases=11");
     }
