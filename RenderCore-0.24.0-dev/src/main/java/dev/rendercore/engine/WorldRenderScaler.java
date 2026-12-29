@@ -510,9 +510,11 @@ public final class WorldRenderScaler {
                 if (active || minecraft.getMainRenderTarget() == worldTarget) {
                     restoreMainTarget(minecraft, frameOutputTarget);
                 }
-                // Retry the native framebuffer bind even when its Java target
-                // reference was restored by an earlier partial recovery.
-                frameOutputTarget.bindWrite(true);
+                // Retry the native framebuffer bind only if Minecraft still uses
+                // this saved target; do not bind an obsolete target after replacement.
+                if (minecraft.getMainRenderTarget() == frameOutputTarget) {
+                    frameOutputTarget.bindWrite(true);
+                }
             } catch (RuntimeException exception) {
                 RenderCoreLog.error("Could not restore the native output target while closing the world scaler.", exception);
             }
