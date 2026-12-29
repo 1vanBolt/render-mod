@@ -1,6 +1,6 @@
 # RenderCore Render Hook SPI
 
-Status: initial public API implementation; CI build and smoke checks passed in GitHub Actions run #185. Minecraft runtime validation has not been performed.
+Status: initial public API implementation; the current branch head passed the GitHub Actions build in run #188 (commit `f135b14`). The build compiles the mod and runs the configured smoke checks. Minecraft runtime validation has not been performed.
 
 ## Purpose
 
