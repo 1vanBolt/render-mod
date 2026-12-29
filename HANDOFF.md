@@ -566,3 +566,12 @@ The world color compositor scales a lower-resolution world target into the nativ
 - Applied the same retained-native-target rule to `failAndRestore()`. A failure while the newly swapped world target is being bound can occur after Minecraft's main-target reference has changed; if restoration then also fails, the original output handle must survive for shutdown/next-frame retry.
 - Commit: `6242675`.
 - This is a follow-up to section 31, not a separate runtime claim.
+
+
+### 31b. Recovery before native-mode early returns
+
+- Moved pending target recovery to the very start of `beginWorldPass()`, before disabled/native-mode and other early-return branches.
+- Previously, if a compositor/renderer failure retained the native-target recovery handle and the user switched RenderCore to native or disabled it before the next frame, the early return could bypass recovery and continue with the scaled target still installed.
+- The new `recoverPendingMainTarget()` retries restoration/binding first, clears stale handles only after the main target is known to be native/replaced, and blocks further scaler setup if recovery itself fails.
+- Commit: `262bfe3`.
+- Build/runtime status: latest code requires a fresh CI build; no Minecraft runtime validation has been performed.
