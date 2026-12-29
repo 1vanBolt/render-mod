@@ -69,7 +69,6 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
         clearEntries();
         observedReloadGeneration = snapshot.programReloadGeneration();
         observedInvalidationGeneration = snapshot.compilerInvalidationGeneration();
-        generationDirty.set(false);
     }
 
     private void invalidateFromLifecycle() {
@@ -77,12 +76,6 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
         // Mark stale here; actual GL resource disposal happens on the next cache
         // access or explicit close from the render thread.
         if (!closed) generationDirty.set(true);
-    }
-
-    private void updateObservedGenerations() {
-        FlywheelIrisBridgeLifecycle.Snapshot snapshot = FlywheelIrisBridgeLifecycle.snapshot();
-        observedReloadGeneration = snapshot.programReloadGeneration();
-        observedInvalidationGeneration = snapshot.compilerInvalidationGeneration();
     }
 
     private void clearEntries() {
@@ -108,8 +101,8 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
         if (closed) throw new IllegalStateException("Flywheel Iris program cache is closed");
     }
 
-    @Override
     /** Must be called on the render thread so the disposer can safely release GL objects. */
+    @Override
     public void close() {
         if (closed) return;
         closed = true;
