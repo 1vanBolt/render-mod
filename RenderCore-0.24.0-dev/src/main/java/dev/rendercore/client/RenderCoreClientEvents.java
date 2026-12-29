@@ -7,6 +7,7 @@ import dev.rendercore.telemetry.FrameLedger;
 import dev.rendercore.temporal.TemporalInputMonitor;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import dev.rendercore.engine.GpuPassTimer;
+import dev.rendercore.engine.capability.ShaderPackRuntimeDiagnostics;
 import dev.rendercore.logging.RenderCoreLog;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -25,6 +26,8 @@ public final class RenderCoreClientEvents {
     private static long previousFrameStartNanos;
     private static long nextLogNanos;
     private static long nextGpuLogNanos;
+    private static long nextShaderPackDiagnosticNanos;
+    private static String lastShaderPackDiagnostic = "";
     private static boolean previousGpuTimingEnabled;
 
     private RenderCoreClientEvents() {
@@ -33,6 +36,16 @@ public final class RenderCoreClientEvents {
     /** Measures the normal Minecraft/OpenGL frame loop and services the optional target probe. */
     public static void onFramePre(RenderFrameEvent.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
+        long shaderDiagnosticNow = System.nanoTime();
+        if (minecraft.level != null
+                && (nextShaderPackDiagnosticNanos == 0L || shaderDiagnosticNow >= nextShaderPackDiagnosticNanos)) {
+            String shaderDiagnostic = ShaderPackRuntimeDiagnostics.refresh(true).format();
+            if (!shaderDiagnostic.equals(lastShaderPackDiagnostic)) {
+                RenderCoreLog.info(shaderDiagnostic);
+                lastShaderPackDiagnostic = shaderDiagnostic;
+            }
+            nextShaderPackDiagnosticNanos = shaderDiagnosticNow + LOG_INTERVAL_NANOS;
+        }
         // The old capability probe is only useful while the live scaler is not owning the world target.
         boolean probeAllowed = CONFIG.isEnabled() && CONFIG.isRenderTargetProbe()
                 && !CONFIG.isTemporalReconstructionEnabled()
@@ -148,6 +161,8 @@ public final class RenderCoreClientEvents {
         previousFrameStartNanos = 0L;
         nextLogNanos = 0L;
         nextGpuLogNanos = 0L;
+        nextShaderPackDiagnosticNanos = 0L;
+        lastShaderPackDiagnostic = "";
         previousGpuTimingEnabled = false;
     }
 
