@@ -627,3 +627,11 @@ The world color compositor scales a lower-resolution world target into the nativ
 - This hardens exceptional teardown/reload behavior; it does not prove that the client currently hits a deletion failure or that shutdown is runtime-tested.
 - Relevant commits: `0f0cb2a` (cleanup helper), `f047acd` / `8a4e499` (motion/flow passes), `e5ddac2` / `56c9126` / `3c8ebea` (temporal/spatial/depth passes), `9f1b675` / `463ebb1` / `e956cb0` / `a2a449d` (history, query pools and child teardown), `bfca9e4` (smoke test).
 - CI status: pending for this batch. Minecraft runtime validation remains outstanding.
+
+
+### 35a. GPU timing failure-path cleanup
+
+- The GPU timing subsystem's normal shutdown now closes every query pool independently and resets its session state even when one query deletion fails.
+- The runtime failure-disable path also attempts every pool cleanup and attaches cleanup failures to the original timing failure instead of replacing it or aborting the remaining pools.
+- This is part of the same teardown-hardening batch; it does not change rendering output or enable GPU timing by default.
+- Commit: `350e350`.
