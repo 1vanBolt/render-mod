@@ -91,3 +91,4 @@ Never describe CI success as a successful Minecraft runtime test.
 - Keep `DynamicResolutionControllerSmokeTest` under `src/test/java` and register `dynamicResolutionSmokeTest` in Gradle `check`. A successful compile alone is not enough to validate the controller.
 - The frame-loop eligibility guard suspends dynamic scaling when the world scaler is failed closed, another scaler owns the target, or Iris/DH depth attachment readiness is not established.
 - CI and source checks do not replace runtime validation in the user's Minecraft 1.21.1 OpenGL modpack. Do not mark Iris/MakeUp, DH, Create, HBM/NTM or GUI compatibility as runtime-verified until tested in-game.
+- `RenderCoreConfig` persists `dynamicResolutionTargetFps` and `dynamicResolutionMinScale`; render-scale changes must re-normalize the minimum scale against the configured base.
