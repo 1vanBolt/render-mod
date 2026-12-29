@@ -140,7 +140,7 @@ public final class TemporalColorHistory {
             GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
             int sourceStatus = GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER);
             if (sourceStatus != GL30.GL_FRAMEBUFFER_COMPLETE) {
-                return failClosedResult("source color/depth framebuffer incomplete: 0x"
+                throw new IllegalStateException("source color/depth framebuffer incomplete: 0x"
                         + Integer.toHexString(sourceStatus));
             }
 
@@ -148,7 +148,7 @@ public final class TemporalColorHistory {
             GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
             int destinationStatus = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
             if (destinationStatus != GL30.GL_FRAMEBUFFER_COMPLETE) {
-                return failClosedResult("history color/depth framebuffer incomplete: 0x"
+                throw new IllegalStateException("history color/depth framebuffer incomplete: 0x"
                         + Integer.toHexString(destinationStatus));
             }
 
@@ -169,14 +169,21 @@ public final class TemporalColorHistory {
             failureCount++;
             copyFailure = exception;
             copyFailureMessage = "OpenGL color/depth copy failed: " + exception.getClass().getSimpleName()
+                    + (exception.getMessage() == null ? "" : " (" + exception.getMessage() + ")")
                     + " | color-format=0x" + Integer.toHexString(sourceFormat)
                     + " | depth-format=0x" + Integer.toHexString(sourceDepthFormat)
                     + " | size=" + frameWidth + "x" + frameHeight;
         } finally {
             GlStateRestore restore = new GlStateRestore();
             if (timerStarted) restore.attempt(GpuPassTimer::end);
-            restore.attempt(() -> restoreFramebufferState(
-                    oldReadFramebuffer, oldDrawFramebuffer, oldReadBuffer, oldDrawBuffer));
+            restore.attempt(() -> {
+                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
+                GL11.glReadBuffer(oldReadBuffer);
+            });
+            restore.attempt(() -> {
+                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
+                GL11.glDrawBuffer(oldDrawBuffer);
+            });
             restore.attempt(() -> {
                 if (oldScissorEnabled) GL11.glEnable(GL11.GL_SCISSOR_TEST);
                 else GL11.glDisable(GL11.GL_SCISSOR_TEST);
@@ -345,7 +352,9 @@ public final class TemporalColorHistory {
                 restore.attempt(() -> GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture[0]));
             }
             restore.attempt(() -> GL13.glActiveTexture(oldActiveTexture));
-            restore.attempt(() -> restoreFramebufferBindings(restoreReadDefault ? 0 : oldReadFramebuffer,
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER,
+                    restoreReadDefault ? 0 : oldReadFramebuffer));
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER,
                     restoreDrawDefault ? 0 : oldDrawFramebuffer));
             restore.attempt(() -> TemporalGlErrors.logAndClearPending("temporal history allocation state restore"));
             restore.finish();
