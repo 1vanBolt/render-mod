@@ -360,8 +360,6 @@ public final class TemporalReconstruction {
         int oldDepthSampler = depthSampler;
         program = vertexArray = colorSampler = depthSampler = 0;
         initialized = false;
-        failed = false;
-        lastStatus = "waiting for first temporal frame";
 
         GlResourceCleanup cleanup = new GlResourceCleanup();
         if (oldProgram != 0) cleanup.attempt(() -> glDeleteProgram(oldProgram));
