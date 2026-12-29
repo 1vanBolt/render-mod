@@ -128,7 +128,11 @@ public final class SpatialUpscaler {
             return true;
         } catch (IOException | RuntimeException exception) {
             failed = true;
-            closeGlResources();
+            try {
+                closeGlResources();
+            } catch (RuntimeException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
             RenderCore.LOGGER.error("RenderCore spatial upscaler failed; using the native linear blit fallback.", exception);
             RenderCoreLog.error("Spatial upscaler failed for mode " + mode + " with sharpening " + sharpeningName
                     + "; using the native linear blit fallback.", exception);
