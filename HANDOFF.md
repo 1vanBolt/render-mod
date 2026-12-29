@@ -444,3 +444,13 @@ Conclusion: the upstream architecture has explicit fallback and Sable integratio
 - Continuum Space's cloud system uses Golem Core's Clouds/CloudRendering hooks and has its own harness query ntmspace_clouds. This differs from DE Space's cached CloudLayer VertexBuffer path. Test both separately with Sodium, DH and Iris.
 - Continuum Space also registers a broad set of GemBER machine renderers through ForkClient and the shared HBM HbmBlockEntityRenderers.regGem API. These inherit the GemRender/Sable behavior described in section 21.
 - Conclusion: the Continuum Space sky path is source-level inside the normal world render wrapper and appears compatible with the target-swap architecture; no direct RenderCore defect is proven. Its custom sky shaders, cloud hooks, fog modifiers and machine renderers remain runtime test requirements.
+
+## 23. NTM DE upstream compatibility notes relevant to the user's modpack (2026-12-29)
+
+Inspected NTM-Decentralized-Edition docs/compatibility.md at the same public source snapshot as section 20.
+
+- NTM DE explicitly lists Create: Aeronautics / Sable as supported and says machines, cables, pipes and multiblocks work on physics builds.
+- The same upstream compatibility page explicitly warns that Sable refuses to start next to ScalableLux: users must choose one or the other. The user's remembered active mod set includes both Sable 2.0.7 and ScalableLux, so before interpreting any Sable/sub-level rendering result, inspect latest.log and confirm whether Sable actually initialized. This is an upstream mod conflict, not a RenderCore fix; do not silently remove either mod from the user's pack.
+- NTM DE's shader documentation requires Iris 1.8.14+ with Sodium 0.8.x and recommends Colorwheel because Flywheel turns itself off under shader packs without a compatible backend. Without Colorwheel, machines should still appear through the slower vanilla renderer; a large base can lose substantial FPS. When Colorwheel works, its backend is reported as colorwheel:indirect. For unsupported packs it may stay off or require its fallback mode.
+- NTM DE also documents shader-pack limitations: some effects lose fade/no-fog behavior and bullet tracers fall back to simple boxes. These are upstream shader integration limitations, not automatically RenderCore defects.
+- RenderCore HBM tests must record: whether Sable actually loaded; whether ScalableLux is present; whether Colorwheel is present; the active Flywheel backend; and whether a shader pack is active. Otherwise performance/visibility comparisons can conflate an upstream disabled backend with RenderCore's framebuffer behavior.
