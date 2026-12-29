@@ -149,6 +149,10 @@ This is a HIGH-priority integration risk, conditional on the Fabulous/transparen
 
 Do not attempt a quick per-frame PostChain recreation. It owns GL resources and captures its screen target; a correct fix needs an explicit target lifecycle/integration strategy, preserving native-resolution GUI and avoiding repeated framebuffer reallocations. Investigate how Iris/Sodium replace or manage the Fabulous transparency path before choosing an implementation.
 
+### Iris interaction
+
+The inspected Iris 1.21.1-era source includes MixinDisableFabulousGraphics. When Iris shader support is enabled, it changes FABULOUS graphics mode back to FANCY during LevelRenderer resource reload/allChanged. This means the specific vanilla Fabulous transparency PostChain finding is normally bypassed while an Iris shader pack such as MakeUp is active. The finding still matters for RenderCore's standalone OpenGL path without Iris shaders, for shader-disabled sessions using Fabulous, and for other mods that enable/use the vanilla transparency chain. This does not establish that Iris's own shader targets are compatible with RenderCore's target swap; Iris owns a separate multi-pass pipeline and needs its own audit.
+
 ### Evidence references
 
 - Minecraft 1.21.1 LevelRenderer mappings: https://mappings.dev/1.21.1/net/minecraft/client/renderer/LevelRenderer.html
@@ -163,3 +167,4 @@ Do not attempt a quick per-frame PostChain recreation. It owns GL resources and 
 3. Inspect Iris/Fabulous compatibility and determine whether Iris bypasses, replaces or mutates this PostChain.
 4. Decide whether to integrate at the PostChain/RenderTarget abstraction level or temporarily gate only the incompatible path with a clearly logged native-resolution fallback.
 5. Separately audit GameRenderer.renderLevel @RETURN: a thrown exception can skip the RETURN injection and leave the main target swapped. Verify a supported exception-safe Mixin wrapping option before changing it.
+6. Inspect Iris 1.21.1's own RenderTargets/shader pipeline against RenderCore's main-target swap; do not assume disabling Fabulous means Iris is safe.
