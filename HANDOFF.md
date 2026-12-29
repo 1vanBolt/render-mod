@@ -772,3 +772,13 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - CI proves compilation/build and artifact packaging only; it does not prove runtime performance or compatibility.
 - Iris 1.8.14 / Minecraft 1.21.1 has a separately documented depth-attachment issue with DH and replaced render targets; use the 1.21.1 NeoForge Window Resize Fix 1.3.1 as an external behavioral reference, not as proof that RenderCore's implementation is equivalent or runtime-correct.
 - Runtime validation with the actual modpack remains outstanding. PR #13 remains Draft and unmerged.
+
+
+## 44. Preserve Dynamic Resolution minimum-scale floor (2026-12-29)
+
+- Source review found that minimum scale used nearest-step quantization. A manually configured floor such as 27% could round down to 25%, allowing Dynamic Resolution to render below the user's requested quality floor.
+- Added a dedicated upward quantizer for the minimum bound. The base scale still uses nearest-step quantization; the minimum now rounds up to the next 5% step and remains clamped to the normalized base.
+- Added smoke-test coverage for 26%, 27%, 99%, a minimum above the base, and a sustained-overload controller run proving the effective scale does not fall below the normalized minimum.
+- Source commit: `da68c68d73e896e466e9cae92acee936802c83f4`; test commit: `5506110e1da500b140e0fef758213ddfdedab5d3`.
+- Fresh CI for `5506110` is pending; the most recent completed run predates this source/test change. Do not treat this change as validated until a run for the current PR head completes.
+- This is a config-bound correctness fix. It does not change rendering quality for the normal Sodium UI values (which already use 5% steps), and it does not establish runtime compatibility.
