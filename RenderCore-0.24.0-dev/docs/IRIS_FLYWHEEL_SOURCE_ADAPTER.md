@@ -40,6 +40,10 @@ The current preflight is intentionally lexical, not a GLSL parser. It checks for
 
 This catches malformed or obviously incomplete composed sources before asking Iris to compile them. It does not prove GLSL semantic correctness, attribute compatibility, or shaderpack behavior.
 
+## Extended terrain vertex layout guard
+
+The adapter now checks the live `IrisVertexFormats.TERRAIN` stride and element offsets before creating a shader. The expected 52-byte layout is Position 0, Color 12, UV0 16, UV2 24, Normal 28, `mc_Entity` 32, `mc_midTexCoord` 36, tangent 44 and mid-block 48. A mismatch fails closed. This validates Iris' format ABI only; it does not yet convert Flywheel meshes into this layout.
+
 ## Not implemented yet
 
 - Flywheel vertex-template composition and Iris builtin/attribute remapping;
