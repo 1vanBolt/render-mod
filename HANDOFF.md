@@ -540,3 +540,12 @@ The world color compositor scales a lower-resolution world target into the nativ
 - GPU allocations are retained; only history validity and metadata are reset, so the next successful frames warm up a new pair without reallocating the history pool.
 - Commits: `f81f356` (public invalidation boundary), `15afb59` (failure/abort integration), `14e1ac7` (recovery and compositor-failure integration).
 - Build/runtime status: latest code requires a fresh CI build; no Minecraft runtime validation has been performed.
+
+
+## 30. Temporal monitor shutdown lifecycle (2026-12-29)
+
+- Added `TemporalInputMonitor.close()` to clear the camera metadata tracker and reset per-session diagnostic/capability flags before the Minecraft render context is destroyed.
+- Wired it into `RenderCoreClientEvents.close()`, alongside the existing target-probe release and frame-ledger reset. `WorldRenderScaler.close()` continues to own and release the temporal GPU history/reconstruction resources.
+- This separates CPU-side monitor/session state from GPU-resource ownership and prevents stale camera samples or one-time capability-log flags surviving a renderer teardown/reinitialization.
+- Commits: `3aa534a` (monitor reset), `3b15298` (shutdown wiring).
+- Build/runtime status: latest code requires a fresh CI build; no Minecraft runtime validation has been performed.
