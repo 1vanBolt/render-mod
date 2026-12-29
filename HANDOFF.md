@@ -497,7 +497,15 @@ The world color compositor scales a lower-resolution world target into the nativ
 
 ### Evidence / caveats
 
-- Code commits: `52dadf7` (depth resolve pass), `45e1674` (shader), `24cf88a` (scaled depth integration), `0b97b24` (polygon-offset isolation).
+- Code commits: `52dadf7` (depth resolve pass), `45e1674` (shader), `24cf88a` (scaled depth integration), `0b97b24` (polygon-offset isolation), `0fa5076` (centralize depth handling for shader and direct-blit compositors), `c504c8a` (preserve depth range and avoid changing draw-buffer routing), `234dc31` (force non-comparison sampling on the depth sampler).
 - This is compile/runtime-unverified until the current CI run covers the final branch head and a Minecraft test confirms native depth behavior.
 - The shader performs nearest depth resampling; it does not reconstruct missing geometry or provide a true high-resolution depth buffer. Stencil-dependent downstream effects may remain limited at scaled resolution.
 - Temporal history capture uses the scaled source target and is a separate path; this change does not claim to fix the earlier temporal capture GL_INVALID_OPERATION report.
+
+### Follow-up review
+
+- The direct linear color fallback previously contained its own depth/stencil blits, which would still have attempted an invalid scaled depth blit. That duplicate path was removed; all successful compositor paths now call the same `copyDepthStencilAttachments()` routine.
+- The scaled shader resolve does not modify draw-buffer routing. It writes only `gl_FragDepth` while color writes are masked, avoiding accidental changes to MRT draw-buffer state on a framebuffer left bound by another mod.
+- The resolve temporarily sets depth range to [0, 1] and restores the previous range, so custom depth-range state does not remap copied values.
+- The dedicated sampler explicitly disables depth comparison; the shader reads raw depth values rather than comparison results.
+- These follow-up commits are newer than CI #96. They still require a fresh CI build and Minecraft runtime test.
