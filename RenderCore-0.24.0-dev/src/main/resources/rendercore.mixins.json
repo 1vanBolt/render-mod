@@ -10,7 +10,8 @@
     "GameRendererMixin",
     "FlywheelFlwProgramsMixin",
     "FlywheelPipelineCompilerMixin",
-    "IrisRenderingPipelineAccessorMixin"
+    "IrisRenderingPipelineAccessorMixin",
+    "IrisProgramSourceMetadataMixin"
   ],
   "injectors": {
     "defaultRequire": 1
