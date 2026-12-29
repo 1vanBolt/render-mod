@@ -169,6 +169,14 @@ Inspected Iris source at commit f8d7bea2ab82d21737e7aa8e4b2fb3a429078106 (the 1.
 - RenderCore currently calls endWorldPass() from GameRenderer.renderLevel RETURN. That RETURN and Iris's TAIL are both end-of-method injection points; their execution order must be verified rather than assumed. If RenderCore restores/upscales first, Iris may process the native-resolution output using a converter allocated for scaled dimensions. If Iris runs first, it processes the scaled target before RenderCore upscales.
 - Default Iris color space is SRGB and both Iris converter implementations return early for SRGB, so this risk is conditional on a non-SRGB setting (DCI_P3, DISPLAY_P3, REC2020 or ADOBE_RGB). Treat as a medium-priority compatibility edge case, not a proven default-path bug.
 
+### Sable sub-level rendering path (initial source audit)
+
+Inspected Sable source revision ddc665e57b83abfeccce861f45530af7939ff2d9:
+- Sodium path: Sable injects at SodiumWorldRenderer.drawChunkLayer TAIL, calls renderType.setupRenderState(), then renders sub-level section geometry through SubLevelRenderDispatcher.renderSectionLayer(), and clears the render type state afterward. This path inherits whichever render target the RenderType state binds; no separate Sable output framebuffer was evident in the inspected methods.
+- Block-entity path: Sable injects into LevelRenderer.renderLevel before the globalBlockEntities loop and renders sub-level block entities through a VanillaSubLevelBlockEntityRenderer backed by the normal RenderBuffers and BlockEntityRenderDispatcher. This also appears to inherit the active LevelRenderer framebuffer rather than allocating its own output target.
+- The Sodium LevelRendererMixin additionally overwrites isSectionCompiled() to query sub-level render data; this is a readiness/culling path, not a framebuffer path.
+- No direct source-level proof yet explains the user's missing moving/sub-level visuals. Continue tracing sub-level render data, block-entity dispatcher, target binding at the injection point, and Create/Flywheel/Sable mixin ordering. Keep the known symptom classified as a moving-object/sub-level render-path issue, not a texture-alpha issue.
+
 ### Evidence references
 
 - Minecraft 1.21.1 LevelRenderer mappings: https://mappings.dev/1.21.1/net/minecraft/client/renderer/LevelRenderer.html
@@ -184,3 +192,4 @@ Inspected Iris source at commit f8d7bea2ab82d21737e7aa8e4b2fb3a429078106 (the 1.
 4. Decide whether to integrate at the PostChain/RenderTarget abstraction level or temporarily gate only the incompatible path with a clearly logged native-resolution fallback.
 5. Separately audit GameRenderer.renderLevel @RETURN: a thrown exception can skip the RETURN injection and leave the main target swapped. Verify a supported exception-safe Mixin wrapping option before changing it.
 6. Continue Iris audit beyond the main target: shadow rendering, hand/translucent hand and DH integration. Verify Mixin ordering for Iris GameRenderer.renderLevel TAIL vs RenderCore RETURN, especially when Iris color space is not SRGB. The main gbuffer target path looks promising but is not yet runtime-verified.
+7. Continue Sable audit from the actual sub-level render data and block-entity dispatcher, then check whether the Create/Aeronautics/Sable moving-object mixins share the same active target.
