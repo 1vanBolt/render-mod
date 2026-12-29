@@ -23,9 +23,9 @@ public final class IrisProgramSourceResolver {
 
     public static Optional<ResolvedProgram> resolve(FlywheelProgramRole role, boolean shadowPass) {
         if (role == null) return Optional.empty();
-        if (!IrisApi.getInstance().isShaderPackInUse()) return Optional.empty();
 
         try {
+            if (!IrisApi.getInstance().isShaderPackInUse()) return Optional.empty();
             WorldRenderingPipeline activePipeline = Iris.getPipelineManager().getPipelineNullable();
             if (!(activePipeline instanceof IrisRenderingPipeline irisPipeline)) {
                 return Optional.empty();
