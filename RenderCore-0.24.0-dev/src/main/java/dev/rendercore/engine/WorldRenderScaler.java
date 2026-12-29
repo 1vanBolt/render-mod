@@ -92,6 +92,7 @@ public final class WorldRenderScaler {
         if (output == worldTarget && frameOutputTarget != null) {
             restoreMainTarget(minecraft, frameOutputTarget);
             output = frameOutputTarget;
+            frameOutputTarget = null;
             active = false;
         }
 
@@ -102,6 +103,7 @@ public final class WorldRenderScaler {
         if (((LevelRendererPostChainAccess) minecraft.levelRenderer).rendercore$getTransparencyChain() != null) {
             GpuPassTimer.updatePipeline("NATIVE / VANILLA TRANSPARENCY CHAIN");
             resizeEntityOutlineTarget(minecraft, output.width, output.height);
+            output.bindWrite(true);
             if (!warnedTransparencyFallback) {
                 warnedTransparencyFallback = true;
                 RenderCoreLog.warn("World scaling skipped while the vanilla Fabulous transparency chain is active; native rendering is preserved for transparent terrain, particles, clouds and weather.");
