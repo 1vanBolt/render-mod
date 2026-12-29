@@ -30,7 +30,7 @@ public final class IrisFlywheelShaderFactory {
     public static Optional<ShaderInstance> create(
             IrisProgramSourceResolver.ResolvedProgram resolved,
             String derivedName,
-            String flywheelVertexSource) throws IOException {
+            String flywheelVertexSource) {
         if (resolved == null) return Optional.empty();
 
         IrisFlywheelVertexSourcePreflight.Result preflight =
@@ -81,7 +81,7 @@ public final class IrisFlywheelShaderFactory {
                     derivedName, derived.get(), resolved.programId(), fallbackAlpha,
                     IrisVertexFormats.TERRAIN, fogMode,
                     false, false, false, false, false));
-        } catch (LinkageError | RuntimeException exception) {
+        } catch (IOException | LinkageError | RuntimeException exception) {
             RenderCoreLog.error("FlywheelIrisShaderFactory rejected Iris shader creation", exception);
             return Optional.empty();
         }
