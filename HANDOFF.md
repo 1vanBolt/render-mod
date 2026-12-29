@@ -392,7 +392,6 @@ The user confirmed that Continuum is not used. These source notes are retained o
 
 1. DE beta.16 alone; then DE beta.16 + DE Space beta.6-hotfix. Repeat without RenderCore, with RenderCore spatial scaling, and with temporal reconstruction only after the capture path is stable.
 2. Test the matched DE stack on OpenGL without shaders, then Iris 1.8.14 beta + MakeUp + Colorwheel. Record Colorwheel/Flywheel backend and compare indirect vs instancing if both are selectable. Keep the user's newer NeoForge/Sodium/Sable builds in the final test pass.
-3. Confirm Sable initializes with the installed Sable/ScalableLux compatibility mod; test sub-level lighting after world reload before considering any ScalableLux removal.
 3. Door suite: generic/vault/airlock/sliding/blast doors, closed/opening/open/closing, every skin/texture family, cutout vs blended parts, and both sides of the model. Record whether ordinary blocks remain visible.
 5. Machine suite: RBMK rods/control rods, turbines, chemical/assembly machines, multiblock OBJ bodies, beams, particles, explosions and dynamic lights. Repeat stationary and on Sable/Aeronautics moving sub-levels; specifically check non-physical visual elements such as wheels/cart separately from normal blocks.
 6. Space suite: sky disc, stars, sun, planets, atmospheres, rings, city lights, black holes, weather/cloud layers, rockets/stations, Space machine renderers, oxygen/effect HUD, dimension transitions and resource reload. Check depth writes and color mask before/after sky rendering.
@@ -459,10 +458,10 @@ Conclusion: the upstream architecture has explicit fallback and Sable integratio
 Inspected NTM-Decentralized-Edition docs/compatibility.md at the same public source snapshot as section 20.
 
 - NTM DE explicitly lists Create: Aeronautics / Sable as supported and says machines, cables, pipes and multiblocks work on physics builds.
-- The same upstream compatibility page explicitly warns that Sable refuses to start next to ScalableLux: users must choose one or the other. The user's remembered active mod set includes both Sable 2.0.7 and ScalableLux, so before interpreting any Sable/sub-level rendering result, inspect latest.log and confirm whether Sable actually initialized. This is an upstream mod conflict, not a RenderCore fix; do not silently remove either mod from the user's pack.
+- ScalableLux is currently deprioritized per the user's instruction. The user has a Sable/ScalableLux compatibility mod installed and may remove ScalableLux later if it proves unnecessary, but RenderCore work must not investigate, alter, recommend removing, or depend on ScalableLux for now.
 - NTM DE's shader documentation requires Iris 1.8.14+ with Sodium 0.8.x and recommends Colorwheel because Flywheel turns itself off under shader packs without a compatible backend. Without Colorwheel, machines should still appear through the slower vanilla renderer; a large base can lose substantial FPS. When Colorwheel works, its backend is reported as colorwheel:indirect. For unsupported packs it may stay off or require its fallback mode.
 - NTM DE also documents shader-pack limitations: some effects lose fade/no-fog behavior and bullet tracers fall back to simple boxes. These are upstream shader integration limitations, not automatically RenderCore defects.
-- RenderCore HBM tests must record: whether Sable actually loaded; whether ScalableLux is present; whether Colorwheel is present; the active Flywheel backend; and whether a shader pack is active. Otherwise performance/visibility comparisons can conflate an upstream disabled backend with RenderCore's framebuffer behavior.
+- RenderCore HBM tests should record: whether Sable actually loaded; whether Colorwheel is present; the active Flywheel backend; and whether a shader pack is active. Ignore ScalableLux state in current RenderCore work unless the user explicitly brings it back into scope.
 
 ## 24. Distant Horizons 3.4.1 / OpenGL boundary audit (2026-12-29)
 
