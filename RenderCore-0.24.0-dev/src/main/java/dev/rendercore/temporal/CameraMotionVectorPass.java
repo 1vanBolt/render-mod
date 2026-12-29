@@ -108,9 +108,18 @@ public final class CameraMotionVectorPass {
         destroyTarget();
         int oldDrawFramebuffer = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
         int oldActiveTexture = glGetInteger(GL_ACTIVE_TEXTURE);
-        glActiveTexture(GL_TEXTURE0);
-        int oldTexture = glGetInteger(GL_TEXTURE_BINDING_2D);
+        int[] oldTexture = {0};
+        boolean[] textureBindingCaptured = {false};
         try {
+            // Snapshot unit 0 transactionally; a failed query must not leak the active unit.
+            glActiveTexture(GL_TEXTURE0);
+            oldTexture[0] = glGetInteger(GL_TEXTURE_BINDING_2D);
+            textureBindingCaptured[0] = true;
+        } finally {
+            glActiveTexture(oldActiveTexture);
+        }
+        try {
+            glActiveTexture(GL_TEXTURE0);
             texture = glGenTextures();
             framebuffer = glGenFramebuffers();
             if (texture == 0 || framebuffer == 0) throw new IllegalStateException("Could not allocate vector texture/FBO");
@@ -140,10 +149,17 @@ public final class CameraMotionVectorPass {
             destroyTarget();
             return false;
         } finally {
-            glBindTexture(GL_TEXTURE_2D, oldTexture);
-            glActiveTexture(oldActiveTexture);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
-            TemporalGlErrors.check("camera motion-vector target state restore");
+            GlStateRestore restore = new GlStateRestore();
+            if (textureBindingCaptured[0]) {
+                restore.attempt(() -> {
+                    glActiveTexture(GL_TEXTURE0);
+                    glBindTexture(GL_TEXTURE_2D, oldTexture[0]);
+                });
+            }
+            restore.attempt(() -> glActiveTexture(oldActiveTexture));
+            restore.attempt(() -> glBindFramebuffer(GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer));
+            restore.attempt(() -> TemporalGlErrors.check("camera motion-vector target state restore"));
+            restore.finish();
         }
     }
 
