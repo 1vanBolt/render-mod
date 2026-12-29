@@ -180,7 +180,10 @@ public final class TemporalInputMonitor {
                 || config.getMotionVectorDebugMode() == dev.rendercore.config.MotionVectorDebugMode.OPTICAL_FLOW
                 || config.getMotionVectorDebugMode() == dev.rendercore.config.MotionVectorDebugMode.FLOW_CONFIDENCE
                 || config.getMotionVectorDebugMode() == dev.rendercore.config.MotionVectorDebugMode.CONSISTENCY;
-        if (!historyCaptureEnabled && wasHistoryCaptureEnabled) TemporalColorHistory.close();
+        if (!historyCaptureEnabled && wasHistoryCaptureEnabled) {
+            TemporalColorHistory.close();
+            lastMissedCaptureStatus = "";
+        }
         if (!reconstructionEnabled && wasTemporalReconstructionEnabled) TemporalReconstruction.close();
         if (!temporalEnabled && !frameGenEnabled && !historyCaptureEnabled) {
             if (wasTemporalEnabled || wasFrameGenEnabled || wasHistoryCaptureEnabled) TRACKER.clear();
