@@ -605,3 +605,12 @@ The world color compositor scales a lower-resolution world target into the nativ
 - Added shared GlStateRestore utility. It does not swallow failures and does not claim to recover from a lost GL context or JVM-level errors.
 - F2 remains an explicit world-render target/viewport ownership contract: RenderCore intentionally hands off to its world target and returns to Minecraft's native target. Arbitrary caller-owned entry FBO/viewport preservation is not added because blindly restoring it could undo the intended world-pass output handoff.
 - Source-level change only. CI and Minecraft runtime validation are required before treating the fix as verified.
+
+
+## 34. Exception-safe temporal target allocation state capture (2026-12-29)
+
+- Follow-up review found the same active-texture snapshot hazard outside the GlState constructors: camera-motion and optical-flow target allocation switched to texture unit 0 and queried its binding before entering the allocation try/finally.
+- If that GL query failed, the active texture unit could remain changed. The capture now has its own try/finally, and allocation explicitly reselects unit 0 only after the snapshot is safely complete.
+- Allocation cleanup now attempts texture-binding restoration, active-unit restoration, draw-framebuffer restoration, and GL error validation independently through GlStateRestore; a failed restoration is preserved and later failures are attached as suppressed exceptions.
+- This is defensive exception-safety hardening, not evidence of an observed in-game state leak. CI and Minecraft runtime validation are required.
+- Commits: 03b6316 (camera motion-vector allocation), 9cf90a0 (optical-flow allocation).
