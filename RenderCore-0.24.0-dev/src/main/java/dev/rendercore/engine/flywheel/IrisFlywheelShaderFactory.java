@@ -88,8 +88,8 @@ public final class IrisFlywheelShaderFactory {
     }
 
     private static void warnOnce(String message) {
-        if (LAST_REPORTED_FAILURE.getAndSet(message) == null
-                || !message.equals(LAST_REPORTED_FAILURE.get())) {
+        String previous = LAST_REPORTED_FAILURE.getAndSet(message);
+        if (!message.equals(previous)) {
             RenderCoreLog.warn("FlywheelIrisShaderFactory | " + message);
         }
     }
