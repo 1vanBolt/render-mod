@@ -29,6 +29,11 @@ public final class IrisDepthAttachmentCompatSmokeTest {
                 "DH integration must be verified before scaling");
         require(IrisDepthAttachmentCompat.shouldSkipForState(true, true, false, true, true, true),
                 "a pending DH depth restoration must block the next scaled pass");
+        require(IrisDepthAttachmentCompat.shouldConfirmReadyAfterResize(false),
+                "a normally returned Iris resize may confirm the adapter");
+        require(!IrisDepthAttachmentCompat.shouldConfirmReadyAfterResize(true),
+                "an unavailable Iris adapter must never be marked ready");
+
         require(!IrisDepthAttachmentCompat.shouldClearDhReattachPending(false, true),
                 "a DH return hook without a matching reconnect start must not clear pending state");
         require(!IrisDepthAttachmentCompat.shouldClearDhReattachPending(true, false),
