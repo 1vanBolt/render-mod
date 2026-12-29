@@ -403,3 +403,33 @@ HBM is now a first-class renderer compatibility target, not a generic smoke-test
 - Source inspection confirms HBM uses several nontrivial render paths that RenderCore must explicitly support. It does not yet prove a RenderCore/HBM incompatibility or fix the user's transparent doors / invisible moving visuals.
 - No HBM-specific production code change has been made. The findings above are test requirements and source-level risk notes. Do not remove HBM, GemRender, Flywheel, Create, Aeronautics or Space addons to work around a renderer bug.
 - Relevant inspected source repositories: SecretAgent12/NTM-Decentralized-Edition, SecretAgent12/NTM-DE-Space-Addon, Warfactory-Official/NTM-Continuum, and Warfactory-Official/NTM-Continuum-Space.
+
+## 21. GemRender / Golem Core / Sable integration audit (2026-12-29)
+
+Inspected the current public Warfactory-Official/Golem-Core source, including Visuals, GemBER, GemRender, GemVisual, SubLevels and the NeoForge Sable entry point. This is directly relevant to the Continuum + GemRender stack and gives reusable regression scenarios.
+
+- Golem Core registers each GemBER as a GemRender/Flywheel BlockEntityVisualizer when the optional backend is available. The same GemBER remains the vanilla fallback. GemVisual owns the declared model only while its visual is healthy, has written instances, and is considered visible; on a RuntimeException it clears instances and returns ownership to vanilla. This is an intentional fallback design, so a missing machine should be diagnosed by checking whether the visual owns the block entity and whether its instance backend is actually drawing.
+- GemBER.submit() has two paths: replay the full declared model when vanilla owns it, or replay only uninstanced/undeclared geometry when GemRender owns the declared model. This is another distinct rendering route from DE's BlockEntityRenderBridge.
+- Sable's Golem Core NeoForge integration explicitly calls SableIntegration.setup(true): the NeoForge Sable build is expected to carry Flywheel visuals with its sub-levels. The Fabric path calls setup(false) because it does not embed those visuals. SubLevels.strandsInstancedVisuals() is designed to force vanilla replay only when a sub-level system cannot carry instanced visuals.
+- Sub-level visibility and instancing are not identical: GemBER's visibility path uses SubLevels-aware world distance and avoids frustum-culling carried blocks; GemVisual's instanced path separately decides whether an instance should own a block. This boundary must be checked for off-screen machine models and Sable sub-levels. Do not assume a missing instance automatically means a missing vanilla render.
+- GemRender's shader-pack ownership check is deliberate. Under a shader pack, it only considers instances drawable when the backend is a compatible non-fork backend; otherwise the vanilla renderer should own the model. The Continuum source's 1.21.1 node targets GemRender 0.2.1 / upstream Flywheel-era behavior, Iris 1.8.14 beta.1 and Sable 2.0.6. Test with and without Colorwheel / Iris Flywheel Compat rather than assuming that a working no-shader instancing path remains active under MakeUp.
+- Relevant source files inspected: Golem Core src/main/java/dev/golem/core/render/Visuals.java, render/gem/GemBER.java, gemrender/GemRender.java, gemrender/GemVisual.java, world/SubLevels.java, and src/sable-neoforge/.../SableSetup.java plus src/sable/.../SableIntegration.java.
+
+### Existing Golem Core regression scenarios to reuse
+
+- SableShading: builds a stepped gold deck, screenshots it in the world, assembles it into a Sable sub-level and screenshots again; compares with GemRender enabled/disabled. The report it covers is per-face shading loss on Sable sub-level blocks.
+- GemViewBobbing: films an HBM centrifuge beside a stone pillar while walking with view bobbing on/off; machine height must remain stable against the pillar.
+- GemRenderMaterials: compares every machine's instanced output against the vanilla fallback with the Flywheel backend switched off, including cutout, no-cull cutout, solid, translucent and emissive materials.
+- Gh46ShaderPacks: tests HBM machines and their shadows under Iris shader packs, including the distinction between compatible Flywheel backend ownership and vanilla fallback.
+- Gh262OculusCull: checks frustum culling with Iris/Oculus installed but no shader pack.
+- These scenarios are upstream test assets, not proof that the current user's modpack passes them. Reuse their intent and compare baseline vs RenderCore; do not copy their output claims as RenderCore evidence.
+
+### Added RenderCore test requirements
+
+1. Run SableShading baseline with GemRender on/off, then repeat with RenderCore disabled/enabled at the same camera and scale. Compare per-face shading and world-space position.
+2. Run GemViewBobbing baseline and RenderCore; keep the pillar as a fixed reference.
+3. Run GemRenderMaterials and record backend, visual ownership, replayed/skipped counts and screenshots for both paths. Under Iris/MakeUp, explicitly record whether GemRender owns instances or vanilla fallback draws them.
+4. Repeat machine and moving-sub-level tests with DE's Flywheel/Aeronautics path and Continuum's GemRender path; they are not interchangeable.
+5. For all tests, separately track ordinary block geometry, block entities, declared Gem parts, undeclared custom geometry, and Sable/Aeronautics visuals such as wheels/cart. A failure in one category must not be reported as a general HBM rendering failure.
+
+Conclusion: the upstream architecture has explicit fallback and Sable integration, but these paths are complex enough to require dedicated runtime comparisons. No RenderCore production code change has been made from this audit.
