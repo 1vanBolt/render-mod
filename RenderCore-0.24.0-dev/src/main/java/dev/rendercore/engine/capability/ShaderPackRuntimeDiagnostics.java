@@ -2,15 +2,15 @@ package dev.rendercore.engine.capability;
 
 import dev.rendercore.engine.ExternalModDiscovery;
 
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Set;
 
 /**
  * Best-effort runtime inventory for shaderpack diagnostics.
  *
- * <p>This intentionally does not infer that a shaderpack is active from Iris being loaded.
- * A version-specific Iris runtime adapter must supply that state before the resolver can
- * report anything stronger than UNKNOWN.</p>
+ * <p>Iris is accessed reflectively so it remains an optional dependency. If the public API
+ * cannot be queried, the state stays UNKNOWN and the resolver fails closed.</p>
  */
 public record ShaderPackRuntimeDiagnostics(
         boolean irisDetected,
@@ -19,14 +19,54 @@ public record ShaderPackRuntimeDiagnostics(
 
     private static final List<String> MOD_IDS = List.of("iris", "flywheel");
 
+    /** Startup snapshot: do not infer shader activity before a world render exists. */
     public static ShaderPackRuntimeDiagnostics inspect() {
+        return resolve(ExternalModDiscovery.detect(MOD_IDS), ShaderPackState.UNKNOWN,
+                "Active shaderpack state will be queried after world rendering starts");
+    }
+
+    /**
+     * Refreshes the active-pack state. Call only from the client render thread and after a
+     * world exists; no graphics calls or backend changes are performed.
+     */
+    public static ShaderPackRuntimeDiagnostics refresh(boolean worldAvailable) {
         Set<String> loaded = ExternalModDiscovery.detect(MOD_IDS);
+        if (!loaded.contains("iris")) {
+            return resolve(loaded, ShaderPackState.NONE, "Iris was not detected");
+        }
+        if (!worldAvailable) {
+            return resolve(loaded, ShaderPackState.UNKNOWN, "World rendering is not active yet");
+        }
+
+        try {
+            Class<?> apiType = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Method getInstance = apiType.getMethod("getInstance");
+            Object api = getInstance.invoke(null);
+            Object result = apiType.getMethod("isShaderPackInUse").invoke(api);
+            if (!(result instanceof Boolean active)) {
+                return resolve(loaded, ShaderPackState.UNKNOWN,
+                        "Iris public API returned an unexpected shader state");
+            }
+            return resolve(loaded, active ? ShaderPackState.ACTIVE : ShaderPackState.NONE,
+                    active ? "Iris reports a shaderpack is currently rendering"
+                            : "Iris reports no shaderpack is currently rendering");
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException exception) {
+            return resolve(loaded, ShaderPackState.UNKNOWN,
+                    "Iris public API unavailable: " + exception.getClass().getSimpleName());
+        }
+    }
+
+    private static ShaderPackRuntimeDiagnostics resolve(
+            Set<String> loaded, ShaderPackState state, String stateReason) {
         boolean iris = loaded.contains("iris");
         boolean flywheel = loaded.contains("flywheel");
-
-        // No stable, version-verified active-pack query is wired yet. Do not guess from mod presence.
         ShaderPackCapabilityReport report = ShaderPackCapabilityResolver.resolve(
-                ShaderPackState.UNKNOWN, flywheel, null);
+                state, flywheel, null);
+        if (!stateReason.isBlank()) {
+            report = new ShaderPackCapabilityReport(report.shaderPackState(),
+                    report.supportLevel(), report.bridgeId(), stateReason
+                    + (report.reason().isBlank() ? "" : " | " + report.reason()));
+        }
         return new ShaderPackRuntimeDiagnostics(iris, flywheel, report);
     }
 
