@@ -217,3 +217,29 @@ Colorwheel also has a distinct MeshEmitterManagerMixin targeting Flywheel's Mesh
 Therefore, the manager mixin does not repair the missing emitter-level lifecycle state in the inspected v10006 path. The likely functional consequence is that the emitter passes false to clrwlBeginBlock for terrain, so BufferBuilderMixin writes -1 instead of the block light-emission value into the mid-block element for those Flywheel vertices. This is a source-derived consequence; the visible shader/rendering symptom still requires a runtime test with an Iris shader that consumes the relevant mid-block data.
 
 This narrows the finding: the missing hooks are not proven to break all block metadata or all Flywheel rendering. They specifically appear to disable Colorwheel's terrain-specific mid-block emission value on this emitter path.
+
+
+### 4.3 Minimal source-level remediation design (not implemented)
+
+The method ownership suggests a narrow repair that avoids relying on inherited-method injection against the subclass:
+
+1. Add a dedicated Mixin targeting the declaring superclass by string target: dev.engine_room.flywheel.lib.model.baked.MeshEmitter.
+2. Put the terrain boolean on that superclass Mixin (or expose it through a small accessor interface implemented by the superclass Mixin).
+3. Inject prepareForBlock() and end(...) on this declaring class, with required injection counts validated against the exact Flywheel ABI.
+4. In NeoforgeMeshEmitterMixin.colorwheel$beforePutBulkData, read the inherited state through the accessor rather than maintaining a second subclass-only flag.
+5. Keep the existing MeshEmitterManagerMixin state separate unless a real consumer is added; it is not a substitute for per-emitter state.
+
+Why this is structurally preferable:
+- MeshEmitter.prepareForBlock() and MeshEmitter.end(...) are actual declarations in the inspected Flywheel source.
+- MeshEmitterManager.prepareForBlock() iterates all emitter instances and invokes each emitter's prepareForBlock().
+- MeshEmitterManager.end() iterates the same emitters and invokes each emitter's end(...).
+- Thus a Mixin on the declaring emitter superclass would toggle state on each actual emitter instance, rather than a single manager-level flag.
+
+Caveats before implementation:
+- MeshEmitter is package-private. A string-target Mixin may target it, but the exact Mixin/NeoForge environment must be validated; source-level feasibility is not a runtime guarantee.
+- The end(...) injection should reset in a finally-safe way if any relevant code path can throw before the injected point. A HEAD reset may be safer than TAIL for state cleanup, but only after verifying that all meshes have consumed the state before end() begins.
+- The superclass Mixin must not duplicate or shadow a second colorwheel$isTerrain field on the subclass.
+- Build a transformed-bytecode test that confirms both hooks are present on MeshEmitter, then a runtime test that checks terrain and non-terrain values reaching ColorwheelBufferBuilder.clrwlBeginBlock.
+- Verify against the exact Flywheel 1.0.7-48 JAR before calling this a version-compatible fix.
+
+No runtime code was changed by this audit.
