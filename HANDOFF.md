@@ -657,5 +657,5 @@ The world color compositor scales a lower-resolution world target into the nativ
 - If the previously bound texture belongs to the history allocation being replaced, restoration binds texture 0 rather than attempting to resurrect a deleted GL name.
 - Resource IDs are cleared before deletion by the existing failure-isolated teardown helper. No CPU readback or rendering-path behavior was added.
 - This is defensive source-level exception-safety work. CI verifies compilation only; no Minecraft runtime test has been performed.
-- Commits: `0fcfb04` (capture/query/allocation restore hardening), `f7e8093` (failure cleanup and independent FBO restoration), `ffcebf2` (transactional reallocation teardown).
+- Commits: `0fcfb04` (capture/query/allocation restore hardening), `f7e8093` (failure cleanup and independent FBO restoration), `ffcebf2` / `8073fae` (transactional reallocation teardown and texture-binding restoration correction).
 - CI: pending for the latest commit at the time of this note.
