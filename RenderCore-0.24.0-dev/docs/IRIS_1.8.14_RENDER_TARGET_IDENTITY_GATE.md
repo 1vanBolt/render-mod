@@ -44,6 +44,19 @@ Iris issue #3214 reports transparent world geometry and other rendering corrupti
 
 Iris issue #3448 separately reports that a render scaler with Iris + Sodium + Supplementaries can leave only the skybox visible with OpenGL errors. It has no comments or maintainer confirmation, so it is an unconfirmed report, not a proven general Iris defect.
 
+### Separate DH depth-reattachment report (newer Iris line; do not conflate with 1.21.1)
+
+Iris issue #3435 (opened 2026-10-20) documents a second, distinct depth-attachment lifecycle hazard on Minecraft 26.3 / Iris 1.11.7 / Sodium 0.9.2 / DH 3.3.4. When Iris reattaches the main target's depth texture to all owned framebuffers after a main-depth version change, DH-owned framebuffers can temporarily inherit Minecraft's depth texture. DH's reconnect path then checks only whether its own depth texture ID changed; if that ID is unchanged, it does not restore the DH attachment. The report's author verified a workaround that invalidates DH's remembered texture ID before reconnecting.
+
+This report is **not evidence that the same defect exists in Iris 1.8.14-beta.1 or DH 3.4.1 on Minecraft 1.21.1**. It is a later-version example of a related but distinct invariant: framebuffer attachment ownership must be revalidated when the main depth target changes, even when a subsystem's own texture ID remains constant.
+
+RenderCore's test plan should therefore distinguish two checks:
+- **Iris main-depth identity:** after RenderCore swaps Minecraft's main target, Iris must reference the depth texture belonging to the active target.
+- **DH-owned depth identity:** DH terrain/water/generic framebuffers must retain their own depth attachments after Iris performs any reattachment pass.
+
+For the user's 1.21.1 stack, inspect the exact DHCompatInternal implementation bundled with the matching Iris 1.8.14-beta.1 build and DH 3.4.1 before proposing a mixin. Do not port the #3435 workaround or assume its line-level mechanism applies to this older branch.
+
+Source: Iris issue #3435: https://github.com/IrisShaders/Iris/issues/3435
 The current RenderScale source tree contains an Iris target compatibility mixin with this logic in `MixinIrisRenderTargets`:
 
 ```java
