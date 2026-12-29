@@ -44,10 +44,10 @@ dependencies {
 
     // Compile against the exact Flywheel runtime ABI used by the target 1.21.1 stack.
     // compileOnly keeps Flywheel external: Create/NTM continue to supply the runtime jar.
-    compileOnly "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:1.0.7-48"
+    compileOnly "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:${project.flywheel_target_version}"
 
     // Compile-only Iris target; the user modpack supplies the actual Iris runtime.
-    compileOnly "maven.modrinth:YL57xq9U:KduFYu4t"
+    compileOnly "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
 }
 
 sourceSets.main.resources {
