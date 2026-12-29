@@ -282,9 +282,12 @@ public final class CameraMotionVectorPass {
 
     public static void close() {
         RenderSystem.assertOnRenderThread();
-        closeGlResources();
-        failed = false;
-        lastStatus = "waiting for first vector pass";
+        try {
+            closeGlResources();
+        } finally {
+            failed = false;
+            lastStatus = "waiting for first vector pass";
+        }
     }
 
     private static void closeGlResources() {
@@ -296,9 +299,6 @@ public final class CameraMotionVectorPass {
         framebuffer = texture = program = vertexArray = sampler = 0;
         width = height = 0;
         initialized = false;
-        failed = false;
-        lastStatus = "waiting for first vector pass";
-        LOGGED_SIGNATURES.clear();
 
         GlResourceCleanup cleanup = new GlResourceCleanup();
         if (oldFramebuffer != 0) cleanup.attempt(() -> glDeleteFramebuffers(oldFramebuffer));
