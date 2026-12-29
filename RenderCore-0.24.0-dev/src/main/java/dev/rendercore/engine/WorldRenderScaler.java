@@ -5,6 +5,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.rendercore.RenderCore;
 import dev.rendercore.config.RenderCoreConfig;
 import dev.rendercore.config.UpscalerMode;
+import dev.rendercore.compat.iris.IrisDepthAttachmentCompat;
 import dev.rendercore.logging.RenderCoreLog;
 import dev.rendercore.temporal.TemporalColorHistory;
 import dev.rendercore.temporal.TemporalFrameTracker;
@@ -41,6 +42,7 @@ public final class WorldRenderScaler {
     private static boolean failedClosed;
     private static boolean loggedFirstFrame;
     private static boolean warnedConflict;
+    private static boolean warnedIrisDepthFallback;
     private static boolean warnedTransparencyFallback;
     private static boolean warnedDepthCopyFailure;
     private static boolean warnedStencilScale;
@@ -87,6 +89,15 @@ public final class WorldRenderScaler {
             GpuPassTimer.updatePipeline("INACTIVE / SCALER FAILED CLOSED");
             return;
         }
+        if (IrisDepthAttachmentCompat.shouldSkipWorldScaling()) {
+            GpuPassTimer.updatePipeline("NATIVE / IRIS DEPTH ATTACHMENT ADAPTER NOT READY");
+            if (!warnedIrisDepthFallback) {
+                warnedIrisDepthFallback = true;
+                RenderCoreLog.warn("World scaling skipped while an Iris shader pack is active because the Iris depth-attachment compatibility hook has not verified its target layout. Native rendering remains active.");
+            }
+            return;
+        }
+        warnedIrisDepthFallback = false;
         if (hasConflictingScaler()) {
             GpuPassTimer.updatePipeline("INACTIVE / OTHER SCALER DETECTED");
             if (!warnedConflict) {
@@ -587,6 +598,7 @@ public final class WorldRenderScaler {
         failedClosed = false;
         loggedFirstFrame = false;
         warnedConflict = false;
+        warnedIrisDepthFallback = false;
         warnedTransparencyFallback = false;
         warnedDepthCopyFailure = false;
         warnedStencilScale = false;
