@@ -43,6 +43,7 @@ public final class WorldRenderScaler {
     private static boolean warnedConflict;
     private static boolean warnedTransparencyFallback;
     private static boolean warnedDepthCopyFailure;
+    private static boolean warnedPreexistingGlErrors;
     private static int targetWidth = -1;
     private static int targetHeight = -1;
     private static int targetScale = -1;
@@ -298,6 +299,7 @@ public final class WorldRenderScaler {
         int oldDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
         boolean oldScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         try {
+            logPreexistingGlErrors("direct compositor");
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, output.frameBufferId);
@@ -312,11 +314,16 @@ public final class WorldRenderScaler {
                 return false;
             }
 
+            String setupErrors = drainGlErrors();
+            if (!setupErrors.isEmpty()) {
+                RenderCoreLog.error("Direct compositor framebuffer setup produced OpenGL error(s): " + setupErrors, null);
+                return false;
+            }
             GL30.glBlitFramebuffer(0, 0, source.width, source.height,
                     0, 0, output.width, output.height, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_LINEAR);
-            int colorError = GL11.glGetError();
-            if (colorError != GL11.GL_NO_ERROR) {
-                RenderCoreLog.error("Direct color blit failed with OpenGL error 0x" + Integer.toHexString(colorError), null);
+            String colorErrors = drainGlErrors();
+            if (!colorErrors.isEmpty()) {
+                RenderCoreLog.error("Direct color blit failed with OpenGL error(s): " + colorErrors, null);
                 return false;
             }
 
@@ -324,10 +331,11 @@ public final class WorldRenderScaler {
             // Minecraft MainTargets use the same depth format in the supported path.
             GL30.glBlitFramebuffer(0, 0, source.width, source.height,
                     0, 0, output.width, output.height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
-            int depthError = GL11.glGetError();
-            if (depthError != GL11.GL_NO_ERROR) {
-                RenderCoreLog.warn("Direct compositor copied color but skipped depth due to OpenGL error 0x"
-                        + Integer.toHexString(depthError) + ". HUD/GUI output remains valid.");
+            String depthErrors = drainGlErrors();
+            boolean depthCopied = depthErrors.isEmpty();
+            if (!depthCopied) {
+                RenderCoreLog.warn("Direct compositor copied color but skipped depth due to OpenGL error(s): "
+                        + depthErrors + ". HUD/GUI output remains valid.");
             }
 
             boolean stencilRequired = source.isStencilEnabled() && output.isStencilEnabled();
@@ -335,11 +343,11 @@ public final class WorldRenderScaler {
             if (stencilRequired) {
                 GL30.glBlitFramebuffer(0, 0, source.width, source.height,
                         0, 0, output.width, output.height, GL11.GL_STENCIL_BUFFER_BIT, GL11.GL_NEAREST);
-                int stencilError = GL11.glGetError();
-                stencilCopied = stencilError == GL11.GL_NO_ERROR;
+                String stencilErrors = drainGlErrors();
+                stencilCopied = stencilErrors.isEmpty();
                 if (!stencilCopied) {
-                    RenderCoreLog.warn("Direct compositor copied color but skipped stencil due to OpenGL error 0x"
-                            + Integer.toHexString(stencilError) + ".");
+                    RenderCoreLog.warn("Direct compositor copied color but skipped stencil due to OpenGL error(s): "
+                            + stencilErrors + ".");
                 }
             }
             RenderCoreLog.info("Direct native-target blit complete | source=" + source.width + "x" + source.height
@@ -379,6 +387,7 @@ public final class WorldRenderScaler {
         int oldDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
         boolean oldScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         try {
+            logPreexistingGlErrors("depth/stencil preservation");
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, output.frameBufferId);
@@ -392,20 +401,25 @@ public final class WorldRenderScaler {
                 return;
             }
 
+            String setupErrors = drainGlErrors();
+            if (!setupErrors.isEmpty()) {
+                warnDepthCopyFailure("depth/stencil framebuffer setup produced OpenGL error(s): " + setupErrors);
+                return;
+            }
             GL30.glBlitFramebuffer(0, 0, source.width, source.height,
                     0, 0, output.width, output.height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
-            int depthError = GL11.glGetError();
-            if (depthError != GL11.GL_NO_ERROR) {
-                warnDepthCopyFailure("depth copy failed with OpenGL error 0x" + Integer.toHexString(depthError));
+            String depthErrors = drainGlErrors();
+            if (!depthErrors.isEmpty()) {
+                warnDepthCopyFailure("depth copy failed with OpenGL error(s): " + depthErrors);
                 return;
             }
 
             if (source.isStencilEnabled() && output.isStencilEnabled()) {
                 GL30.glBlitFramebuffer(0, 0, source.width, source.height,
                         0, 0, output.width, output.height, GL11.GL_STENCIL_BUFFER_BIT, GL11.GL_NEAREST);
-                int stencilError = GL11.glGetError();
-                if (stencilError != GL11.GL_NO_ERROR) {
-                    warnDepthCopyFailure("stencil copy failed with OpenGL error 0x" + Integer.toHexString(stencilError));
+                String stencilErrors = drainGlErrors();
+                if (!stencilErrors.isEmpty()) {
+                    warnDepthCopyFailure("stencil copy failed with OpenGL error(s): " + stencilErrors);
                 }
             }
         } catch (RuntimeException exception) {
@@ -418,6 +432,25 @@ public final class WorldRenderScaler {
             if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
             else GL11.glDisable(GL11.GL_SCISSOR_TEST);
         }
+    }
+
+    private static void logPreexistingGlErrors(String stage) {
+        String errors = drainGlErrors();
+        if (!errors.isEmpty() && !warnedPreexistingGlErrors) {
+            warnedPreexistingGlErrors = true;
+            RenderCoreLog.warn("Pre-existing OpenGL error(s) before " + stage + " were cleared to isolate compositor errors: " + errors);
+        }
+    }
+
+    private static String drainGlErrors() {
+        StringBuilder errors = new StringBuilder();
+        for (int i = 0; i < 16; i++) {
+            int error = GL11.glGetError();
+            if (error == GL11.GL_NO_ERROR) break;
+            if (!errors.isEmpty()) errors.append(", ");
+            errors.append("0x").append(Integer.toHexString(error));
+        }
+        return errors.toString();
     }
 
     private static void warnDepthCopyFailure(String reason) {
@@ -488,6 +521,7 @@ public final class WorldRenderScaler {
         warnedConflict = false;
         warnedTransparencyFallback = false;
         warnedDepthCopyFailure = false;
+        warnedPreexistingGlErrors = false;
         targetWidth = targetHeight = targetScale = -1;
     }
 
