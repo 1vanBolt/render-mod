@@ -8,7 +8,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Render-thread lifecycle boundary between Flywheel shader reloads and the future
+ * Lifecycle boundary between Flywheel shader reloads and the future
  * Iris-aware program compiler. This class observes lifecycle only: it does not
  * register a Flywheel backend, compile shaders, or change OpenGL state.
  */
