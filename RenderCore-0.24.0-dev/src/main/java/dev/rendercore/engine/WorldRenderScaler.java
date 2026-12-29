@@ -376,12 +376,20 @@ public final class WorldRenderScaler {
             RenderCoreLog.error("Direct GPU blit fallback failed.", exception);
             return false;
         } finally {
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
-            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
-            GL11.glReadBuffer(oldReadBuffer);
-            GL11.glDrawBuffer(oldDrawBuffer);
-            if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
-            else GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GlStateRestore restore = new GlStateRestore();
+            restore.attempt(() -> {
+                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
+                GL11.glReadBuffer(oldReadBuffer);
+            });
+            restore.attempt(() -> {
+                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
+                GL11.glDrawBuffer(oldDrawBuffer);
+            });
+            restore.attempt(() -> {
+                if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
+                else GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            });
+            restore.finish();
         }
     }
 
@@ -456,12 +464,20 @@ public final class WorldRenderScaler {
         } catch (RuntimeException exception) {
             warnDepthCopyFailure("depth/stencil attachment copy failed: " + exception.getMessage());
         } finally {
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
-            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
-            GL11.glReadBuffer(oldReadBuffer);
-            GL11.glDrawBuffer(oldDrawBuffer);
-            if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
-            else GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GlStateRestore restore = new GlStateRestore();
+            restore.attempt(() -> {
+                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
+                GL11.glReadBuffer(oldReadBuffer);
+            });
+            restore.attempt(() -> {
+                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
+                GL11.glDrawBuffer(oldDrawBuffer);
+            });
+            restore.attempt(() -> {
+                if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
+                else GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            });
+            restore.finish();
         }
     }
 
