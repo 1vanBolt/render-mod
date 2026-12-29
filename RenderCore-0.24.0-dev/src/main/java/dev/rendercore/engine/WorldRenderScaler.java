@@ -215,6 +215,10 @@ public final class WorldRenderScaler {
                 } else {
                     throw new IllegalStateException("All world compositors failed; native output target was not updated");
                 }
+            } else {
+                // Shader compositors write color only. Preserve the native depth/stencil
+                // attachments for any later renderer or mod pass that consumes them.
+                copyDepthStencilAttachments(worldTarget, output);
             }
         } catch (RuntimeException exception) {
             failedClosed = true;
@@ -345,6 +349,68 @@ public final class WorldRenderScaler {
         } catch (RuntimeException exception) {
             RenderCoreLog.error("Direct GPU blit fallback failed.", exception);
             return false;
+        } finally {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
+            GL11.glReadBuffer(oldReadBuffer);
+            GL11.glDrawBuffer(oldDrawBuffer);
+            if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
+            else GL11.glDisable(GL11.GL_SCISSOR_TEST);
+        }
+    }
+
+    /**
+     * Copies the world pass depth/stencil attachments after a shader compositor.
+     * Spatial and temporal fullscreen shaders only write color, so without this
+     * copy the native output retains stale depth from the previous frame.
+     */
+    private static void copyDepthStencilAttachments(RenderTarget source, RenderTarget output) {
+        if (source == null || output == null || source.width <= 0 || source.height <= 0
+                || output.width <= 0 || output.height <= 0) return;
+        if (source.getDepthTextureId() <= 0 || output.getDepthTextureId() <= 0) {
+            RenderCoreLog.warn("World color was composited, but depth attachment copy was skipped because a depth texture is unavailable.");
+            return;
+        }
+
+        int oldReadFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        int oldDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        int oldReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
+        int oldDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
+        boolean oldScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
+        try {
+            GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, output.frameBufferId);
+            GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
+            GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
+
+            int readStatus = GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER);
+            int drawStatus = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
+            if (readStatus != GL30.GL_FRAMEBUFFER_COMPLETE || drawStatus != GL30.GL_FRAMEBUFFER_COMPLETE) {
+                RenderCoreLog.warn("World color was composited, but depth/stencil copy was skipped because a framebuffer is incomplete.");
+                return;
+            }
+
+            GL30.glBlitFramebuffer(0, 0, source.width, source.height,
+                    0, 0, output.width, output.height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+            int depthError = GL11.glGetError();
+            if (depthError != GL11.GL_NO_ERROR) {
+                RenderCoreLog.warn("World color was composited, but depth copy failed with OpenGL error 0x"
+                        + Integer.toHexString(depthError) + ".");
+                return;
+            }
+
+            if (source.isStencilEnabled() && output.isStencilEnabled()) {
+                GL30.glBlitFramebuffer(0, 0, source.width, source.height,
+                        0, 0, output.width, output.height, GL11.GL_STENCIL_BUFFER_BIT, GL11.GL_NEAREST);
+                int stencilError = GL11.glGetError();
+                if (stencilError != GL11.GL_NO_ERROR) {
+                    RenderCoreLog.warn("World color/depth were composited, but stencil copy failed with OpenGL error 0x"
+                            + Integer.toHexString(stencilError) + ".");
+                }
+            }
+        } catch (RuntimeException exception) {
+            RenderCoreLog.warn("World color was composited, but depth/stencil attachment copy failed: " + exception.getMessage());
         } finally {
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
