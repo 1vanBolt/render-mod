@@ -101,13 +101,15 @@ public final class DynamicResolutionControllerSmokeTest {
     }
 
     private static void failedClosedResetGuards() {
-        require(DynamicResolutionEligibility.shouldClearFailedClosed(false, true, false),
+        require(DynamicResolutionEligibility.shouldClearFailedClosed(false, true, false, false),
                 "disabling RenderCore explicitly permits a later retry");
-        require(DynamicResolutionEligibility.shouldClearFailedClosed(true, false, true),
-                "disabling Dynamic Resolution and selecting native rendering permits a retry");
-        require(!DynamicResolutionEligibility.shouldClearFailedClosed(true, true, true),
+        require(DynamicResolutionEligibility.shouldClearFailedClosed(true, true, true, false),
+                "explicitly selecting the native upscaler permits a later retry");
+        require(DynamicResolutionEligibility.shouldClearFailedClosed(true, false, false, true),
+                "disabling Dynamic Resolution at 100% permits a later retry");
+        require(!DynamicResolutionEligibility.shouldClearFailedClosed(true, true, false, true),
                 "Dynamic Resolution's temporary 100% reset must preserve fail-closed state");
-        require(!DynamicResolutionEligibility.shouldClearFailedClosed(true, false, false),
+        require(!DynamicResolutionEligibility.shouldClearFailedClosed(true, false, false, false),
                 "an active scaled path must not clear fail-closed state");
     }
 

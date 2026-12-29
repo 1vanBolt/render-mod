@@ -23,7 +23,10 @@ public final class DynamicResolutionEligibility {
      */
     public static boolean shouldClearFailedClosed(boolean renderCoreEnabled,
                                                   boolean dynamicResolutionEnabled,
-                                                  boolean nativePath) {
-        return !renderCoreEnabled || (!dynamicResolutionEnabled && nativePath);
+                                                  boolean nativeUpscalerPath,
+                                                  boolean atNativeScale) {
+        return !renderCoreEnabled
+                || nativeUpscalerPath
+                || (!dynamicResolutionEnabled && atNativeScale);
     }
 }

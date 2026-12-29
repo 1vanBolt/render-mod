@@ -104,11 +104,11 @@ public final class WorldRenderScaler {
             }
             // A temporary 100% scale can be the controller's fail-closed reset,
             // not an explicit user request to retry a failed render path.
-            boolean nativePath = scale >= 100
-                    || (config.getUpscalerMode() == UpscalerMode.NATIVE
-                    && !config.isTemporalReconstructionEnabled());
+            boolean nativeUpscalerPath = config.getUpscalerMode() == UpscalerMode.NATIVE
+                    && !config.isTemporalReconstructionEnabled();
             if (DynamicResolutionEligibility.shouldClearFailedClosed(
-                    config.isEnabled(), config.isDynamicResolution(), nativePath)) {
+                    config.isEnabled(), config.isDynamicResolution(),
+                    nativeUpscalerPath, scale >= 100)) {
                 failedClosed = false;
             }
             return;
