@@ -26,6 +26,12 @@ public final class TemporalColorHistory {
     private static final int GL_DEPTH_COMPONENT24 = 0x81A6;
     private static final int GL_DEPTH_COMPONENT32 = 0x81A7;
     private static final int GL_DEPTH_COMPONENT32F = 0x8CAC;
+    private static final int GL_DEPTH24_STENCIL8 = 0x88F0;
+    private static final int GL_DEPTH32F_STENCIL8 = 0x8CAD;
+    private static final int GL_DEPTH_STENCIL = 0x84F9;
+    private static final int GL_STENCIL_ATTACHMENT = 0x8D20;
+    private static final int GL_UNSIGNED_INT_24_8 = 0x84FA;
+    private static final int GL_FLOAT_32_UNSIGNED_INT_24_8_REV = 0x8DAD;
     private static final int GL_DEPTH_BUFFER_BIT = 0x00000100;
 
     private static int sourceFramebuffer;
@@ -43,6 +49,7 @@ public final class TemporalColorHistory {
     private static long failureCount;
     private static String lastStatus = "disabled";
     private static boolean lastPreviousFrameValid;
+    private static boolean captureFailedClosed;
     private static int lastPreviousTextureId;
     private static int lastPreviousDepthTextureId;
 
@@ -64,6 +71,10 @@ public final class TemporalColorHistory {
                                         int frameWidth, int frameHeight, String frameDimension) {
         RenderSystem.assertOnRenderThread();
         TemporalGlErrors.logAndClearPending("temporal history capture");
+        if (captureFailedClosed) {
+            lastStatus = "capture disabled after previous GPU copy failure; toggle temporal capture or restart client to retry";
+            return failedResult(lastStatus);
+        }
         if (sourceColorTexture <= 0 || sourceDepthTexture <= 0 || frameWidth <= 0 || frameHeight <= 0) {
             lastStatus = "invalid color/depth texture or dimensions";
             failureCount++;
@@ -74,6 +85,12 @@ public final class TemporalColorHistory {
         int sourceFormat = queryTextureInternalFormat(sourceColorTexture);
         if (sourceFormat == 0) sourceFormat = GL11.GL_RGBA8;
         int sourceDepthFormat = normalizeDepthFormat(queryTextureInternalFormat(sourceDepthTexture));
+        if (sourceDepthFormat == 0) {
+            failureCount++;
+            lastStatus = "unsupported source depth texture internal format";
+            RenderCoreLog.warn("Temporal history capture skipped | " + lastStatus);
+            return failedResult(lastStatus);
+        }
         String queryErrors = TemporalGlErrors.drain();
         if (!queryErrors.isEmpty()) {
             failureCount++;
@@ -123,6 +140,10 @@ public final class TemporalColorHistory {
                     GL11.GL_TEXTURE_2D, sourceColorTexture, 0);
             GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
                     GL11.GL_TEXTURE_2D, sourceDepthTexture, 0);
+            if (isPackedDepthStencil(sourceDepthFormat)) {
+                GL30.glFramebufferTexture2D(GL30.GL_READ_FRAMEBUFFER, GL_STENCIL_ATTACHMENT,
+                        GL11.GL_TEXTURE_2D, sourceDepthTexture, 0);
+            }
             GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
             int sourceStatus = GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER);
             if (sourceStatus != GL30.GL_FRAMEBUFFER_COMPLETE) {
@@ -142,10 +163,16 @@ public final class TemporalColorHistory {
 
             TemporalGlErrors.check("temporal history framebuffer setup");
             timerStarted = GpuPassTimer.begin(GpuPassTimer.Pass.TEMPORAL_HISTORY_COPY);
+            // Keep color and depth blits separate. OpenGL validates their format
+            // compatibility independently; combining the masks obscures which
+            // attachment caused GL_INVALID_OPERATION on drivers with strict depth rules.
             GL30.glBlitFramebuffer(0, 0, frameWidth, frameHeight,
-                    0, 0, frameWidth, frameHeight,
-                    GL11.GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
-            TemporalGlErrors.check("temporal color/depth history blit");
+                    0, 0, frameWidth, frameHeight, GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+            TemporalGlErrors.check("temporal color history blit");
+
+            GL30.glBlitFramebuffer(0, 0, frameWidth, frameHeight,
+                    0, 0, frameWidth, frameHeight, GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
+            TemporalGlErrors.check("temporal depth history blit");
             copied = true;
         } catch (RuntimeException exception) {
             failureCount++;
@@ -162,9 +189,10 @@ public final class TemporalColorHistory {
         }
 
         if (copyFailure != null) {
-            RenderCoreLog.error("Temporal color/depth history copy failed; temporal capture resources were released.", copyFailure);
+            captureFailedClosed = true;
+            RenderCoreLog.error("Temporal color/depth history copy failed; capture is disabled for this session to prevent a per-frame retry loop.", copyFailure);
             destroyResources(false);
-            lastStatus = copyFailureMessage;
+            lastStatus = copyFailureMessage + " | capture disabled until re-enabled";
             return failedResult(copyFailureMessage);
         }
         if (!copied) return failedResult(lastStatus);
@@ -186,8 +214,13 @@ public final class TemporalColorHistory {
         // GL_DEPTH_COMPONENT24 can make depth-only framebuffer blits illegal
         // when source and destination depth formats do not match.
         if (format == GL_DEPTH_COMPONENT || format == GL_DEPTH_COMPONENT16 || format == GL_DEPTH_COMPONENT24
-                || format == GL_DEPTH_COMPONENT32 || format == GL_DEPTH_COMPONENT32F) return format;
-        return GL_DEPTH_COMPONENT24;
+                || format == GL_DEPTH_COMPONENT32 || format == GL_DEPTH_COMPONENT32F
+                || format == GL_DEPTH24_STENCIL8 || format == GL_DEPTH32F_STENCIL8) return format;
+        return 0;
+    }
+
+    private static boolean isPackedDepthStencil(int format) {
+        return format == GL_DEPTH24_STENCIL8 || format == GL_DEPTH32F_STENCIL8;
     }
 
     private static int queryTextureInternalFormat(int textureId) {
@@ -244,16 +277,27 @@ public final class TemporalColorHistory {
 
                 GL11.glBindTexture(GL11.GL_TEXTURE_2D, historyDepthTextures[i]);
                 configureHistoryTexture();
-                int depthType = (nextDepthFormat == GL_DEPTH_COMPONENT || nextDepthFormat == GL_DEPTH_COMPONENT32F)
-                        ? GL11.GL_FLOAT : GL11.GL_UNSIGNED_INT;
-                GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, nextDepthFormat, nextWidth, nextHeight, 0,
-                        GL_DEPTH_COMPONENT, depthType, (ByteBuffer) null);
+                if (isPackedDepthStencil(nextDepthFormat)) {
+                    int packedType = nextDepthFormat == GL_DEPTH24_STENCIL8
+                            ? GL_UNSIGNED_INT_24_8 : GL_FLOAT_32_UNSIGNED_INT_24_8_REV;
+                    GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, nextDepthFormat, nextWidth, nextHeight, 0,
+                            GL_DEPTH_STENCIL, packedType, (ByteBuffer) null);
+                } else {
+                    int depthType = (nextDepthFormat == GL_DEPTH_COMPONENT || nextDepthFormat == GL_DEPTH_COMPONENT32F)
+                            ? GL11.GL_FLOAT : GL11.GL_UNSIGNED_INT;
+                    GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, nextDepthFormat, nextWidth, nextHeight, 0,
+                            GL_DEPTH_COMPONENT, depthType, (ByteBuffer) null);
+                }
 
                 GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, historyFramebuffers[i]);
                 GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0,
                         GL11.GL_TEXTURE_2D, historyTextures[i], 0);
                 GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
                         GL11.GL_TEXTURE_2D, historyDepthTextures[i], 0);
+                if (isPackedDepthStencil(nextDepthFormat)) {
+                    GL30.glFramebufferTexture2D(GL30.GL_DRAW_FRAMEBUFFER, GL_STENCIL_ATTACHMENT,
+                            GL11.GL_TEXTURE_2D, historyDepthTextures[i], 0);
+                }
                 GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
                 int status = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
                 if (status != GL30.GL_FRAMEBUFFER_COMPLETE) {
@@ -358,7 +402,10 @@ public final class TemporalColorHistory {
         depthInternalFormat = 0;
         latestIndex = -1;
         dimension = "";
-        if (log) allocationLogged = false;
+        if (log) {
+            allocationLogged = false;
+            captureFailedClosed = false;
+        }
         lastPreviousFrameValid = false;
         lastPreviousTextureId = 0;
         lastPreviousDepthTextureId = 0;
