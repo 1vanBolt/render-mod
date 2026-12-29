@@ -93,14 +93,20 @@ public final class WorldRenderScaler {
         if (output == null || output.width < 1 || output.height < 1) return;
 
         // If a previous callback was interrupted, first put Minecraft back on its native target.
-        if (output == worldTarget && frameOutputTarget != null) {
-            // A previous frame escaped without completing its compositor. Do not
-            // reuse camera/depth history across this recovery boundary.
-            TemporalInputMonitor.invalidateHistory("recovered an interrupted world-target swap");
-            restoreMainTarget(minecraft, frameOutputTarget);
-            output = frameOutputTarget;
-            frameOutputTarget = null;
-            active = false;
+        if (!active && frameOutputTarget != null) {
+            if (output == worldTarget) {
+                // A previous frame escaped without completing its compositor. Do not
+                // reuse camera/depth history across this recovery boundary.
+                TemporalInputMonitor.invalidateHistory("recovered an interrupted world-target swap");
+                restoreMainTarget(minecraft, frameOutputTarget);
+                output = frameOutputTarget;
+                active = false;
+            }
+            // If Minecraft already points elsewhere, its main-target reference was
+            // restored (or replaced) successfully; discard the stale recovery handle.
+            if (minecraft.getMainRenderTarget() != worldTarget) {
+                frameOutputTarget = null;
+            }
         }
 
         // Vanilla Fabulous transparency owns a PostChain that captures the main
@@ -195,12 +201,14 @@ public final class WorldRenderScaler {
             return;
         }
 
+        boolean nativeTargetRestored = false;
         try {
             // Store the completed scaled world color+depth before the temporal/spatial composite.
             TemporalInputMonitor.captureFrameHistory(worldTarget);
             // Restore Minecraft's native target first; compositors write into this target.
             restoreMainTarget(minecraft, output);
             output.bindWrite(true);
+            nativeTargetRestored = true;
             RenderCoreConfig config = RenderCoreConfig.get();
             boolean composited = false;
             if (config.isTemporalReconstructionEnabled()) {
@@ -238,11 +246,15 @@ public final class WorldRenderScaler {
                 restoreMainTarget(minecraft, output);
                 resizeEntityOutlineTarget(minecraft, output.width, output.height);
                 output.bindWrite(true);
+                nativeTargetRestored = true;
             } catch (RuntimeException restoreException) {
                 RenderCoreLog.error("Failed to restore Minecraft's original render target after a composite error.", restoreException);
             }
         } finally {
-            frameOutputTarget = null;
+            // Retain the native target handle if restoration failed so the next
+            // frame or renderer shutdown can retry instead of destroying a target
+            // that Minecraft may still reference.
+            if (nativeTargetRestored) frameOutputTarget = null;
         }
     }
 
@@ -263,9 +275,11 @@ public final class WorldRenderScaler {
 
         // Keep restoration steps independent: resizing a post chain can itself fail
         // after RenderTarget.resize() has rebound framebuffer 0.
+        boolean nativeTargetRestored = output == null;
         if (output != null) {
             try {
                 restoreMainTarget(minecraft, output);
+                nativeTargetRestored = true;
             } catch (RuntimeException exception) {
                 RenderCoreLog.error("Failed to restore Minecraft's main-target reference after an exceptional world-render exit.", exception);
             }
@@ -281,11 +295,14 @@ public final class WorldRenderScaler {
             try {
                 nativeTarget.bindWrite(true);
             } catch (RuntimeException exception) {
+                nativeTargetRestored = false;
                 RenderCoreLog.error("Failed to bind the native output after an exceptional world-render exit.", exception);
             }
         }
 
-        frameOutputTarget = null;
+        // Preserve the recovery handle whenever either target-reference restoration
+        // or the native framebuffer bind failed; close()/the next frame can retry.
+        frameOutputTarget = nativeTargetRestored ? null : output;
         if (wasActive) {
             RenderCoreLog.warn("Minecraft world rendering exited exceptionally; RenderCore restored native rendering and disabled scaling for this session.");
         }
