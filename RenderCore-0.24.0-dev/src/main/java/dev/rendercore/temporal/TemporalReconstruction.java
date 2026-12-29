@@ -339,6 +339,9 @@ public final class TemporalReconstruction {
         private final int previousProgram = glGetInteger(GL_CURRENT_PROGRAM);
         private final int previousVertexArray = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         private final int previousDrawFramebuffer = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
+        // Draw-buffer selection belongs to the framebuffer object. The resolve
+        // binds the game's output FBO and changes its selection, so restore both.
+        private final int previousDrawBuffer = glGetInteger(GL_DRAW_BUFFER);
         private final int previousActiveTexture = glGetInteger(GL_ACTIVE_TEXTURE);
         private final boolean previousDepthMask = glGetBoolean(GL_DEPTH_WRITEMASK);
         private final int[] previousViewport = new int[4];
@@ -369,6 +372,7 @@ public final class TemporalReconstruction {
             glUseProgram(previousProgram);
             glBindVertexArray(previousVertexArray);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
+            glDrawBuffer(previousDrawBuffer);
             for (int i = 0; i < TEXTURE_UNITS.length; i++) {
                 glActiveTexture(TEXTURE_UNITS[i]);
                 glBindTexture(GL_TEXTURE_2D, previousTextures[i]);
