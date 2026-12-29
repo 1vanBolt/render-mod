@@ -3,7 +3,6 @@ package dev.rendercore.engine;
 import dev.rendercore.logging.RenderCoreLog;
 
 import java.util.Objects;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -16,17 +15,17 @@ import java.util.concurrent.CopyOnWriteArrayList;
  */
 public final class RenderCoreRenderHooks {
     private static final CopyOnWriteArrayList<Entry> HOOKS = new CopyOnWriteArrayList<>();
-    private static final Set<String> IDS = ConcurrentHashMap.newKeySet();
+    private static final ConcurrentHashMap<String, Entry> IDS = new ConcurrentHashMap<>();
 
     private RenderCoreRenderHooks() { }
 
     public static Registration register(String id, RenderCoreRenderHook hook) {
         String normalized = normalizeId(id);
         Objects.requireNonNull(hook, "hook");
-        if (!IDS.add(normalized)) {
+        Entry entry = new Entry(normalized, hook);
+        if (IDS.putIfAbsent(normalized, entry) != null) {
             throw new IllegalStateException("RenderCore render hook '" + normalized + "' is already registered");
         }
-        Entry entry = new Entry(normalized, hook);
         HOOKS.add(entry);
         RenderCoreLog.info("Render hook registered | id=" + normalized);
         return new Registration(entry);
@@ -51,7 +50,9 @@ public final class RenderCoreRenderHooks {
 
                 entry.enabled = false;
                 HOOKS.remove(entry);
-                IDS.remove(entry.id);
+                // Conditional removal prevents a stale registration handle from
+                // unregistering a newer hook that reused the same ID.
+                IDS.remove(entry.id, entry);
                 RenderCoreLog.error("Render hook disabled after failure | id=" + entry.id
                         + " | phase=" + phase, failure);
             }
@@ -90,7 +91,7 @@ public final class RenderCoreRenderHooks {
             closed = true;
             entry.enabled = false;
             HOOKS.remove(entry);
-            IDS.remove(entry.id);
+            IDS.remove(entry.id, entry);
         }
     }
 }
