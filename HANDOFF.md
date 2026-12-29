@@ -333,3 +333,10 @@ Exact source target inspected: FoundryMC/Veil branch `1.21`, whose `gradle.prope
 - Highest-value runtime checks remain: Iris + MakeUp first-person hand/held item, Veil lights/post-processing, then no-Iris OpenGL first-person rendering; verify no stale viewport/FBO and no framebuffer-stack imbalance warning.
 - If a state leak is observed, instrument only the Veil push/pop boundaries in a diagnostic build and compare read/draw FBO, viewport, draw/read buffers and scissor state. Avoid production per-frame GL polling.
 - Source files inspected: `FramebufferStack.java`, `AdvancedFbo.java`, `AdvancedFboImpl.java`, `PipelineGameRendererMixin.java`, `PipelineLevelRendererMixin.java`, `VeilFirstPersonRenderer.java`, `PipelineRenderTargetMixin.java`, and `FboStateTracker.java`.
+
+
+### Veil FBO tracker interaction refinement
+
+- Veil's preferred `GlStateManagerFboState` tracker is updated by a Mixin on `GlStateManager._glBindFramebuffer()`; it does not observe arbitrary raw LWJGL `glBindFramebuffer()` calls. Its fallback tracker queries raw GL state, but is used only if the GlStateManager tracker is unavailable.
+- This initially looked like a possible stale-state interaction with RenderCore's raw GL compositor helpers. The relevant ordering narrows that risk: RenderCore binds its scaled world target through the Minecraft RenderTarget/GlStateManager path before entering the original `renderLevel()`; Veil's push/pop boundary is inside that original method; RenderCore's temporal/spatial compositor and depth/stencil copy run only after the original method returns and Veil's local stack has already popped.
+- Therefore the inspected call order does not currently show RenderCore raw FBO binds occurring between Veil's stack push and pop. Treat tracker desynchronization as a future regression risk if a new RenderCore raw-FBO operation is ever moved inside the wrapped vanilla world-render interval, not as a current confirmed defect.
