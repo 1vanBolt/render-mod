@@ -147,9 +147,10 @@ public final class TemporalFrameTracker {
                 || Math.signum(oldX) != Math.signum(newX) || Math.signum(oldY) != Math.signum(newY)) {
             return false;
         }
-        float relativeX = Math.abs(newX - oldX) / Math.abs(oldX);
-        float relativeY = Math.abs(newY - oldY) / Math.abs(oldY);
-        return relativeX <= 0.05f && relativeY <= 0.05f && Math.abs(relativeX - relativeY) <= 0.01f;
+        float relativeX = (newX - oldX) / Math.abs(oldX);
+        float relativeY = (newY - oldY) / Math.abs(oldY);
+        return Math.abs(relativeX) <= 0.05f && Math.abs(relativeY) <= 0.05f
+                && Math.abs(relativeX - relativeY) <= 0.01f;
     }
 
     /** Reports the magnitude and positions of exact-bit projection changes without changing reset policy. */
