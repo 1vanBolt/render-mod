@@ -50,7 +50,7 @@ It does NOT currently create a DX12 device, prove JNI initialization, or prove M
 - Repo: https://github.com/1vanBolt/render-mod
 - Active branch: `rendercore-0.25.0-dev`
 - Open PR #1: https://github.com/1vanBolt/render-mod/pull/1 (title: Rendercore 0.25.0 dev), base `main`, unmerged.
-- Latest known branch/PR head before this update: `97752b3ef7c3c1623b09a858e192ada46b8e0ac5`.
+- Latest known branch/PR head: `e12d0eb8ab853bf6a32304b8273fd8d703813456` (documentation-only audit updates after the last code build).
 - Source tree: `RenderCore-0.24.0-dev/`; original source archive retained in repo.
 - Workflow: `.github/workflows/rendercore-build.yml`; Gradle 8.10.2, Java 21, `gradle build --no-daemon --stacktrace`, uploads `build/libs/*.jar` for 14 days.
 - **Never modify `main` or merge PR #1 without explicit user approval and meaningful Minecraft testing.** Work on the active branch.
@@ -95,7 +95,7 @@ Do not claim temporal capture is fixed in-game until a user test/log confirms su
 
 ## 9. CI state at handoff creation
 
-Latest known commit: `6625a3a7f024f2d6448eaadbb3a43aced97a0909`.
+Latest code commit with a successful build: `7c185746545b7b451cf1c2b9a0e0f526d7772639`; subsequent commits through `e12d0eb8ab853bf6a32304b8273fd8d703813456` are documentation-only and were not expected to trigger the source build workflow.
 GitHub Actions run #36, ID `52419866932`: completed successfully; build and artifact upload passed. Runs #37 (`52420444794`, `6ab6107`) and #38 (`52420521451`, `3be2d3b`) also passed. CI proves compilation/artifact upload only, not Minecraft runtime, shaders, native DX12 or mod compatibility.
 
 ### Follow-up shutdown cleanup audit (2026-12-29)
