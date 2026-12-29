@@ -191,14 +191,21 @@ public final class GpuPassTimer {
         }
         GlResourceCleanup cleanup = new GlResourceCleanup();
         for (QueryPool pool : POOLS.values()) cleanup.attempt(pool::close);
-        cleanup.finish();
-        failed = false;
-        failureLogged = false;
-        initializationLogged = false;
-        skippedExternalQuery = 0L;
-        skippedFullRing = 0L;
-        pipelineSignature = "";
-        statisticsEpoch++;
+        RuntimeException failure = null;
+        try {
+            cleanup.finish();
+        } catch (RuntimeException exception) {
+            failure = exception;
+        } finally {
+            failed = false;
+            failureLogged = false;
+            initializationLogged = false;
+            skippedExternalQuery = 0L;
+            skippedFullRing = 0L;
+            pipelineSignature = "";
+            statisticsEpoch++;
+        }
+        if (failure != null) throw failure;
     }
 
     private static boolean hasAllocatedQueries() {
