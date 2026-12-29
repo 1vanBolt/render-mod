@@ -308,6 +308,7 @@ public final class OpticalFlowPass {
         } finally {
             failed = false;
             lastStatus = "disabled";
+            LOGGED_SIGNATURES.clear();
         }
     }
 
