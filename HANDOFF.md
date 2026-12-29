@@ -98,6 +98,14 @@ Do not claim temporal capture is fixed in-game until a user test/log confirms su
 Latest known commit: `6625a3a7f024f2d6448eaadbb3a43aced97a0909`.
 GitHub Actions run #36, ID `52419866932`: completed successfully; build and artifact upload passed. Run #35 also passed. CI proves compilation/artifact upload only, not Minecraft runtime, shaders, native DX12 or mod compatibility.
 
+### Follow-up shutdown cleanup audit (2026-12-29)
+- `WorldRenderScaler.close()` now attempts restoration separately and closes GPU timer queries, temporal color history, temporal reconstruction/motion passes, spatial upscaler and world target independently. A failure in one owner no longer skips the later owners.
+- The close path resets active/fail-closed/logging flags and stale target references for safe repeated teardown.
+- `GpuPassTimer` has one lifecycle owner: `WorldRenderScaler.close()`. Removed the redundant `GpuPassTimer.close()` call from `SpatialUpscaler.closeGlResources()`, avoiding duplicated ownership and preventing timer cleanup failure from aborting spatial GL-object deletion.
+- Commits: `6ab6107782729ca6d3e9554d6395e48e4944ead7`, `3be2d3b06e7fcf6d500db18c20d9fc906a07fa27`.
+- CI runs #37 (`52420444794`, commit `6ab6107`) and #38 (`52420521451`, commit `3be2d3b`) were queued/in progress at the time of this note; verify live Actions status before relying on them.
+- Shutdown hook audit: `GameRendererMixin` injects at `GameRenderer.close()` HEAD. The mixin config declares the plugin in `rendercore.mixins.json`; `onLoad()` invokes native bootstrap before mixin application. No source-level evidence found that the close injection runs after the GL context is destroyed, but this still needs runtime verification on the actual client shutdown path.
+
 ## 10. Next development priorities
 
 Inspect current source and callers before each change. Continue in this order:
