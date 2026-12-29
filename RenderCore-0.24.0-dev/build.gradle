@@ -157,3 +157,13 @@ tasks.register('glStateRestoreSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('glStateRestoreSmokeTest')
 }
+
+tasks.register('externalModDiscoverySmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.ExternalModDiscoverySmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('externalModDiscoverySmokeTest')
+}
