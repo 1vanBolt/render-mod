@@ -637,6 +637,18 @@ The world color compositor scales a lower-resolution world target into the nativ
 - Commit: `350e350`.
 
 
+## 36. Dynamic resolution controller (2026-12-29)
+
+- Added a dependency-free, deterministic `DynamicResolutionController` with 30-sample warm-up, a 60-frame rolling/EMA signal, 5 percentage-point steps, separate up/down hysteresis and 30-frame cooldown.
+- Added persisted target FPS and minimum scale settings. `renderScale` remains the user/base maximum and is never overwritten by transient effective scale.
+- Integrated the runtime-effective scale into `WorldRenderScaler.beginWorldPass()` only. Menu/world unload, render-disable, unsupported upscaler, and shutdown paths reset or suspend the controller.
+- Added Sodium settings and English/Russian localization for target FPS and minimum scale.
+- Spatial upscalers and temporal-reconstruction-plus-NATIVE paths are capability-supported. NATIVE-only without temporal reconstruction fails closed.
+- Added `DynamicResolutionControllerSmokeTest`, registered in Gradle `check`, covering warm-up, sustained overload, recovery, hysteresis, cooldown, clamps, invalid values and reset behavior.
+- Direct Java 21 smoke-test execution passed. Full Gradle build could not resolve `net.neoforged.moddev:2.0.141` because this environment cannot resolve `maven.neoforged.net`; CI/build must be the authoritative compile check.
+- Minecraft runtime verification remains required for target FPS behavior, menu/world reload transitions and actual world-target resizing.
+
+
 ### 35b. Preserve fail-closed state during failure cleanup
 
 - Review of the new shared teardown path caught an important distinction: the same private GL-resource cleanup routines are used both by explicit renderer shutdown and by runtime failure handlers.
