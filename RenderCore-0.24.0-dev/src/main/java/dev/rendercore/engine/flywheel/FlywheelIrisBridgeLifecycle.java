@@ -4,6 +4,7 @@ import dev.rendercore.logging.RenderCoreLog;
 
 import java.lang.reflect.Method;
 import java.security.CodeSource;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -16,6 +17,7 @@ public final class FlywheelIrisBridgeLifecycle {
             "dev.engine_room.flywheel.backend.compile.FlwPrograms";
     private static final String IRIS_API = "net.irisshaders.iris.api.v0.IrisApi";
 
+    private static final CopyOnWriteArrayList<Runnable> programInvalidators = new CopyOnWriteArrayList<>();
     private static final AtomicLong programReloadGeneration = new AtomicLong();
     private static final AtomicLong compilerInvalidationGeneration = new AtomicLong();
     private static volatile String lastEvent = "NOT_SEEN";
@@ -27,6 +29,7 @@ public final class FlywheelIrisBridgeLifecycle {
     public static void onProgramsReloaded() {
         long generation = programReloadGeneration.incrementAndGet();
         lastEvent = "PROGRAMS_RELOADED";
+        invalidateProgramCaches("PROGRAMS_RELOADED");
         RenderCoreLog.info("FlywheelIrisBridge"
                 + " | event=PROGRAMS_RELOADED"
                 + " | reloadGeneration=" + generation
@@ -39,11 +42,32 @@ public final class FlywheelIrisBridgeLifecycle {
     public static void onCompilerInvalidated() {
         long generation = compilerInvalidationGeneration.incrementAndGet();
         lastEvent = "COMPILERS_INVALIDATED";
+        invalidateProgramCaches("COMPILERS_INVALIDATED");
         RenderCoreLog.info("FlywheelIrisBridge"
                 + " | event=COMPILERS_INVALIDATED"
                 + " | reloadGeneration=" + programReloadGeneration.get()
                 + " | compilerInvalidationGeneration=" + generation
                 + " | irisShaderpack=" + irisShaderpackState());
+    }
+
+    /**
+     * Register a render-thread callback that releases cached Iris-aware programs.
+     * The returned handle unregisters the callback and is safe to invoke repeatedly.
+     */
+    public static Runnable registerProgramInvalidator(Runnable invalidator) {
+        if (invalidator == null) throw new IllegalArgumentException("invalidator must not be null");
+        programInvalidators.add(invalidator);
+        return () -> programInvalidators.remove(invalidator);
+    }
+
+    private static void invalidateProgramCaches(String event) {
+        for (Runnable invalidator : programInvalidators) {
+            try {
+                invalidator.run();
+            } catch (RuntimeException failure) {
+                RenderCoreLog.error("FlywheelIrisBridge program cache invalidation failed | event=" + event, failure);
+            }
+        }
     }
 
     public static Snapshot snapshot() {
