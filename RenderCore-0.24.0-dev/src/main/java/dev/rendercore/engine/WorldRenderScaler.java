@@ -174,11 +174,14 @@ public final class WorldRenderScaler {
                 restoreMainTarget(minecraft, frameOutputTarget);
                 current = frameOutputTarget;
             }
-            if (current == frameOutputTarget) {
-                frameOutputTarget.bindWrite(true);
+            if (current == null) {
+                throw new IllegalStateException("Minecraft has no main render target while recovering an interrupted world-target swap");
             }
-            // Minecraft already references a native/replacement target and it is
-            // bound successfully (or the old handle is no longer its main target).
+            // The game may have replaced its main target during resize/reload while
+            // RenderCore still held the previous output handle. Bind the target that
+            // Minecraft actually references before discarding the recovery lease;
+            // otherwise the GL draw binding could still point at the obsolete world FBO.
+            current.bindWrite(true);
             frameOutputTarget = null;
             return true;
         } catch (RuntimeException exception) {
