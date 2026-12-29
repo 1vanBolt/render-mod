@@ -1,5 +1,7 @@
 package dev.rendercore.temporal;
 
+import dev.rendercore.engine.GlResourceCleanup;
+
 import dev.rendercore.engine.GlStateRestore;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
@@ -339,11 +341,21 @@ public final class TemporalReconstruction {
     }
 
     private static void closeGlResources() {
-        if (program != 0) glDeleteProgram(program);
-        if (vertexArray != 0) glDeleteVertexArrays(vertexArray);
-        if (colorSampler != 0) glDeleteSamplers(colorSampler);
-        if (depthSampler != 0) glDeleteSamplers(depthSampler);
+        int oldProgram = program;
+        int oldVertexArray = vertexArray;
+        int oldColorSampler = colorSampler;
+        int oldDepthSampler = depthSampler;
         program = vertexArray = colorSampler = depthSampler = 0;
+        initialized = false;
+        failed = false;
+        lastStatus = "waiting for first temporal frame";
+
+        GlResourceCleanup cleanup = new GlResourceCleanup();
+        if (oldProgram != 0) cleanup.attempt(() -> glDeleteProgram(oldProgram));
+        if (oldVertexArray != 0) cleanup.attempt(() -> glDeleteVertexArrays(oldVertexArray));
+        if (oldColorSampler != 0) cleanup.attempt(() -> glDeleteSamplers(oldColorSampler));
+        if (oldDepthSampler != 0) cleanup.attempt(() -> glDeleteSamplers(oldDepthSampler));
+        cleanup.finish();
     }
 
     private static final class GlState implements AutoCloseable {
