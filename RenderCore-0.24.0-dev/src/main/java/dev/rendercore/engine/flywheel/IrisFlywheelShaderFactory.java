@@ -27,8 +27,7 @@ public final class IrisFlywheelShaderFactory {
             IrisProgramSourceResolver.ResolvedProgram resolved,
             boolean embedded,
             String derivedName,
-            String flywheelVertexSource,
-            String shaderpackFragmentSource) throws IOException {
+            String flywheelVertexSource) throws IOException {
         if (resolved == null) return Optional.empty();
         if (embedded != (resolved.programId() == net.irisshaders.iris.shaderpack.loading.ProgramId.Terrain)) {
             return Optional.empty();
@@ -47,7 +46,7 @@ public final class IrisFlywheelShaderFactory {
             }
 
             Optional<ProgramSource> derived = IrisProgramSourceAdapter.withFlywheelSources(
-                    resolved, derivedName, flywheelVertexSource, shaderpackFragmentSource);
+                    resolved, derivedName, flywheelVertexSource);
             if (derived.isEmpty()) return Optional.empty();
 
             AlphaTest fallbackAlpha = !resolved.shadowPass() && embedded
