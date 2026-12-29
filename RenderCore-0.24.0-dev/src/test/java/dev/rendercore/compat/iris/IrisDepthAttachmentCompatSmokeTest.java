@@ -15,6 +15,17 @@ public final class IrisDepthAttachmentCompatSmokeTest {
         require(IrisDepthAttachmentCompat.requiresVersionBump(0, 9, 0, 0),
                 "a zero-initialized target must still detect a different texture identity");
 
+        require(IrisDepthAttachmentCompat.shouldSkipForState(null, true, false),
+                "an unknown Iris shader-pack state must fail closed");
+        require(!IrisDepthAttachmentCompat.shouldSkipForState(false, false, false),
+                "Iris without an active shader pack must not block scaling");
+        require(IrisDepthAttachmentCompat.shouldSkipForState(true, false, false),
+                "an active shader pack must wait for the adapter's first verified target");
+        require(!IrisDepthAttachmentCompat.shouldSkipForState(true, true, false),
+                "a verified adapter may allow scaling with an active shader pack");
+        require(IrisDepthAttachmentCompat.shouldSkipForState(true, true, true),
+                "an unavailable adapter must block scaling even after a prior successful hook");
+
         System.out.println("IrisDepthAttachmentCompatSmokeTest: PASS");
     }
 
