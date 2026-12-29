@@ -352,7 +352,7 @@ public final class WorldRenderScaler {
             }
             RenderCoreLog.info("Direct native-target blit complete | source=" + source.width + "x" + source.height
                     + " | output=" + output.width + "x" + output.height + " | color=linear | depth="
-                    + (depthError == GL11.GL_NO_ERROR ? "copied" : "skipped")
+                    + (depthCopied ? "copied" : "skipped")
                     + " | stencil=" + (stencilRequired ? (stencilCopied ? "copied" : "skipped") : "not-required"));
             return true;
         } catch (RuntimeException exception) {
