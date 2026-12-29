@@ -42,6 +42,7 @@ public final class WorldRenderScaler {
     private static boolean loggedFirstFrame;
     private static boolean warnedConflict;
     private static boolean warnedTransparencyFallback;
+    private static boolean warnedDepthCopyFailure;
     private static int targetWidth = -1;
     private static int targetHeight = -1;
     private static int targetScale = -1;
@@ -112,6 +113,7 @@ public final class WorldRenderScaler {
             return;
         }
         warnedTransparencyFallback = false;
+        warnedDepthCopyFailure = false;
 
         int width = scaledDimension(output.width, scale);
         int height = scaledDimension(output.height, scale);
@@ -368,7 +370,7 @@ public final class WorldRenderScaler {
         if (source == null || output == null || source.width <= 0 || source.height <= 0
                 || output.width <= 0 || output.height <= 0) return;
         if (source.getDepthTextureId() <= 0 || output.getDepthTextureId() <= 0) {
-            RenderCoreLog.warn("World color was composited, but depth attachment copy was skipped because a depth texture is unavailable.");
+            warnDepthCopyFailure("depth attachment copy skipped because a depth texture is unavailable");
             return;
         }
 
@@ -387,7 +389,7 @@ public final class WorldRenderScaler {
             int readStatus = GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER);
             int drawStatus = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
             if (readStatus != GL30.GL_FRAMEBUFFER_COMPLETE || drawStatus != GL30.GL_FRAMEBUFFER_COMPLETE) {
-                RenderCoreLog.warn("World color was composited, but depth/stencil copy was skipped because a framebuffer is incomplete.");
+                warnDepthCopyFailure("depth/stencil copy skipped because a framebuffer is incomplete");
                 return;
             }
 
@@ -395,8 +397,7 @@ public final class WorldRenderScaler {
                     0, 0, output.width, output.height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
             int depthError = GL11.glGetError();
             if (depthError != GL11.GL_NO_ERROR) {
-                RenderCoreLog.warn("World color was composited, but depth copy failed with OpenGL error 0x"
-                        + Integer.toHexString(depthError) + ".");
+                warnDepthCopyFailure("depth copy failed with OpenGL error 0x" + Integer.toHexString(depthError));
                 return;
             }
 
@@ -405,12 +406,11 @@ public final class WorldRenderScaler {
                         0, 0, output.width, output.height, GL11.GL_STENCIL_BUFFER_BIT, GL11.GL_NEAREST);
                 int stencilError = GL11.glGetError();
                 if (stencilError != GL11.GL_NO_ERROR) {
-                    RenderCoreLog.warn("World color/depth were composited, but stencil copy failed with OpenGL error 0x"
-                            + Integer.toHexString(stencilError) + ".");
+                    warnDepthCopyFailure("stencil copy failed with OpenGL error 0x" + Integer.toHexString(stencilError));
                 }
             }
         } catch (RuntimeException exception) {
-            RenderCoreLog.warn("World color was composited, but depth/stencil attachment copy failed: " + exception.getMessage());
+            warnDepthCopyFailure("depth/stencil attachment copy failed: " + exception.getMessage());
         } finally {
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
@@ -419,6 +419,12 @@ public final class WorldRenderScaler {
             if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
             else GL11.glDisable(GL11.GL_SCISSOR_TEST);
         }
+    }
+
+    private static void warnDepthCopyFailure(String reason) {
+        if (warnedDepthCopyFailure) return;
+        warnedDepthCopyFailure = true;
+        RenderCoreLog.warn("World color was composited, but native depth/stencil preservation is unavailable: " + reason + ".");
     }
 
     /** A compact status string for diagnostics and logs. */
