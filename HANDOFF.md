@@ -356,4 +356,50 @@ Exact source target inspected: FoundryMC/Veil branch `1.21`, whose `gradle.prope
 - Added a bounded error-drain helper. The compositor now drains and reports pre-existing errors separately (once per renderer session), checks framebuffer setup errors before blitting, and collects all queued errors after each color/depth/stencil operation instead of consuming only one.
 - The direct fallback still treats its own color/setup errors as fatal, while depth/stencil copy errors remain non-fatal to already-composited color.
 - Commits: `c1abb5e358d49e7138839c736307ac2cb7afba4a` (`fix(render): isolate compositor OpenGL error reporting`) and `b3328c626d9466e36683f587d4a2ef0e9617d622` (follow-up status-log variable correction).
-- This improves error attribution and compatibility diagnostics; it does not prove that the user's previous `GL_INVALID_OPERATION` capture failure or frame-time spikes are resolved. Build status must be checked separately; no Minecraft runtime test has been performed.
+- This improves error attribution and compatibility diagnostics; it does not prove that the user's previous `GL_INVALID_OPERATION` capture failure or frame-time spikes are resolved. CI run #77 (`52426900108`) built commit `b3328c6` successfully and uploaded artifact `rendercore-0.25.0-dev` (ID `18103419438`, 305,311 bytes, SHA-256 `bfd409bfe0ab66f1abfd84e08e5eab4bfa54b3a4aac94610a91d4713f5949419`, expires 2027-01-12). No Minecraft runtime test has been performed.
+
+## 20. HBM / NTM compatibility audit baseline (2026-12-29)
+
+HBM is now a first-class renderer compatibility target, not a generic smoke-test checkbox. The user's relevant 1.21.1 variants are mutually exclusive base-mod families; test each base with its matching Space addon, never mix the addons:
+
+| Stack | Source/config version inspected | Key rendering path |
+|---|---|---|
+| NTM: Decentralized Edition + NTM DE: Space | DE 1.0.0-beta.16; Space 0.1.0-beta.6-hotfix, declared against DE beta.16 | 1.21.1 immediate BlockEntityRenderer bridge + custom HBM RenderType/shader pipelines; Space custom sky/planet renderer |
+| NTM - Continuum + NTM: Continuum Space | Continuum source root currently declares 1.0.10; Continuum Space root declares 1.0.7; both have 1.21.1 NeoForge nodes | Golem Core CompatBER / GemBER, GemRender OBJ machine rendering, custom door renderers, Space custom sky and machine renderers |
+
+### NTM: Decentralized Edition
+
+- Inspected public source snapshot SecretAgent12/NTM-Decentralized-Edition at code-search revision afebcb6758512eb7782d76ff21f5145071bfa071. Its gradle.properties declares Minecraft 1.21.1, NeoForge 21.1.249, Flywheel 1.0.7-48, and mod version 1.0.0-beta.16. This is the user's known DE version; the user's current NeoForge 21.1.265 is newer than the source node's declared test version.
+- BlockEntityRenderBridge adapts the 26.x extract/submit model into 1.21.1's immediate BlockEntityRenderer.render() call, using the supplied MultiBufferSource through ImmediateSubmitNodeCollector. This means HBM's custom block-entity geometry is submitted during the normal world render and should be inside RenderCore's renderLevel wrapper; no separate process or post-world framebuffer path was found in this bridge.
+- RenderTypeFactory maps custom HBM pipelines to 1.21.1 RenderType composite state: shader, blend, depth test/write mask, culling, lightmap/overlay and output target. RenderSetup.Builder defaults to OutputTarget.MAIN_TARGET; several HBM particle paths can explicitly use particles/translucent targets. This makes the current RenderCore main-target swap the expected route for ordinary HBM machine/door geometry, but actual framebuffer routing still needs runtime verification.
+- Doors are not ordinary cube models. RenderDoorGeneric submits OBJ/animated mesh parts and chooses cutout or translucent RenderTypes per DoorFrame; RenderBlastDoor uses cutout/no-cull types. Its translucent-cull pipeline combines SRC_ALPHA blending with an alpha-cutout threshold. entity.fsh implements the AlphaCutout discard uniform. Therefore door transparency needs separate checks for texture alpha, cutout threshold, blend state, shader selection, and target/depth behavior; it must not be diagnosed as a generic block texture problem.
+- Under Iris, RenderTypeFactory.program() deliberately switches most HBM backport shaders to the nearest vanilla GameRenderer shader getter while a shader pack is active, because HBM's own 1.21.1 programs were previously invisible under packs. Tracer ribbons are an explicit exception. This fallback is an important path to test with Iris 1.8.14 beta + MakeUp, including doors, machine models, beams and particles.
+
+### NTM DE: Space
+
+- Inspected public source snapshot SecretAgent12/NTM-DE-Space-Addon at code-search revision 581759407e8ed30dfc632bee3eed842bd5875ce6. Its build properties declare Minecraft 1.21.1, NeoForge 21.1.249, addon version 0.1.0-beta.6-hotfix, and de_version=1.0.0-beta.16.
+- SpaceSkies registers a CustomSkies.Renderer, extracts celestial/orbit state and draws during the level sky path. SkyDraws batches geometry and flushes through RenderSystem, ShaderInstance, VertexBuffer and direct GL_POINTS for point effects. Its work is not a normal block atlas draw; test the world-target swap, viewport/depth, shader-pack path and resource lifecycle in the actual sky pass.
+- SkyDraws.GlState captures depth-test enable/function/write mask, blend enable/factors and culling. Its restore path sets color mask to all-true rather than restoring the previous color mask; this is a source-level state-boundary risk if a caller enters with a non-default mask. SpaceSkies.render() also deliberately restores a vanilla-like baseline after its sky pass (white shader color, blend off, depth/cull on, depth writes on). This is not yet a confirmed RenderCore conflict; verify under Iris and any shadow/alternate render pass before considering a compatibility shim.
+- Space has its own SpaceShaders programs and SkyPipelines, plus custom planet atmosphere, black-hole, rings, lights, weather and cloud rendering. CloudLayer owns a cached VertexBuffer and draws through vanilla cloud RenderTypes. The DE Space project documents known Sodium limitations for extra cloud layers and shader-pack planet fog; keep those as addon limitations, not automatically RenderCore regressions.
+
+### NTM - Continuum + NTM: Continuum Space
+
+- Inspected Warfactory-Official/NTM-Continuum 1.21.1 source and versions/1.21.1-neoforge/gradle.properties. The 1.21.1 node targets NeoForge 21.1.248, Sodium 0.8.12, GemRender CurseForge file 10498807 (comment identifies GemRender 0.2.1), Iris 1.8.14-beta.1, Sable 2.0.6, Create 6.0.10 and Aeronautics 1.3.2. The current source root declares Continuum 1.0.10; do not assume that is the user's installed/released jar without checking its metadata.
+- HbmBlockEntityRenderers registers a large set of GemBER machine renderers, including RBMK columns and animated machines. MachineObjRenderer builds Gem parts with cutout/cutout-no-cull/cutout-cull surfaces and enables off-screen rendering with a 256-block view distance. This is a separate renderer path from ordinary vanilla block models and from the DE immediate-submit bridge. Test GemRender enabled and disabled, then repeat with Iris/MakeUp and Sable sub-levels.
+- Continuum doors use CompatBER custom geometry: RenderDoorGeneric selects cutout or translucent render types; RenderBlastDoor uses entityCutoutNoCull. Keep door variants and machine OBJ models as distinct test groups.
+- Continuum Space is a separate addon (mod.id=ntmspace, root source version 1.0.7) and its 1.21.1 NeoForge node uses the same GemRender build as Continuum. It has its own sky pipelines, cloud layers and Space machine/entity renderers. Test it as a matched Continuum + Continuum Space stack, not with DE Space.
+
+### Required HBM runtime matrix
+
+1. DE beta.16 alone; then DE beta.16 + DE Space beta.6-hotfix. Repeat without RenderCore, with RenderCore spatial scaling, and with temporal reconstruction only after the capture path is stable.
+2. Continuum 1.21.1 alone; then Continuum + Continuum Space 1.21.1. GemRender on/off is a required comparison because the machine renderer path changes.
+3. For each matched stack: OpenGL without shaders; Iris 1.8.14 beta + MakeUp; and the relevant Flywheel/GemRender shader-pack backend. Keep the user's newer NeoForge/Sodium/Sable builds in the final test pass.
+4. Door suite: generic/vault/airlock/sliding/blast doors, closed/opening/open/closing, every skin/texture family, cutout vs blended parts, and both sides of the model. Record whether ordinary blocks remain visible.
+5. Machine suite: RBMK rods/control rods, turbines, chemical/assembly machines, multiblock OBJ bodies, beams, particles, explosions and dynamic lights. Repeat stationary and on Sable/Aeronautics moving sub-levels; specifically check non-physical visual elements such as wheels/cart separately from normal blocks.
+6. Space suite: sky disc, stars, sun, planets, atmospheres, rings, city lights, black holes, weather/cloud layers, rockets/stations, Space machine renderers, oxygen/effect HUD, dimension transitions and resource reload. Check depth writes and color mask before/after sky rendering.
+
+### Current conclusion
+
+- Source inspection confirms HBM uses several nontrivial render paths that RenderCore must explicitly support. It does not yet prove a RenderCore/HBM incompatibility or fix the user's transparent doors / invisible moving visuals.
+- No HBM-specific production code change has been made. The findings above are test requirements and source-level risk notes. Do not remove HBM, GemRender, Flywheel, Create, Aeronautics or Space addons to work around a renderer bug.
+- Relevant inspected source repositories: SecretAgent12/NTM-Decentralized-Edition, SecretAgent12/NTM-DE-Space-Addon, Warfactory-Official/NTM-Continuum, and Warfactory-Official/NTM-Continuum-Space.
