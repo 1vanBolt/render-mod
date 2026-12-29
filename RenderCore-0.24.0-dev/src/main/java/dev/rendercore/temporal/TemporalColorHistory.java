@@ -50,6 +50,7 @@ public final class TemporalColorHistory {
     private static String lastStatus = "disabled";
     private static boolean lastPreviousFrameValid;
     private static boolean captureFailedClosed;
+    private static String captureFailureReason = "";
     private static int lastPreviousTextureId;
     private static int lastPreviousDepthTextureId;
 
@@ -72,46 +73,35 @@ public final class TemporalColorHistory {
         RenderSystem.assertOnRenderThread();
         TemporalGlErrors.logAndClearPending("temporal history capture");
         if (captureFailedClosed) {
-            lastStatus = "capture disabled after previous GPU copy failure; toggle temporal capture or restart client to retry";
+            lastStatus = "capture disabled after failure: " + captureFailureReason
+                    + "; toggle temporal capture or restart client to retry";
             return failedResult(lastStatus);
         }
         if (sourceColorTexture <= 0 || sourceDepthTexture <= 0 || frameWidth <= 0 || frameHeight <= 0) {
-            lastStatus = "invalid color/depth texture or dimensions";
-            failureCount++;
-            return failedResult(lastStatus);
+            return failClosedResult("invalid color/depth texture or dimensions");
         }
 
         String safeDimension = frameDimension == null ? "unknown" : frameDimension;
         int sourceFormat = queryTextureInternalFormat(sourceColorTexture);
-        if (sourceFormat == 0) sourceFormat = GL11.GL_RGBA8;
+        if (sourceFormat == 0) return failClosedResult("unsupported source color texture internal format");
         int sourceDepthFormat = normalizeDepthFormat(queryTextureInternalFormat(sourceDepthTexture));
         if (sourceDepthFormat == 0) {
-            failureCount++;
-            lastStatus = "unsupported source depth texture internal format";
-            RenderCoreLog.warn("Temporal history capture skipped | " + lastStatus);
-            return failedResult(lastStatus);
+            return failClosedResult("unsupported source depth texture internal format");
         }
         String queryErrors = TemporalGlErrors.drain();
         if (!queryErrors.isEmpty()) {
-            failureCount++;
-            lastStatus = "OpenGL texture-format query failed: " + queryErrors;
-            RenderCoreLog.warn("Temporal history capture skipped | " + lastStatus);
-            return failedResult(lastStatus);
+            return failClosedResult("OpenGL texture-format query failed: " + queryErrors);
         }
 
         if (!isAllocatedFor(frameWidth, frameHeight, safeDimension, sourceFormat, sourceDepthFormat)) {
             if (!allocate(frameWidth, frameHeight, safeDimension, sourceFormat, sourceDepthFormat)) {
-                failureCount++;
-                lastStatus = "history framebuffer allocation failed";
-                return failedResult(lastStatus);
+                return failClosedResult("history framebuffer allocation failed");
             }
         }
 
         for (int i = 0; i < BUFFER_COUNT; i++) {
             if (sourceColorTexture == historyTextures[i] || sourceDepthTexture == historyDepthTextures[i]) {
-                failureCount++;
-                lastStatus = "source/history feedback hazard";
-                return failedResult(lastStatus);
+                return failClosedResult("source/history feedback hazard");
             }
         }
 
@@ -147,18 +137,16 @@ public final class TemporalColorHistory {
             GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
             int sourceStatus = GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER);
             if (sourceStatus != GL30.GL_FRAMEBUFFER_COMPLETE) {
-                lastStatus = "source color/depth framebuffer incomplete: 0x" + Integer.toHexString(sourceStatus);
-                failureCount++;
-                return failedResult(lastStatus);
+                return failClosedResult("source color/depth framebuffer incomplete: 0x"
+                        + Integer.toHexString(sourceStatus));
             }
 
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, historyFramebuffers[writeIndex]);
             GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
             int destinationStatus = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
             if (destinationStatus != GL30.GL_FRAMEBUFFER_COMPLETE) {
-                lastStatus = "history color/depth framebuffer incomplete: 0x" + Integer.toHexString(destinationStatus);
-                failureCount++;
-                return failedResult(lastStatus);
+                return failClosedResult("history color/depth framebuffer incomplete: 0x"
+                        + Integer.toHexString(destinationStatus));
             }
 
             TemporalGlErrors.check("temporal history framebuffer setup");
@@ -193,6 +181,7 @@ public final class TemporalColorHistory {
 
         if (copyFailure != null) {
             captureFailedClosed = true;
+            captureFailureReason = copyFailureMessage;
             RenderCoreLog.error("Temporal color/depth history copy failed; capture is disabled for this session to prevent a per-frame retry loop.", copyFailure);
             destroyResources(false);
             lastStatus = copyFailureMessage + " | capture disabled until re-enabled";
@@ -366,6 +355,15 @@ public final class TemporalColorHistory {
         GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
     }
 
+    private static CaptureResult failClosedResult(String reason) {
+        captureFailedClosed = true;
+        captureFailureReason = reason;
+        failureCount++;
+        lastStatus = reason + " | capture disabled until re-enabled";
+        RenderCoreLog.warn("Temporal history capture disabled after structural failure | " + reason);
+        return failedResult(lastStatus);
+    }
+
     private static CaptureResult failedResult(String status) {
         lastPreviousFrameValid = false;
         lastPreviousTextureId = 0;
@@ -408,6 +406,7 @@ public final class TemporalColorHistory {
         if (log) {
             allocationLogged = false;
             captureFailedClosed = false;
+            captureFailureReason = "";
         }
         lastPreviousFrameValid = false;
         lastPreviousTextureId = 0;
