@@ -7,6 +7,7 @@ import dev.rendercore.config.RenderCoreConfig;
 import dev.rendercore.config.UpscalerMode;
 import dev.rendercore.compat.iris.IrisDepthAttachmentCompat;
 import dev.rendercore.logging.RenderCoreLog;
+import dev.rendercore.performance.DynamicResolutionRuntime;
 import dev.rendercore.temporal.TemporalColorHistory;
 import dev.rendercore.temporal.TemporalFrameTracker;
 import dev.rendercore.temporal.TemporalInputMonitor;
@@ -58,7 +59,7 @@ public final class WorldRenderScaler {
     public static void beginWorldPass() {
         Minecraft minecraft = Minecraft.getInstance();
         RenderCoreConfig config = RenderCoreConfig.get();
-        int scale = config.getRenderScale();
+        int scale = DynamicResolutionRuntime.effectiveScale();
 
         // Recovery must run before native/disabled-mode early returns too: a prior
         // failed compositor may have left the scaled target installed as main.
@@ -553,6 +554,7 @@ public final class WorldRenderScaler {
 
     /** Releases GPU resources if the client renderer is closing. */
     public static void close() {
+        DynamicResolutionRuntime.reset();
         Minecraft minecraft = Minecraft.getInstance();
         if (worldTarget != null && frameOutputTarget != null) {
             try {

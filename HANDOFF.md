@@ -732,3 +732,11 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - No current CI result proves actual Minecraft runtime behavior, shader correctness, GUI compatibility, GPU performance, or safe GL-context teardown.
 - Keep OpenGL as the first runtime target; validate Iris + MakeUp and the user's actual modpack at a grouped checkpoint.
 - Do not modify `main`, merge PR #1, PR #6 or PR #8, or port agent code without explicit user permission and appropriate review/runtime evidence.
+
+
+## 37. Dynamic resolution + Iris integration pass (2026-12-29)
+
+- Integrated the Dynamic Resolution controller/runtime, Sodium options, target-FPS/minimum-scale settings, English/Russian localization, and Java 21 smoke test on top of the Iris/DH attachment compatibility branch.
+- Preserved the Iris readiness fail-closed gate and the OpenGL per-framebuffer read/draw buffer restoration fixes in `WorldRenderScaler`; the scaler now consumes `DynamicResolutionRuntime.effectiveScale()` at the world-pass boundary.
+- The controller retains the configured render scale as its maximum and suspends/resets for disabled rendering, menus, unloaded worlds, unsupported paths and shutdown.
+- Source-level integration only at this stage. CI and actual Minecraft 1.21.1 modpack runtime validation are still required; do not merge until both pass.
