@@ -29,6 +29,7 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
     private volatile boolean closed;
 
     public FlywheelIrisProgramCache(Consumer<? super V> disposer) {
+        this.disposer = Objects.requireNonNull(disposer, "disposer");
         // Do not pass ShaderInstance::close or GlProgram::delete here. Iris tracks
         // created shaders in IrisRenderingPipeline.loadedShaders and destroys them
         // when that particular pipeline is torn down.
