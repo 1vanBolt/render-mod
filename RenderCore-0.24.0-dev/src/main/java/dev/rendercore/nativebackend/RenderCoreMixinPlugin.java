@@ -60,7 +60,7 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
             return node.methods.stream().anyMatch(method ->
                     method.name.equals(methodName)
                             && method.desc.equals(descriptor)
-                            && (!requireStatic || (method.access & Opcodes.ACC_STATIC) != 0));
+                            && (((method.access & Opcodes.ACC_STATIC) != 0) == requireStatic));
         } catch (IOException | RuntimeException | LinkageError ignored) {
             return false;
         }
