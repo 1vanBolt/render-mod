@@ -9,10 +9,10 @@ import java.lang.reflect.Method;
 /**
  * Fail-closed compatibility bridge for Iris' cached main-depth attachment.
  *
- * Iris 1.21.1 caches the depth texture ID and a per-RenderTarget version. A
- * RenderCore target swap can change the texture ID without changing that version.
- * The optional Iris mixin calls onRenderTargetsResize before Iris performs its
- * own resize/re-attachment logic.
+ * Iris keys its reattachment path on a per-RenderTarget version, but RenderCore
+ * can replace the active target with a different target carrying the same version.
+ * The optional Iris mixins repair that identity mismatch and notify Iris' DH
+ * bridge when its framebuffer attachments must be restored.
  */
 public final class IrisDepthAttachmentCompat {
     private static final String IRIS_API = "net.irisshaders.iris.api.v0.IrisApi";
@@ -22,38 +22,44 @@ public final class IrisDepthAttachmentCompat {
     private static volatile boolean ready;
     private static volatile boolean unavailable;
     private static volatile boolean warnedUnavailable;
+    private static volatile boolean dhHookReady;
+    private static volatile boolean dhReattachPending;
 
     private IrisDepthAttachmentCompat() {
     }
 
-    /**
-     * Returns true only when an active Iris shader pack requires the adapter but
-     * the adapter has not verified that its target hook is operational.
-     */
+    /** Returns true when active shader rendering cannot be proven safe. */
     public static boolean shouldSkipWorldScaling() {
         if (!ModList.get().isLoaded("iris")) {
             return false;
         }
 
-        return shouldSkipForState(isShaderPackInUse(), ready, unavailable);
+        boolean dhLoaded = ModList.get().isLoaded("distanthorizons");
+        return shouldSkipForState(isShaderPackInUse(), ready, unavailable,
+                dhLoaded, dhHookReady, dhReattachPending);
     }
 
     static boolean shouldSkipForState(Boolean shaderPackInUse,
                                       boolean adapterReady,
-                                      boolean adapterUnavailable) {
+                                      boolean adapterUnavailable,
+                                      boolean dhLoaded,
+                                      boolean dhHookVerified,
+                                      boolean dhReattachPending) {
         if (shaderPackInUse == null) {
             return true;
         }
         if (!shaderPackInUse) {
             return false;
         }
-        return adapterUnavailable || !adapterReady;
+        if (adapterUnavailable || !adapterReady) {
+            return true;
+        }
+        return dhLoaded && (!dhHookVerified || dhReattachPending);
     }
 
     /**
      * Called at the HEAD of Iris RenderTargets.resizeIfNeeded().
-     * No Iris classes appear in this method's signature so RenderCore has no
-     * compile-time dependency on Iris.
+     * No Iris classes appear in this method's signature.
      */
     public static void onRenderTargetsResize(Object renderTargets,
                                              int newDepthBufferVersion,
@@ -67,11 +73,22 @@ public final class IrisDepthAttachmentCompat {
             int cachedTextureId = currentDepthTextureField.getInt(renderTargets);
             int cachedVersion = cachedDepthBufferVersionField.getInt(renderTargets);
 
+            boolean textureChanged = cachedTextureId != newDepthTextureId;
+            boolean versionChanged = cachedVersion != newDepthBufferVersion;
+
+            // Iris reattaches every owned framebuffer when its cached version
+            // changes. That loop also catches DH-owned framebuffers; DH's own
+            // reconnect method otherwise skips restoring its depth attachment
+            // when the DH texture ID itself has not changed.
+            if ((textureChanged || versionChanged)
+                    && ModList.get().isLoaded("distanthorizons")) {
+                dhReattachPending = true;
+            }
+
             if (requiresVersionBump(cachedTextureId, newDepthTextureId,
                     cachedVersion, newDepthBufferVersion)) {
-                // Force Iris' existing version-mismatch path. That path updates
-                // currentDepthTexture, stores the real version, and reattaches
-                // every Iris-owned framebuffer that uses the main depth texture.
+                // Force Iris' normal reattachment path for a target identity swap
+                // whose per-target version happens to equal the cached version.
                 cachedDepthBufferVersionField.setInt(renderTargets, newDepthBufferVersion ^ 1);
                 RenderCoreLog.info("Iris depth texture identity changed without a version bump; forcing Iris-owned framebuffer reattachment"
                         + " | previousTexture=" + cachedTextureId
@@ -89,6 +106,21 @@ public final class IrisDepthAttachmentCompat {
                         + failure);
             }
         }
+    }
+
+    /**
+     * Called immediately before Iris DHCompatInternal reconnects its depth
+     * texture. Returns true once after an Iris reattachment so the mixin can
+     * invalidate DH's stored texture ID and make its existing reconnect path run.
+     */
+    public static boolean beforeDhReconnect() {
+        dhHookReady = true;
+        if (!dhReattachPending) {
+            return false;
+        }
+        dhReattachPending = false;
+        RenderCoreLog.debug("Restoring Distant Horizons depth attachments after Iris target reattachment", true);
+        return true;
     }
 
     static boolean requiresVersionBump(int cachedTextureId, int newTextureId,
