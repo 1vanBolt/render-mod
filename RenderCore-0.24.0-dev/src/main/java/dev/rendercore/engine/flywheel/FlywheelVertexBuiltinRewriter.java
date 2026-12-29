@@ -14,9 +14,10 @@ import java.util.regex.Pattern;
  * AST-backed rewriting of legacy vertex built-ins used by Flywheel's vertex template.
  *
  * <p>This is deliberately a narrow first stage, not the complete Flywheel/Iris shader
- * merger. It rewrites reference expressions only; it does not inject Flywheel's
- * vertex main body, remap extended terrain attributes, preprocess shaderpack
- * directives, or compile/link a program. Callers must supply the replacement
+ * merger. Input must already be preprocessed by Iris/JCPP: unresolved conditional
+ * and macro directives are outside this parser boundary. It rewrites reference
+ * expressions only; it does not inject Flywheel's vertex main body, remap extended
+ * terrain attributes, or compile/link a program. Callers must supply replacement
  * expressions from a verified vertex-layout contract.</p>
  *
  * <p>The GLSL AST implementation is provided by Iris at runtime (Iris shades
@@ -30,9 +31,9 @@ public final class FlywheelVertexBuiltinRewriter {
     }
 
     /**
-     * Rewrites only AST reference expressions, never comments, preprocessor text,
-     * string-like tokens, or declarations. An empty map is rejected to avoid
-     * accidentally treating an unconfigured pass as a successful transformation.
+     * Rewrites only AST reference expressions, never comments, string-like tokens,
+     * or declarations. The input must be Iris/JCPP-preprocessed. An empty map is
+     * rejected to avoid accidentally treating an unconfigured pass as successful.
      *
      * @throws IllegalArgumentException when the source has no usable GLSL version
      *                                  or the replacement map is invalid
