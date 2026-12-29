@@ -70,6 +70,10 @@ vec3 confidenceHeat(float confidence) {
 void main() {
     vec2 uv = gl_FragCoord.xy / OutputSize;
     vec4 current = texture(CurrentColor, uv);
+    if (!finiteVec4(current)) {
+        fragColor = vec4(0.0);
+        return;
+    }
     if (HistoryValid == 0) {
         fragColor = current;
         return;
@@ -95,7 +99,7 @@ void main() {
     }
 
     float flowConfidence = flowValid ? min(clamp(flowMotion.z, 0.0, 1.0), clamp(flowMotion.w, 0.0, 1.0)) : 0.0;
-    float flowDeltaPixels = flowValid ? length((flowMotion.xy - cameraMotion.xy) * OutputSize) : 0.0;
+    float flowDeltaPixels = flowValid ? length((flowMotion.xy - cameraMotion.xy) * vec2(inputSize)) : 0.0;
     bool dynamicFlowSelected = flowValid && flowDeltaPixels >= 1.25;
 
     vec4 motion = cameraMotion;
@@ -104,7 +108,7 @@ void main() {
         // carry a camera-projected previous depth, so confidence replaces depth rejection.
         motion = vec4(flowMotion.xy, flowConfidence, 2.0);
     }
-    float motionPixels = length(motion.xy * OutputSize);
+    float motionPixels = length(motion.xy * vec2(inputSize));
 
     if (MotionVectorDebugMode != 0) {
         if (MotionVectorDebugMode == 3) {
