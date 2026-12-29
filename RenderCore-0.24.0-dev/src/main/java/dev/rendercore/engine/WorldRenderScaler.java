@@ -218,6 +218,9 @@ public final class WorldRenderScaler {
             TemporalInputMonitor.invalidateHistory("world pass lost its output target");
             RenderCoreLog.error("World scaling lost its output target; disabling scaling for this session.", null);
             frameOutputTarget = null;
+            RenderTarget nativeTarget = minecraft.getMainRenderTarget();
+            RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.WORLD_PASS_ABORT,
+                    hookContext(nativeTarget, worldTarget, targetScale, renderFrameIndex));
             return;
         }
 
@@ -654,6 +657,7 @@ public final class WorldRenderScaler {
     }
 
     private static void failAndRestore(Minecraft minecraft, RenderTarget output, String reason, RuntimeException exception) {
+        boolean wasActive = active;
         failedClosed = true;
         active = false;
         TemporalInputMonitor.invalidateHistory("scaled world target setup failed");
@@ -672,6 +676,11 @@ public final class WorldRenderScaler {
         // Keep the output handle if any restoration step failed; shutdown or the
         // next render invocation can retry before worldTarget is destroyed.
         frameOutputTarget = nativeTargetRestored ? null : output;
+        if (wasActive) {
+            RenderTarget nativeTarget = output != null ? output : minecraft.getMainRenderTarget();
+            RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.WORLD_PASS_ABORT,
+                    hookContext(nativeTarget, worldTarget, targetScale, renderFrameIndex));
+        }
         RenderCore.LOGGER.error("{}; native rendering remains selected.", reason, exception);
         RenderCoreLog.error(reason + "; scaling disabled for this session and native render target restored where possible.", exception);
     }
