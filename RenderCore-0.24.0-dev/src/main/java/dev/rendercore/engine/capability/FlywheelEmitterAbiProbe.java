@@ -7,8 +7,9 @@ import java.lang.reflect.Modifier;
  * Read-only runtime probe for the Flywheel emitter lifecycle ABI.
  *
  * <p>This probe deliberately does not load optional classes during static initialization,
- * invoke Flywheel methods, apply Mixins, or touch OpenGL. It reports method ownership so
- * a future bridge can decide whether its Mixin selectors target the declaring class.</p>
+ * invoke Flywheel methods, apply Mixins, or touch OpenGL. It reports both Java-level
+ * declaration ownership and compiler-generated bridge methods visible in the runtime
+ * class file, which is the method inventory a bytecode Mixin selector actually scans.</p>
  */
 public final class FlywheelEmitterAbiProbe {
     public static final String EMITTER_CLASS =
@@ -23,6 +24,7 @@ public final class FlywheelEmitterAbiProbe {
 
     public enum MethodOwnership {
         DECLARED_ON_TARGET,
+        SYNTHETIC_BRIDGE_ON_TARGET,
         INHERITED_FROM_EXPECTED_SUPERCLASS,
         INHERITED_FROM_OTHER_SUPERCLASS,
         MISSING,
@@ -31,6 +33,7 @@ public final class FlywheelEmitterAbiProbe {
 
     public enum State {
         EXPECTED_INHERITED_LIFECYCLE,
+        SYNTHETIC_BRIDGE_LIFECYCLE,
         DIRECT_LIFECYCLE,
         INCOMPATIBLE,
         NOT_PRESENT,
@@ -94,16 +97,24 @@ public final class FlywheelEmitterAbiProbe {
 
         boolean expectedInherited = prepare.ownership() == MethodOwnership.INHERITED_FROM_EXPECTED_SUPERCLASS
                 && end.ownership() == MethodOwnership.INHERITED_FROM_EXPECTED_SUPERCLASS;
+        boolean syntheticBridge = prepare.ownership() == MethodOwnership.SYNTHETIC_BRIDGE_ON_TARGET
+                && end.ownership() == MethodOwnership.SYNTHETIC_BRIDGE_ON_TARGET;
         boolean direct = prepare.ownership() == MethodOwnership.DECLARED_ON_TARGET
                 && end.ownership() == MethodOwnership.DECLARED_ON_TARGET;
 
         State state = expectedInherited ? State.EXPECTED_INHERITED_LIFECYCLE
+                : syntheticBridge ? State.SYNTHETIC_BRIDGE_LIFECYCLE
                 : direct ? State.DIRECT_LIFECYCLE : State.INCOMPATIBLE;
         String reason;
         if (expectedInherited) {
-            reason = "Both lifecycle methods are inherited from MeshEmitter. A Mixin targeting only "
-                    + "NeoforgeMeshEmitter must not assume these declarations are local to the target; "
-                    + "use the declaring class as the selector target or verify another direct injection seam.";
+            reason = "Both lifecycle methods are inherited from MeshEmitter and are not declared "
+                    + "in the emitter class file. A Mixin targeting only NeoforgeMeshEmitter must "
+                    + "not assume inherited methods are selectable in the target class.";
+        } else if (syntheticBridge) {
+            reason = "Both lifecycle methods are compiler-generated synthetic bridge declarations "
+                    + "on NeoforgeMeshEmitter. Mixin 0.8.7 scans targetClassNode.methods without "
+                    + "filtering synthetic methods, so exact name/descriptor selectors can match "
+                    + "these bytecode declarations; runtime injector application remains to be verified.";
         } else if (direct) {
             reason = "Both lifecycle methods are declared directly on the emitter target.";
         } else {
@@ -137,10 +148,13 @@ public final class FlywheelEmitterAbiProbe {
                     }
                     if (!matches) continue;
 
-                    MethodOwnership ownership = first ? MethodOwnership.DECLARED_ON_TARGET
+                    MethodOwnership ownership = first
+                            ? method.isBridge() && method.isSynthetic()
+                                    ? MethodOwnership.SYNTHETIC_BRIDGE_ON_TARGET
+                                    : MethodOwnership.DECLARED_ON_TARGET
                             : current.getName().equals(expectedSuperclass)
-                            ? MethodOwnership.INHERITED_FROM_EXPECTED_SUPERCLASS
-                            : MethodOwnership.INHERITED_FROM_OTHER_SUPERCLASS;
+                                    ? MethodOwnership.INHERITED_FROM_EXPECTED_SUPERCLASS
+                                    : MethodOwnership.INHERITED_FROM_OTHER_SUPERCLASS;
                     return new MethodResult(name, descriptor, ownership, current.getName());
                 }
                 current = current.getSuperclass();
