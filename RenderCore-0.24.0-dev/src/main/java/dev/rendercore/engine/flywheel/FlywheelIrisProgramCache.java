@@ -22,7 +22,7 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
     private long observedReloadGeneration;
     private long observedInvalidationGeneration;
     private final AtomicBoolean generationDirty = new AtomicBoolean();
-    private boolean closed;
+    private volatile boolean closed;
 
     public FlywheelIrisProgramCache(Consumer<? super V> disposer) {
         this.disposer = Objects.requireNonNull(disposer, "disposer");
