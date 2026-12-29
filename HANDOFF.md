@@ -306,3 +306,30 @@ Inspected Sable source revision ddc665e57b83abfeccce861f45530af7939ff2d9:
 - CI run #70, ID `52425917064`, built head `a16865f50f752651b7176be67f24c17347b3f777`: SUCCESS. Artifact `rendercore-0.25.0-dev`, ID `18104438655`, 304,519 bytes, SHA-256 `5873b2db0e8cfc740a28372481d898d62e7c7e16be8227ad681da911bf99ab41`, expires 2027-01-12.
 - This is build evidence only. Depth/stencil blit compatibility and actual visual correctness still need Minecraft runtime verification, especially with Iris/MakeUp and any modded output target whose depth/stencil formats differ.
 - Next: continue source-level audit of Iris shadow/hand paths and Veil framebuffer-stack interactions; obtain exact DH 3.4.1 source or controlled runtime evidence before changing DH integration. Do not treat this defensive correctness fix as a proven fix for the user's reported FPS spikes.
+
+
+## 17. Veil 4.6.0 framebuffer / first-person source audit (2026-12-29)
+
+Exact source target inspected: FoundryMC/Veil branch `1.21`, whose `gradle.properties` identifies Veil `4.6.0`, Minecraft `1.21.1`, and NeoForge. This matches the user's Veil version target.
+
+### FramebufferStack behavior
+
+- `FramebufferStack.push()` snapshots the tracked viewport, read FBO ID and draw FBO ID. `pop()` restores the read/draw framebuffer bindings and viewport. It does not snapshot draw-buffer selection, read-buffer selection, scissor state, blend/depth/stencil state, program, VAO, or texture bindings.
+- If the saved draw FBO equals the current `AdvancedFbo.getMainFramebuffer().getId()`, `pop()` delegates to `AdvancedFbo.unbind()` rather than binding the saved IDs. `AdvancedFbo.getMainFramebuffer()` is a memoized wrapper around a supplier that re-reads `Minecraft.getInstance().getMainRenderTarget()`; with RenderCore's temporary main-target swap, this comparison resolves against the currently active world target.
+- Veil's `PipelineLevelRendererMixin` pushes around its entity section and pops later in the same `LevelRenderer.renderLevel()` call. Therefore this stack appears designed to restore the active RenderCore world target when that target is the saved main framebuffer. No direct source-level target bypass was found in this path.
+- The limited state snapshot is a potential interaction surface if a Veil pass changes draw/read buffer selection or other GL state and fails to restore it independently. It is not proof of a leak or a RenderCore regression; do not add a broad state-reset workaround without a reproducer.
+
+### Veil first-person renderer
+
+- `PipelineGameRendererMixin` redirects the vanilla clear call to `VeilFirstPersonRenderer.bind(mask)`, then injects `unbind()` immediately after `GameRenderer.renderItemInHand(...)`.
+- Veil creates a dedicated first-person AdvancedFbo at the dimensions of `AdvancedFbo.getMainFramebuffer()`, wraps the main target's color texture, and creates a depth attachment with a matching depth/stencil format. It temporarily installs that FBO as a wrapper on the current Minecraft main RenderTarget, then clears and binds it.
+- On unbind, Veil removes the RenderTarget wrapper, draws/composites its lights and first-person post pipeline, then unbinds the AdvancedFbo. This entire sequence occurs inside `GameRenderer.renderLevel()`, so RenderCore's `@WrapMethod` compositor runs afterward. This ordering is structurally compatible with the scaled world target, but still needs runtime verification.
+- Veil explicitly skips its separate first-person processing when Iris reports shaders loaded (and when panoramic mode is active). Thus MakeUp/Iris and no-Iris OpenGL use different Veil paths. Do not assume a Veil first-person FBO is active while MakeUp is running.
+- Veil's `GameRenderer.close()` TAIL injection frees its first-person and bloom FBOs. RenderCore's shutdown cleanup should remain independent and must not assume ownership of Veil resources.
+
+### Conclusion / next checks
+
+- No confirmed Veil framebuffer-stack conflict with RenderCore's current main-target swap was found in the inspected source.
+- Highest-value runtime checks remain: Iris + MakeUp first-person hand/held item, Veil lights/post-processing, then no-Iris OpenGL first-person rendering; verify no stale viewport/FBO and no framebuffer-stack imbalance warning.
+- If a state leak is observed, instrument only the Veil push/pop boundaries in a diagnostic build and compare read/draw FBO, viewport, draw/read buffers and scissor state. Avoid production per-frame GL polling.
+- Source files inspected: `FramebufferStack.java`, `AdvancedFbo.java`, `AdvancedFboImpl.java`, `PipelineGameRendererMixin.java`, `PipelineLevelRendererMixin.java`, `VeilFirstPersonRenderer.java`, `PipelineRenderTargetMixin.java`, and `FboStateTracker.java`.
