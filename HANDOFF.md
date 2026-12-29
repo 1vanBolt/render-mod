@@ -433,3 +433,14 @@ Inspected the current public Warfactory-Official/Golem-Core source, including Vi
 5. For all tests, separately track ordinary block geometry, block entities, declared Gem parts, undeclared custom geometry, and Sable/Aeronautics visuals such as wheels/cart. A failure in one category must not be reported as a general HBM rendering failure.
 
 Conclusion: the upstream architecture has explicit fallback and Sable integration, but these paths are complex enough to require dedicated runtime comparisons. No RenderCore production code change has been made from this audit.
+
+## 22. Continuum Space / Golem Core sky hook audit (2026-12-29)
+
+- Inspected NTM-Continuum-Space source classes OrbitSky, WarSky, SpaceSkies, SpaceClouds and SpaceClient, plus Golem Core Sky, Skyboxes, MixinSkyRender, Passes and SkyShaders.
+- Continuum Space does not use the DE Space addon's SpaceSkies/SkyDraws implementation. It registers skyboxes through Golem Core's Skyboxes.SKYBOXES and world modifiers through Skies.MODIFIERS. OrbitSky and WarSky implement Skyboxes.Skybox; they draw through Golem Core's Sky API.
+- On Minecraft 1.21.1, Golem Core's MixinSkyRender hooks LevelRenderer.renderSky at the celestial and after-sky seams. These seams execute inside GameRenderer.renderLevel(), so RenderCore's current @WrapMethod(renderLevel) encloses them. No separate window, second process or post-render capture path was found.
+- Golem Core Sky uses RenderType/BufferUploader-style immediate draws for the 1.21.1 node; custom shader quads route through Golem Core SkyShaders. The modern Passes implementation resolves outputColor/outputDepth from Minecraft.getMainRenderTarget(), while the pre-26.1 branch uses the RenderType draw path. This is consistent with the RenderCore main-target swap design, but verify the exact 1.21.1 runtime binding rather than assuming it.
+- Skyboxes.celestial() and afterSky() wrap addon callbacks in try/finally and call Sky.end(). On the 1.21.1 path Sky.end() resets shader color to white and disables blending; it does not save/restore every GL state. The API intentionally models vanilla sky drawing (no depth test/write, no fog), so validate blend/cull/texture state with Iris and MakeUp.
+- Continuum Space's cloud system uses Golem Core's Clouds/CloudRendering hooks and has its own harness query ntmspace_clouds. This differs from DE Space's cached CloudLayer VertexBuffer path. Test both separately with Sodium, DH and Iris.
+- Continuum Space also registers a broad set of GemBER machine renderers through ForkClient and the shared HBM HbmBlockEntityRenderers.regGem API. These inherit the GemRender/Sable behavior described in section 21.
+- Conclusion: the Continuum Space sky path is source-level inside the normal world render wrapper and appears compatible with the target-swap architecture; no direct RenderCore defect is proven. Its custom sky shaders, cloud hooks, fog modifiers and machine renderers remain runtime test requirements.
