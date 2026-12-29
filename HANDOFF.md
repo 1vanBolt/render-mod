@@ -18,7 +18,7 @@ Practical user testing priority: stable OpenGL first, then Iris + MakeUp compati
 - FancyMenu and JEI are first-class compatibility targets: custom screens, overlays, search widgets, input/focus, mouse and camera interaction. Never assume stock Minecraft UI.
 - Keep Create/Flywheel, Distant Horizons, HBM/NTM and moving/sub-level rendering in mind.
 - Known regression cases:
-  - HBM/NTM Continuum doors have been reported fully transparent.
+  - HBM/NTM DE transparent-door rendering remains a compatibility test case.
   - Sable moving/sub-level visuals (wheels/cart) can disappear while ordinary blocks render. Treat this as a moving-object/sub-level render-path issue, not automatically texture alpha.
 - User prefers large coherent work batches and minimal Minecraft reinstall/retest cycles. CI can run after meaningful commits; request in-game testing at useful checkpoints, not every tiny change.
 - A user message of `+` means continue. Work autonomously where possible.
@@ -50,7 +50,7 @@ It does NOT currently create a DX12 device, prove JNI initialization, or prove M
 - Repo: https://github.com/1vanBolt/render-mod
 - Active branch: `rendercore-0.25.0-dev`
 - Open PR #1: https://github.com/1vanBolt/render-mod/pull/1 (title: Rendercore 0.25.0 dev), base `main`, unmerged.
-- Latest code branch head at 2026-12-29: `a16865f50f752651b7176be67f24c17347b3f777`; latest handoff documentation commit: see current branch head.
+- Latest code branch head at 2026-12-29: `ef3ca4fec5fb0861f44113345a7a6f9444cf5238` (documentation-only follow-up after the code baseline `e482d0162ed8499adb30244c28c8492af2939744`).
 - Source tree: `RenderCore-0.24.0-dev/`; original source archive retained in repo.
 - Workflow: `.github/workflows/rendercore-build.yml`; Gradle 8.10.2, Java 21, `gradle build --no-daemon --stacktrace`, uploads `build/libs/*.jar` for 14 days.
 - **Never modify `main` or merge PR #1 without explicit user approval and meaningful Minecraft testing.** Work on the active branch.
@@ -703,3 +703,33 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - The recovery path now rejects a null main target and always calls `bindWrite(true)` on the current main target before clearing the saved recovery handle. This covers both the original output target and a replacement target, preventing a stale scaled-world FBO from remaining the active draw target after the main-target object has changed.
 - This is defensive recovery hardening from source review; no runtime failure was reproduced. Validate with window resize / target recreation during and immediately after an interrupted world pass.
 - Commit: `e9bfc4b`. CI pending.
+
+
+## 41. Current project state refresh (2026-12-29)
+
+### Primary development
+- Active branch remains `rendercore-0.25.0-dev`; PR #1 remains open and unmerged.
+- Code baseline `e482d0162ed8499adb30244c28c8492af2939744` passed GitHub Actions run #167.
+- Documentation refresh moved the branch head to `ef3ca4fec5fb0861f44113345a7a6f9444cf5238`; CI run #170 was queued at the time of this update. Check live Actions before claiming that documentation commit's CI is complete.
+- The current source already contains the safe shutdown guard: `WorldRenderScaler.close()` checks whether Minecraft still references `worldTarget` before calling `destroyBuffers()`. If the main-target reference cannot be restored, buffers are retained for context teardown. This is source-level evidence only; real client shutdown/reload remains untested.
+
+### Parallel Dynamic Resolution
+- Separate branch `agent/dynamic-resolution`, Draft PR #6 targeting `rendercore-0.25.0-dev`.
+- Reviewed head `4c5d360677c3b724654a1d51eb2865c8bca42857`; CI #158 passed.
+- The implementation is not integrated into the primary branch. Do not merge automatically or treat CI as runtime proof.
+
+### Audit-only branch
+- Clean audit branch `agent/audit-only`, Draft PR #8 targeting `rendercore-0.25.0-dev`.
+- Exactly three Markdown reports: `COMPATIBILITY_AUDIT.md`, `OPENGL_STATE_AUDIT.md`, `RENDER_LIFECYCLE_AUDIT.md`. No Java/native code changes.
+- PR #2 was closed unmerged because it mixed audit reports with a large source snapshot and implementation changes.
+- The lifecycle report now distinguishes the old agent-branch bug from the current dev source, which already guards against destroying an installed main target.
+
+### Scope clarifications
+- The target HBM stack is NTM Decentralized Edition + its Space addon only. NTM Continuum, Continuum Space and Golem Core are out of scope.
+- Colorwheel is installed and remains in the compatibility target.
+- The user explicitly asked to leave ScalableLux and its compatibility mod out of scope: do not inspect, modify, recommend removal, or bring them into RenderCore discussions unless the user asks.
+
+### Runtime truth
+- No current CI result proves actual Minecraft runtime behavior, shader correctness, GUI compatibility, GPU performance, or safe GL-context teardown.
+- Keep OpenGL as the first runtime target; validate Iris + MakeUp and the user's actual modpack at a grouped checkpoint.
+- Do not modify `main`, merge PR #1, PR #6 or PR #8, or port agent code without explicit user permission and appropriate review/runtime evidence.
