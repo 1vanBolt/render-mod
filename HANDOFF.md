@@ -50,7 +50,7 @@ It does NOT currently create a DX12 device, prove JNI initialization, or prove M
 - Repo: https://github.com/1vanBolt/render-mod
 - Active branch: `rendercore-0.25.0-dev`
 - Open PR #1: https://github.com/1vanBolt/render-mod/pull/1 (title: Rendercore 0.25.0 dev), base `main`, unmerged.
-- Latest code branch head: `1c75ee80cccfdb7d8af7642c74d7586ff8e77860`; latest handoff documentation commit: see current branch head.
+- Latest code branch head at 2026-12-29: `a16865f50f752651b7176be67f24c17347b3f777`; latest handoff documentation commit: see current branch head.
 - Source tree: `RenderCore-0.24.0-dev/`; original source archive retained in repo.
 - Workflow: `.github/workflows/rendercore-build.yml`; Gradle 8.10.2, Java 21, `gradle build --no-daemon --stacktrace`, uploads `build/libs/*.jar` for 14 days.
 - **Never modify `main` or merge PR #1 without explicit user approval and meaningful Minecraft testing.** Work on the active branch.
@@ -294,3 +294,15 @@ Inspected Sable source revision ddc665e57b83abfeccce861f45530af7939ff2d9:
 - The report's central target-identity/dimension, depth/stencil, temporal camera-only motion, Veil framebuffer-stack, DH integration, moving/sub-level object and GUI runtime-test concerns remain relevant. Its DH and Sable/HBM/Aeronautics sections correctly mark missing authoritative source/runtime evidence rather than claiming confirmed defects.
 - No new Java change is justified by the agent report alone. In particular, do not add a DH framebuffer redirect or Sable/Flywheel workaround without exact 3.4.1/installed-version source or controlled GL-state evidence.
 - Follow-up priority: refresh the audit against current 0.25.0-dev, trace Iris shadow/hand/DH paths and Veil framebuffer-stack interactions, and obtain exact DH 3.4.1 and Sable/Aeronautics source or instrumented runtime evidence. Keep PR #1 unmerged until Minecraft testing; keep PR #2 separate and unmerged.
+
+
+## 16. Shader-compositor depth/stencil preservation (2026-12-29)
+
+- Audit found that the temporal and spatial shader compositors write the upscaled color image but do not write depth/stencil to the native output target. The direct GPU blit fallback already copied depth/stencil, so successful shader paths could leave the output target's depth/stencil attachments stale from a previous frame.
+- After successful temporal/spatial compositing, `WorldRenderScaler.endWorldPass()` now copies depth from `worldTarget` to the output target using a depth framebuffer blit. It copies stencil only when both targets have stencil enabled.
+- The helper validates dimensions, depth texture availability and framebuffer completeness, and preserves/restores read/draw framebuffer bindings, read/draw buffer selections and scissor state. A depth/stencil copy failure does not discard the already-composited color; it emits a warning limited to once per session.
+- The warning limiter resets during renderer shutdown.
+- Commits: `24152915dd71e72fba3a66d37ff5b72e325119c7` (`fix(render): preserve depth after shader upscaling`), `a16865f50f752651b7176be67f24c17347b3f777` (`fix(render): rate-limit depth preservation warnings`).
+- CI run #70, ID `52425917064`, built head `a16865f50f752651b7176be67f24c17347b3f777`: SUCCESS. Artifact `rendercore-0.25.0-dev`, ID `18104438655`, 304,519 bytes, SHA-256 `5873b2db0e8cfc740a28372481d898d62e7c7e16be8227ad681da911bf99ab41`, expires 2027-01-12.
+- This is build evidence only. Depth/stencil blit compatibility and actual visual correctness still need Minecraft runtime verification, especially with Iris/MakeUp and any modded output target whose depth/stencil formats differ.
+- Next: continue source-level audit of Iris shadow/hand paths and Veil framebuffer-stack interactions; obtain exact DH 3.4.1 source or controlled runtime evidence before changing DH integration. Do not treat this defensive correctness fix as a proven fix for the user's reported FPS spikes.
