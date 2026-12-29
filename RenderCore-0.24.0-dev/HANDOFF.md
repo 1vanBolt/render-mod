@@ -1,97 +1,85 @@
-# RenderCore 0.23.1-dev Handoff
+# RenderCore 0.25.0-dev — Development Handoff
 
-## Milestone
+## Current baseline
 
-0.23.1-dev is a focused temporal-history depth-format and GL-error-attribution patch on top of the 0.23.0-dev unified provider architecture.
+- Repository: `1vanBolt/render-mod`
+- Active development branch: `rendercore-0.25.0-dev`
+- Current baseline commit: `e482d0162ed8499adb30244c28c8492af2939744`
+- Primary PR: [#1 — RenderCore 0.25.0-dev](https://github.com/1vanBolt/render-mod/pull/1), open, not merged.
+- Minecraft 1.21.1 / NeoForge 21.1.265 / Java 21.
+- Windows 10 22H2 / Prism Launcher.
+- User hardware: Intel Core i7-9750H, 32 GB RAM, NVIDIA GTX 1650 4 GB + Intel UHD 630.
+- Current verified CI for baseline commit: RenderCore build run #167 succeeded.
 
-## User target
+Do not modify `main`, do not merge PRs, and do not claim Minecraft runtime validation unless the user has actually run the build in their instance.
 
-- Minecraft 1.21.1 / NeoForge 21.1.265 / Java 21
-- Windows 10 22H2 / Prism Launcher
-- Intel Core i7-9750H, 32 GB RAM
-- NVIDIA GTX 1650 4 GB + Intel UHD 630
-- Sodium 0.8.15 + Config API, Iris 1.8.14, MakeUp, DH, Create/Aeronautics, HBM/NTM Continuum, Sable, Veil, FancyMenu, JEI
+## User's compatibility and product requirements
 
-Do not remove working mods as a shortcut. FancyMenu/JEI input and UI behavior are first-class requirements.
+- Preserve functional mods; do not solve performance by recommending their removal.
+- Treat FancyMenu and JEI GUI screens, overlays, focus, search widgets and input behavior as first-class compatibility requirements.
+- Target the user's actual stack: Sodium 0.8.15, Iris 1.8.14 beta, MakeUp shaders, Distant Horizons 3.4.1, Create 6.0.10 with Aeronautics/add-ons, HBM/NTM Decentralized Edition and its Space addon, Sable, Veil, Colorwheel, and related client mods.
+- HBM/NTM transparent doors and Sable moving/sub-level visuals (wheels/cart) are known compatibility concerns. Treat the Sable moving-object issue as a separate render-path problem, not automatically as texture alpha.
+- Do not expand scope to NTM Continuum, Continuum Space or Golem Core.
+- OpenGL is the primary target for current development. Iris/MakeUp compatibility follows.
+- User prefers large, coherent implementation batches rather than tiny repetitive patches.
 
 ## Architecture truth
 
-- Minecraft still uses the normal OpenGL context, window, input and presentation.
-- Existing world render scaling and FSR1 EASU/RCAS remain in process.
-- The provider catalog describes OpenGL, APIRender, GGTU, existing spatial upscalers, CAS/RCAS sharpening, Vira-style shadow scheduling and RenderCore experiments.
-- APIRender and GGTU are external descriptors only. No APIRender or GGTU code/binary is included or controlled.
-- This is not a D3D12 renderer and not a merged distribution of all three mods.
+- Current live Minecraft rendering still uses the normal OpenGL context, window, input and presentation path.
+- RenderCore currently provides in-process world render scaling/compositing and existing spatial/temporal experiments.
+- APIRender and GGTU are not merged into RenderCore. Provider descriptors are not proof of backend integration.
+- Native DX12/Vulkan execution, JNI renderer replacement, native swapchain presentation and real GPU execution are not currently validated. Native backend configuration remains opt-in/disabled by default.
+- No APIRender native DLLs are bundled. Do not reverse engineer vendor DLLs or bypass third-party license boundaries.
 
-## 0.23.1-dev temporal patch
+## 0.25.0-dev implementation status
 
-- `TemporalColorHistory` preserves an unsized `GL_DEPTH_COMPONENT` source format instead of silently coercing it to `GL_DEPTH_COMPONENT24`; the copy path now checks its framebuffer setup and color/depth blit immediately.
-- Camera motion-vector, experimental optical-flow and temporal-composite passes have separate GL error boundaries, including target allocation and state restoration.
-- Timer-query completion is included in each GPU pass boundary; stale GL errors are logged and cleared before the next temporal stage.
+- World scaling is scoped to the world-render method; GUI/HUD composition remains at native resolution.
+- The world target is restored/composited to Minecraft's native target after the world pass.
+- Exceptional world-render exits have a dedicated abort/recovery path.
+- GL state restoration is centralized through guarded restore helpers in sensitive compositor paths.
+- Temporal history, camera motion-vector and experimental optical-flow paths have separate diagnostics and fail-closed behavior.
+- GPU pass timing, frame ledger and optional diagnostics are present; diagnostic overlays are not forced on by default.
+- Renderer shutdown closes diagnostic/temporal resources and renderer-owned GPU resources.
+- `WorldRenderScaler.close()` checks whether Minecraft still references `worldTarget` before calling `destroyBuffers()`. If the target remains the main target after a failed restoration, buffers are retained for context teardown instead of being explicitly destroyed while still referenced.
+- The current source-level lifecycle guard has not been validated in a running Minecraft shutdown/reload cycle.
 
-**Root cause is not yet confirmed.** The 0.23.0 log only checked `glGetError()` after temporal `glDrawArrays`, so `0x502` could have been left by history copy, camera motion vectors, optical flow, timer queries, or the composite itself. In the uploaded log the history capture later reports `captures=48 | failures=0`, which makes a persistent history-copy failure less likely. Optical flow was enabled and lacked its own GL error check in 0.23.0; it is now isolated so a failing optical-flow pass can fall back to camera-only reprojection instead of poisoning the later composite.
+## Parallel work — Dynamic Resolution
 
-## Added source
+- Separate branch: `agent/dynamic-resolution`
+- Draft PR: [#6 — Agent / Parallel Development](https://github.com/1vanBolt/render-mod/pull/6)
+- Reviewed head at handoff: `4c5d360677c3b724654a1d51eb2865c8bca42857`
+- CI #158 succeeded, including Gradle build, tests and smoke tasks.
+- Implements a frame-time-driven dynamic render-scale controller with EMA/rolling signal, warmup, hysteresis, cooldown, quantized scale steps, user base-scale preservation and capability-aware activation.
+- It is **not integrated into the primary development branch**. Keep it separate until deliberately reviewed and tested. Do not merge automatically.
 
-- `engine/ProviderKind.java`
-- `engine/RendererApi.java`
-- `engine/RendererBackendProvider.java`
-- `engine/ShadowSchedulerProvider.java`
-- `engine/SharpeningProvider.java`
-- `engine/RenderCoreIntegration.java`
-- `engine/ExternalModDiscovery.java`
-- `engine/RenderCoreProviderCatalog.java`
-- `engine/RenderPipelineRequest.java`
-- `engine/RenderPipelineResolution.java`
-- `engine/RenderPipelineResolver.java`
-- `UnifiedProviderCatalogSmokeTest.java`
+## Audit-only work
 
-The existing `ProviderRegistry` / `ProviderInfo` / `ProviderStatus` and upscaler/frame-generation SPIs were extended.
+- Audit branch: `agent/audit-only`
+- Draft PR: [#8 — Agent / Audit & Check-Up](https://github.com/1vanBolt/render-mod/pull/8)
+- Markdown-only: `COMPATIBILITY_AUDIT.md`, `OPENGL_STATE_AUDIT.md`, `RENDER_LIFECYCLE_AUDIT.md`.
+- No Java/native code changes belong in this branch.
+- The lifecycle report records a high-severity hazard found in the agent's original implementation and notes that the current dev branch already has a source-level guard for it.
+- PR #2 was closed unmerged because it mixed audit reports with a large source snapshot and implementation changes.
 
-## Resolver behavior
+## Build and CI
 
-- Native OpenGL is the mandatory fallback.
-- Providers not marked AVAILABLE cannot be selected.
-- Spatial and temporal reconstruction are mutually exclusive.
-- Temporal and frame-generation requirements are checked against motion-vector/depth/optical-flow declarations.
-- Experimental Vira shadow policy and temporal reconstruction fail closed.
-- APIRender/GGTU detection does not initialize external backends or bypass licenses.
-
-## License boundary
-
-- Vira: MIT; no Vira source copied in 0.23.1-dev.
-- APIRender: LGPL-3.0-only; external marker only.
-- GGTU 1.21.1 NeoForge: ARR; external marker only. Do not copy/bundle without author permission. The public GitHub NeoGGTU repository linked from Modrinth describes a separate 26.3 codebase under GPL-3.0, not the 1.21.1 release.
-- Existing AMD FSR1/CAS/RenderScale license notices remain intact.
-
-## Verification performed in authoring environment
-
-- Source patch reviewed against the archived 0.23.0-dev project.
-- Full Java/Gradle compilation and Minecraft runtime validation are still required for this patch.
-- `javac --release 21` had previously compiled the dependency-free provider architecture and smoke test in 0.23.0-dev.
-- `UnifiedProviderCatalogSmokeTest` passed:
-  `PASS | backends=3 | upscalers=3 | framegen=2 | shadows=1`
-- Full Gradle build was not run: Gradle is unavailable in the authoring container and this environment cannot fetch the wrapper distribution.
-- No Windows runtime or Minecraft launch was performed.
-
-## Build on Windows
+Run on Windows with JDK 21 from the project directory:
 
 ```powershell
 .\gradlew.bat build --console=plain
 ```
 
-Expected artifact: `build/libs/rendercore-0.23.1-dev.jar`.
+The Gradle `check` lifecycle includes dependency-free smoke tests for frame generation, frame ledger, overlay layout, temporal frame tracking, frame-generation capability, temporal matrix utilities, logging sessions, provider catalog, native backend selection and GL state restoration.
 
-## Next task
+GitHub Actions build for baseline commit `e482d0162ed8499adb30244c28c8492af2939744` succeeded (run #167). CI proves compilation and configured tests only; it does not prove modpack compatibility, correct GPU output, shader behavior, or safe renderer shutdown.
 
-Build 0.23.1-dev on Windows and test temporal reconstruction with shaders disabled first. Inspect `rendercore.log` for the newly separated error messages: `temporal color/depth history blit`, `camera motion-vector draw/timer end`, `optical-flow draw/timer end`, `temporal composite setup`, `temporal fullscreen composite draw/timer end`, and the corresponding state-restore checks. Keep the spatial FSR1 fallback available. Do not integrate restricted GGTU source without explicit permission.
+## Runtime verification still required
 
-## 0.24.0-dev — APIRender-derived native bootstrap
+1. Launch the user's real NeoForge instance with OpenGL and no shader pack first.
+2. Verify world entry/exit, repeated world reload, window resize and client shutdown.
+3. Verify Iris + MakeUp, then Distant Horizons, Create/Flywheel/Aeronautics, HBM/NTM, Sable, Veil and Colorwheel.
+4. Verify FancyMenu and JEI screens, focus, search widgets, overlays and input.
+5. Inspect `rendercore.log` and frame-time behavior during scene changes and Create rail/contraption activity.
+6. Only after a stable OpenGL baseline, evaluate alternate/native backends.
 
-- Early bootstrap now runs from `RenderCoreMixinPlugin.onLoad()` via `rendercore.mixins.json`.
-- Native backend is opt-in (`nativeRendererEnabled=false` by default); choices are `opengl`, `dx12`, `vulkan`, `dx11`.
-- Local native library lookup: `rendercore/natives/<DLL>` or `nativeLibraryPath` in `config/rendercore.properties`; optional future bundled resource path is `/natives/rendercore/<DLL>`.
-- Bootstrap validates Windows x64 and PE signature, records SHA-256, sets `org.lwjgl.opengl.libname` and reflectively sets LWJGL `Configuration.OPENGL_LIBRARY_NAME`.
-- `PREPARED` only means the library override is set. No actual DLL load, JNI bridge, GPU execution, swapchain, or Minecraft render validation is claimed.
-- No APIRender DLLs are bundled. Do not copy the native binaries into the distributable until APIRender native-source availability and redistribution/license obligations are resolved.
-- Verified with Java 21 isolated smoke scenarios: disabled -> `DISABLED`; enabled without DLL -> `FALLBACK_OPENGL`; enabled with a valid PE-signature test DLL on simulated Windows x64 -> `PREPARED`.
-- Full Gradle/NeoForge build and in-game validation remain pending on the user's Windows development machine.
+Never describe CI success as a successful Minecraft runtime test.
