@@ -105,6 +105,7 @@ public final class DepthAttachmentUpscaler {
         glSamplerParameteri(sampler, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glSamplerParameteri(sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glSamplerParameteri(sampler, GL_TEXTURE_COMPARE_MODE, GL_NONE);
 
         String fragmentSource = readShader();
         int vertex = compileShader(GL_VERTEX_SHADER, VERTEX_SHADER, "scaled-depth vertex");
