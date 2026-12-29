@@ -1,5 +1,7 @@
 package dev.rendercore.temporal;
 
+import dev.rendercore.engine.GlResourceCleanup;
+
 import dev.rendercore.engine.GlStateRestore;
 
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -286,13 +288,25 @@ public final class CameraMotionVectorPass {
     }
 
     private static void closeGlResources() {
-        destroyTarget();
-        if (program != 0) glDeleteProgram(program);
-        if (vertexArray != 0) glDeleteVertexArrays(vertexArray);
-        if (sampler != 0) glDeleteSamplers(sampler);
-        program = vertexArray = sampler = 0;
+        int oldFramebuffer = framebuffer;
+        int oldTexture = texture;
+        int oldProgram = program;
+        int oldVertexArray = vertexArray;
+        int oldSampler = sampler;
+        framebuffer = texture = program = vertexArray = sampler = 0;
+        width = height = 0;
         initialized = false;
+        failed = false;
+        lastStatus = "waiting for first vector pass";
         LOGGED_SIGNATURES.clear();
+
+        GlResourceCleanup cleanup = new GlResourceCleanup();
+        if (oldFramebuffer != 0) cleanup.attempt(() -> glDeleteFramebuffers(oldFramebuffer));
+        if (oldTexture != 0) cleanup.attempt(() -> glDeleteTextures(oldTexture));
+        if (oldProgram != 0) cleanup.attempt(() -> glDeleteProgram(oldProgram));
+        if (oldVertexArray != 0) cleanup.attempt(() -> glDeleteVertexArrays(oldVertexArray));
+        if (oldSampler != 0) cleanup.attempt(() -> glDeleteSamplers(oldSampler));
+        cleanup.finish();
     }
 
     private static void destroyTarget() {
