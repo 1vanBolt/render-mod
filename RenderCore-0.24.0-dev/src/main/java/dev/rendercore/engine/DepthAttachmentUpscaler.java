@@ -214,8 +214,8 @@ public final class DepthAttachmentUpscaler {
         private final boolean[] previousColorMask = new boolean[4];
 
         private GlState() {
-            glActiveTexture(GL_TEXTURE0);
             try {
+                glActiveTexture(GL_TEXTURE0);
                 previousTexture0 = glGetInteger(GL_TEXTURE_BINDING_2D);
                 previousSampler0 = glGetInteger(GL_SAMPLER_BINDING);
                 for (int i = 0; i < CAPABILITIES.length; i++) enabled[i] = glIsEnabled(CAPABILITIES[i]);
