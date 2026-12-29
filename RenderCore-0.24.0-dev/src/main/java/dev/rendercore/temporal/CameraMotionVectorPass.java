@@ -58,7 +58,8 @@ public final class CameraMotionVectorPass {
             initialize();
             if (!allocate(inputWidth, inputHeight)) {
                 failed = true;
-                return reject("camera motion-vector target allocation failed");
+                closeGlResources();
+                return reject("camera motion-vector target allocation failed; disabled until temporal reconstruction is reset");
             }
             try (GlState ignored = new GlState()) {
                 disableConflictingState();
