@@ -2,7 +2,7 @@ package dev.rendercore.engine.flywheel;
 
 import java.util.Map;
 
-/** Dependency-light smoke test for the AST-backed legacy vertex input rewrite. */
+/** Smoke test for the AST-backed legacy vertex input rewrite. */
 public final class FlywheelVertexBuiltinRewriterSmokeTest {
     private FlywheelVertexBuiltinRewriterSmokeTest() {
     }
