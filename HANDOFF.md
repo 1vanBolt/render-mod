@@ -517,3 +517,16 @@ The world color compositor scales a lower-resolution world target into the nativ
 - Rationale: even with `GL_DEPTH_FUNC=GL_ALWAYS`, inherited sample-coverage state can suppress destination fragments on multisampled paths. The resolve must write every destination pixel deterministically.
 - Commit: `9ed1872` (`Isolate depth resolve from multisample coverage state`).
 - This is a defensive state-isolation fix; the current Minecraft MainTarget is not assumed to be multisampled. Await CI for the new head and verify in-game when the next runtime test is available.
+
+
+## 28. Fullscreen pass sample-coverage isolation (2026-12-29)
+
+- Extended the depth-resolve hardening to every RenderCore fullscreen compositor that writes color or generated motion data:
+  - `SpatialUpscaler`
+  - `TemporalReconstruction`
+  - `CameraMotionVectorPass`
+  - `OpticalFlowPass`
+- These passes now disable inherited polygon-offset fill and multisample coverage controls (`GL_SAMPLE_ALPHA_TO_COVERAGE`, `GL_SAMPLE_COVERAGE`, `GL_SAMPLE_MASK`) while drawing, then restore their exact prior enable states.
+- Rationale: sample coverage/masks can suppress fullscreen fragments even when the pass has disabled depth testing and blending. This can leave holes or stale pixels in compositor outputs if another renderer leaves those states enabled. The current Minecraft targets are not assumed to be multisampled; this is defensive isolation at mod boundaries.
+- Commits: `e362902` (spatial), `5d98e34` (temporal reconstruction), `761aaec` (camera motion vectors), `941c043` (optical flow).
+- CI #102 successfully built the prior depth-only coverage isolation commit `d153aa0`; these four follow-up code changes require a fresh CI result. No Minecraft runtime validation has been performed.
