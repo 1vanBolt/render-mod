@@ -27,7 +27,7 @@ public final class RenderCore {
     private static final Set<String> registeredIntegrations = ConcurrentHashMap.newKeySet();
     private static final List<String> RENDER_RUNTIME_MODS = List.of(
             "iris", "sodium", "flywheel", "create", "sable",
-            "create_aeronautics", "distanthorizons", "veil"
+            "aeronautics", "aeronautics_bundled", "distanthorizons", "veil"
     );
 
     public RenderCore() {

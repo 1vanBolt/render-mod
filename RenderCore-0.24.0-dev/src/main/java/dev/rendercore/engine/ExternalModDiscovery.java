@@ -11,7 +11,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Best-effort reflective discovery to avoid hard dependencies on optional renderer mods. */
+/** Best-effort discovery of optional mods and their loader-owned runtime metadata. */
 public final class ExternalModDiscovery {
     private ExternalModDiscovery() {}
 
