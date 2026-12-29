@@ -234,6 +234,33 @@ public final class WorldRenderScaler {
 
 
     /**
+     * Restores the native target when the wrapped Minecraft world-render method
+     * exits exceptionally. The incomplete frame is deliberately not composited.
+     */
+    public static void abortWorldPass() {
+        if (!active) return;
+
+        Minecraft minecraft = Minecraft.getInstance();
+        RenderTarget output = frameOutputTarget;
+        active = false;
+        failedClosed = true;
+        try {
+            if (output != null) {
+                restoreMainTarget(minecraft, output);
+                resizeEntityOutlineTarget(minecraft, output.width, output.height);
+                output.bindWrite(true);
+            } else {
+                RenderCoreLog.error("World render aborted without a saved native output target.", null);
+            }
+        } catch (RuntimeException exception) {
+            RenderCoreLog.error("Failed to restore native rendering after an exceptional world-render exit.", exception);
+        } finally {
+            frameOutputTarget = null;
+        }
+        RenderCoreLog.warn("Minecraft world rendering exited exceptionally; RenderCore restored native rendering and disabled scaling for this session.");
+    }
+
+    /**
      * Last-resort compositor that copies the completed world target directly into
      * Minecraft's native target. Unlike RenderTarget.blitToScreen(), this explicitly
      * targets the game's main FBO, so the subsequent HUD/GUI pass stays on the same
