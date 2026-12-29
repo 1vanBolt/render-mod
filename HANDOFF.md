@@ -645,3 +645,17 @@ The world color compositor scales a lower-resolution world target into the nativ
 - Applied to depth attachment, spatial, temporal reconstruction, camera-motion and optical-flow passes.
 - This is a source-review correction made before accepting the cleanup batch; it is not an in-game observed regression.
 - Commits: `30e54d2`, `9386ba3`, `8fb8bac`, `0834ddc`, `3cf95b0`, `f27b69c`, `e63940d`.
+
+
+## 36. Temporal history capture and reallocation failure safety (2026-12-29)
+
+- Temporal history capture now restores read-FBO/read-buffer and draw-FBO/draw-buffer groups independently. A failure restoring the read side no longer prevents an attempt to restore the draw side.
+- Scissor and framebuffer-sRGB restoration are also attempted independently, and a GPU timer-end failure cannot prevent the remaining GL state restoration attempts.
+- Incomplete source or destination history FBOs now enter the normal failure path rather than returning from inside the capture try block. This guarantees the capture is marked fail-closed and owned history resources are released after state restoration.
+- Texture-format probing and history allocation snapshot texture-unit state transactionally. If the texture binding query fails after switching to unit 0, the active texture unit is still restored.
+- Reallocation now captures the prior framebuffer/texture state before releasing the previous allocation, and runs cleanup inside the guarded transaction. If old-resource deletion fails, framebuffer and texture state restoration is still attempted before allocation exits.
+- If the previously bound texture belongs to the history allocation being replaced, restoration binds texture 0 rather than attempting to resurrect a deleted GL name.
+- Resource IDs are cleared before deletion by the existing failure-isolated teardown helper. No CPU readback or rendering-path behavior was added.
+- This is defensive source-level exception-safety work. CI verifies compilation only; no Minecraft runtime test has been performed.
+- Commits: `0fcfb04` (capture/query/allocation restore hardening), `f7e8093` (failure cleanup and independent FBO restoration), `ffcebf2` (transactional reallocation teardown).
+- CI: pending for the latest commit at the time of this note.
