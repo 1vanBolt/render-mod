@@ -575,3 +575,11 @@ The world color compositor scales a lower-resolution world target into the nativ
 - The new `recoverPendingMainTarget()` retries restoration/binding first, clears stale handles only after the main target is known to be native/replaced, and blocks further scaler setup if recovery itself fails.
 - Commit: `262bfe3`.
 - Build/runtime status: latest code requires a fresh CI build; no Minecraft runtime validation has been performed.
+
+
+### 31c. Shutdown must not delete an installed main target
+
+- `WorldRenderScaler.close()` now retries the native framebuffer bind even if Minecraft's main-target Java reference was already restored by a partial recovery.
+- Before deleting `worldTarget` buffers, shutdown verifies that Minecraft no longer holds that object as its main render target. If restoration cannot be completed, the GL buffers are intentionally left for context teardown instead of deleting a framebuffer still referenced by Minecraft.
+- This is a fail-safe leak-at-shutdown rather than a dangling render-target reference/use-after-delete.
+- Commit: `4d2c3cf`.
