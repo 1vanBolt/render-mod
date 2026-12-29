@@ -29,6 +29,12 @@ public final class IrisDepthAttachmentCompatSmokeTest {
                 "DH integration must be verified before scaling");
         require(IrisDepthAttachmentCompat.shouldSkipForState(true, true, false, true, true, true),
                 "a pending DH depth restoration must block the next scaled pass");
+        require(!IrisDepthAttachmentCompat.shouldClearDhReattachPending(false, true),
+                "a DH return hook without a matching reconnect start must not clear pending state");
+        require(!IrisDepthAttachmentCompat.shouldClearDhReattachPending(true, false),
+                "an aborted DH reconnect must keep restoration pending");
+        require(IrisDepthAttachmentCompat.shouldClearDhReattachPending(true, true),
+                "a normally returned DH reconnect may clear restoration pending state");
         require(!IrisDepthAttachmentCompat.shouldSkipForState(true, true, false, true, true, false),
                 "verified Iris and DH hooks may allow scaling");
 
