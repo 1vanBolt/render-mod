@@ -139,3 +139,24 @@ The following cannot be closed from RenderCore source alone:
 - Whether a GL error or driver/context failure during state snapshot/restore makes F1/F3 reachable in a real session.
 
 Recommended runtime capture: before and after the `renderLevel` wrapper and each compositor, record read/draw framebuffer bindings, read/draw buffers, viewport, scissor enable/box, depth test/mask/func/range, blend/cull/stencil/polygon-offset enables, color mask, framebuffer-sRGB, active texture and touched texture/sampler bindings, program, VAO, plus multisample enable/coverage parameters and target sample counts. Compare a Vanilla baseline with the exact Iris/Veil/DH/Flywheel mod set; do not infer runtime state from average frame rate.
+
+
+## Current 0.25.0-dev pass-state follow-up (2026-12-29)
+
+Reviewed current implementations of `SpatialUpscaler`, `DepthAttachmentUpscaler`, `TemporalReconstruction`, `CameraMotionVectorPass`, and `OpticalFlowPass`, including their private GL state guards.
+
+### Confirmed restoration coverage
+
+- Spatial and temporal fullscreen passes restore program, VAO, draw framebuffer, viewport, active texture, touched texture/sampler bindings, color/depth write masks, and the capability flags they disable.
+- Temporal reconstruction, camera motion vectors, and optical flow explicitly preserve draw-buffer selection because they call `glDrawBuffer` on their private/output framebuffer paths.
+- The spatial and scaled-depth passes do not change draw-buffer selection; they rely on the existing per-FBO selection and restore the draw framebuffer binding.
+- The scaled-depth pass additionally restores depth function/range and the depth write mask.
+- Restoration actions use the shared best-effort helper, so one failed restore action does not skip later actions.
+
+### Remaining limitations / verification
+
+- These guards restore the state each pass changes; they are not a full snapshot of every OpenGL state bit in the context. That is appropriate only while each pass's mutation set remains controlled. Any new GL state mutation must be added to its matching guard and audit.
+- Smoke tests verify restoration sequencing and exception aggregation, not actual driver state. They cannot validate state interactions with Iris, Veil, DH or Flywheel.
+- No runtime evidence yet confirms framebuffer completeness, shader output, draw-buffer assumptions, or state restoration on the GTX 1650 driver.
+
+**Source review result:** no new confirmed GL-state leak was found in the reviewed current-dev pass implementations. This is not a runtime compatibility verdict.
