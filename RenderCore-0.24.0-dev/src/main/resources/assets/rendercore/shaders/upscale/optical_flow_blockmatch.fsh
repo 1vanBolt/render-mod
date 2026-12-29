@@ -13,6 +13,14 @@ out vec4 fragColor;
 const int SEARCH_RADIUS = 4;
 const int SEARCH_STEP = 2;
 
+bool finiteFloat(float value) {
+    return !isnan(value) && !isinf(value);
+}
+
+bool finiteVec4(vec4 value) {
+    return all(not(isnan(value))) && all(not(isinf(value)));
+}
+
 float luminanceAt(sampler2D image, ivec2 pixel, ivec2 size) {
     vec3 color = texelFetch(image, clamp(pixel, ivec2(0), size - 1), 0).rgb;
     return dot(color, vec3(0.2126, 0.7152, 0.0722));
@@ -38,7 +46,7 @@ void main() {
     ivec2 inputSize = textureSize(CurrentColor, 0);
     ivec2 currentPixel = min(ivec2(gl_FragCoord.xy) * BlockScale + ivec2(BlockScale / 2), inputSize - 1);
     vec4 cameraMotion = texelFetch(CameraMotionVectors, currentPixel, 0);
-    if (cameraMotion.a < 0.5) {
+    if (!finiteVec4(cameraMotion) || cameraMotion.a < 0.5) {
         fragColor = vec4(0.0);
         return;
     }
@@ -53,6 +61,11 @@ void main() {
     float c2 = luminanceAt(CurrentColor, currentPixel + ivec2(-2, 0), inputSize);
     float c3 = luminanceAt(CurrentColor, currentPixel + ivec2(0, 2), inputSize);
     float c4 = luminanceAt(CurrentColor, currentPixel + ivec2(0, -2), inputSize);
+    if (!finiteFloat(c0) || !finiteFloat(c1) || !finiteFloat(c2)
+            || !finiteFloat(c3) || !finiteFloat(c4)) {
+        fragColor = vec4(0.0);
+        return;
+    }
 
     float bestCost = 1.0e6;
     float secondCost = 1.0e6;
@@ -72,8 +85,11 @@ void main() {
             float p2 = luminanceAt(PreviousColor, candidate + ivec2(-2, 0), inputSize);
             float p3 = luminanceAt(PreviousColor, candidate + ivec2(0, 2), inputSize);
             float p4 = luminanceAt(PreviousColor, candidate + ivec2(0, -2), inputSize);
+            if (!finiteFloat(p0) || !finiteFloat(p1) || !finiteFloat(p2)
+                    || !finiteFloat(p3) || !finiteFloat(p4)) continue;
             float cost = (abs(c0 - p0) + abs(c1 - p1) + abs(c2 - p2)
                     + abs(c3 - p3) + abs(c4 - p4)) * 0.2;
+            if (!finiteFloat(cost)) continue;
 
             if (cost < bestCost) {
                 secondCost = bestCost;
@@ -112,6 +128,7 @@ void main() {
             }
             float reverseCost = crossPatchCost(bestPreviousPixel, PreviousColor,
                     reverseCandidate, CurrentColor, inputSize);
+            if (!finiteFloat(reverseCost)) continue;
             if (reverseCost < reverseBestCost) {
                 reverseSecondCost = reverseBestCost;
                 reverseBestCost = reverseCost;
