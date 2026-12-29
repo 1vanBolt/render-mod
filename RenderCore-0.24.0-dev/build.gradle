@@ -167,3 +167,13 @@ tasks.register('shaderPackCapabilitySmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('shaderPackCapabilitySmokeTest')
 }
+
+tasks.register('flywheelEmitterAbiProbeSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.capability.FlywheelEmitterAbiProbeSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelEmitterAbiProbeSmokeTest')
+}
