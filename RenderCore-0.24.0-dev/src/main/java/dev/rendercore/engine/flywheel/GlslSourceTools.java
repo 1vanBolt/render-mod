@@ -178,6 +178,57 @@ public final class GlslSourceTools {
         return output.toString();
     }
 
+    public static Optional<String> removeMainFunction(String source) {
+        if (source == null) return Optional.empty();
+        Optional<MainFunction> main = findMainFunction(source);
+        if (main.isEmpty()) return Optional.empty();
+        MainFunction range = main.get();
+        return Optional.of(source.substring(0, range.start()) + source.substring(range.end()));
+    }
+
+    public static Optional<String> prependToMainBody(String source, String prefix) {
+        if (source == null || prefix == null) return Optional.empty();
+        Optional<MainFunction> main = findMainFunction(source);
+        if (main.isEmpty()) return Optional.empty();
+        int insertionPoint = main.get().bodyStart();
+        return Optional.of(source.substring(0, insertionPoint) + prefix + source.substring(insertionPoint));
+    }
+
+    public static Optional<String> insertBeforeMain(String source, String declarations) {
+        if (source == null || declarations == null) return Optional.empty();
+        Optional<MainFunction> main = findMainFunction(source);
+        if (main.isEmpty()) return Optional.empty();
+        int insertionPoint = main.get().start();
+        return Optional.of(source.substring(0, insertionPoint) + declarations + source.substring(insertionPoint));
+    }
+
+    /** Removes the first #version directive while preserving the surrounding line endings. */
+    public static String stripVersionDirective(String source) {
+        if (source == null) return null;
+        int lineStart = 0;
+        while (lineStart < source.length()) {
+            int lineEnd = lineStart;
+            while (lineEnd < source.length() && source.charAt(lineEnd) != '\n'
+                    && source.charAt(lineEnd) != '\r') {
+                lineEnd++;
+            }
+            String line = source.substring(lineStart, lineEnd).trim();
+            if (line.startsWith("#version")
+                    && (line.length() == 8 || Character.isWhitespace(line.charAt(8)))) {
+                int afterLine = lineEnd;
+                if (afterLine < source.length() && source.charAt(afterLine) == '\r') afterLine++;
+                if (afterLine < source.length() && source.charAt(afterLine) == '\n') afterLine++;
+                return source.substring(0, lineStart) + source.substring(afterLine);
+            }
+            lineStart = lineEnd;
+            while (lineStart < source.length()
+                    && (source.charAt(lineStart) == '\n' || source.charAt(lineStart) == '\r')) {
+                lineStart++;
+            }
+        }
+        return source;
+    }
+
     private static boolean isTypeName(String token) {
         return switch (token) {
             case "void", "bool", "int", "uint", "float", "double",
