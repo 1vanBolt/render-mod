@@ -95,7 +95,7 @@ Do not claim temporal capture is fixed in-game until a user test/log confirms su
 
 ## 9. CI state at handoff creation
 
-Latest code commit with a successful build: `7c185746545b7b451cf1c2b9a0e0f526d7772639`; subsequent commits through `e12d0eb8ab853bf6a32304b8273fd8d703813456` are documentation-only and were not expected to trigger the source build workflow.
+Latest code commit with a successful build: `3be2d3b06e7fcf6d500db18c20d9fc906a07fa27` (run #38, `52420521451`); subsequent commits through `e12d0eb8ab853bf6a32304b8273fd8d703813456` are documentation-only and were not expected to trigger the source build workflow.
 GitHub Actions run #36, ID `52419866932`: completed successfully; build and artifact upload passed. Runs #37 (`52420444794`, `6ab6107`) and #38 (`52420521451`, `3be2d3b`) also passed. CI proves compilation/artifact upload only, not Minecraft runtime, shaders, native DX12 or mod compatibility.
 
 ### Follow-up shutdown cleanup audit (2026-12-29)
