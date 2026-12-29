@@ -60,9 +60,8 @@ The two terrain lifecycle injections require a separate qualification from the s
 
 Colorwheel's \`NeoforgeMeshEmitterMixin\` targets \`dev.engine_room.flywheel.lib.model.baked.NeoforgeMeshEmitter\`, but its \`prepareForBlock\` and \`end\` injections name methods declared by the superclass \`MeshEmitter\`, not by the target class itself.
 
-The Mixin 0.8.7 implementation resolves injector method selectors through \`MixinTargetContext.findMethod\`, which delegates to \`TargetClassContext.findMethod\`. \`TargetClassContext.findAliasedMethod\` iterates the target \`ClassNode.methods\` and registered mixin methods; it does not walk the Java superclass hierarchy. The relevant implementation is visible in the pinned Mixin 0.8.7 source:
-- https://github.com/SpongePowered/Mixin/blob/0.8.7/src/main/java/org/spongepowered/asm/mixin/transformer/MixinTargetContext.java#L1079-L1090
-- https://github.com/SpongePowered/Mixin/blob/0.8.7/src/main/java/org/spongepowered/asm/mixin/transformer/TargetClassContext.java#L296-L324
+Mixin 0.8.7 resolves injector selectors through \`TargetSelectors.findRootTargets()\`. That method iterates only \`this.targetClassNode.methods\`; the nested-selector helper \`findMethod()\` also searches only \`this.targetClassNode.methods\`. Neither walks the Java superclass hierarchy. This is the actual injector target-selection path (not the similarly named Mixin method-merging lookup). The implementation is pinned here:
+- https://github.com/SpongePowered/Mixin/blob/0.8.7/src/main/java/org/spongepowered/asm/mixin/injection/selectors/TargetSelectors.java#L210-L322
 
 NeoForge 21.1.265's dependency metadata identifies the runtime Mixin family as 0.8.7 (\`net.fabricmc:sponge-mixin:0.16.4+mixin.0.8.7\`); an example 21.1.265 startup log also reports Mixin 0.8.7:
 - https://mvnrepository.com/artifact/net.neoforged/neoforge/21.1.265/dependencies
