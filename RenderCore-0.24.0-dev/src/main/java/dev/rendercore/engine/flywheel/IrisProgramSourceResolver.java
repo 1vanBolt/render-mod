@@ -26,8 +26,12 @@ public final class IrisProgramSourceResolver {
 
         try {
             if (!IrisApi.getInstance().isShaderPackInUse()) return Optional.empty();
+            long pipelineGeneration = FlywheelIrisBridgeLifecycle.snapshot().irisPipelineGeneration();
             WorldRenderingPipeline activePipeline = Iris.getPipelineManager().getPipelineNullable();
             if (!(activePipeline instanceof IrisRenderingPipeline irisPipeline)) {
+                return Optional.empty();
+            }
+            if (FlywheelIrisBridgeLifecycle.snapshot().irisPipelineGeneration() != pipelineGeneration) {
                 return Optional.empty();
             }
 
@@ -35,7 +39,7 @@ public final class IrisProgramSourceResolver {
             ProgramFallbackResolver resolver =
                     ((IrisRenderingPipelineAccessorMixin) irisPipeline).rendercore$getProgramResolver();
             return resolver.resolve(programId)
-                    .map(source -> new ResolvedProgram(programId, source, shadowPass));
+                    .map(source -> new ResolvedProgram(programId, source, irisPipeline, pipelineGeneration, shadowPass));
         } catch (LinkageError | RuntimeException exception) {
             return Optional.empty();
         }
@@ -49,9 +53,10 @@ public final class IrisProgramSourceResolver {
         };
     }
 
-    public record ResolvedProgram(ProgramId programId, ProgramSource source, boolean shadowPass) {
+    public record ResolvedProgram(ProgramId programId, ProgramSource source, IrisRenderingPipeline pipeline,
+                                  long pipelineGeneration, boolean shadowPass) {
         public ResolvedProgram {
-            if (programId == null || source == null) {
+            if (programId == null || source == null || pipeline == null || pipelineGeneration < 0) {
                 throw new IllegalArgumentException("Resolved Iris program requires an ID and source");
             }
         }
