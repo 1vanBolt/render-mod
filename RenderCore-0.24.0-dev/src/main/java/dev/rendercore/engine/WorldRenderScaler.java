@@ -218,9 +218,10 @@ public final class WorldRenderScaler {
                 } else {
                     throw new IllegalStateException("All world compositors failed; native output target was not updated");
                 }
-            } else {
-                // Shader compositors write color only. Preserve the native depth/stencil
-                // attachments for any later renderer or mod pass that consumes them.
+            }
+            if (composited) {
+                // Every compositor, including the direct-blit fallback, writes color
+                // independently from depth. Keep depth handling in one validated path.
                 copyDepthStencilAttachments(worldTarget, output);
             }
         } catch (RuntimeException exception) {
@@ -328,33 +329,11 @@ public final class WorldRenderScaler {
                 return false;
             }
 
-            // Keep the native depth buffer coherent for later render stages. The two
-            // Minecraft MainTargets use the same depth format in the supported path.
-            GL30.glBlitFramebuffer(0, 0, source.width, source.height,
-                    0, 0, output.width, output.height, GL11.GL_DEPTH_BUFFER_BIT, GL11.GL_NEAREST);
-            String depthErrors = drainGlErrors();
-            boolean depthCopied = depthErrors.isEmpty();
-            if (!depthCopied) {
-                RenderCoreLog.warn("Direct compositor copied color but skipped depth due to OpenGL error(s): "
-                        + depthErrors + ". HUD/GUI output remains valid.");
-            }
-
-            boolean stencilRequired = source.isStencilEnabled() && output.isStencilEnabled();
-            boolean stencilCopied = false;
-            if (stencilRequired) {
-                GL30.glBlitFramebuffer(0, 0, source.width, source.height,
-                        0, 0, output.width, output.height, GL11.GL_STENCIL_BUFFER_BIT, GL11.GL_NEAREST);
-                String stencilErrors = drainGlErrors();
-                stencilCopied = stencilErrors.isEmpty();
-                if (!stencilCopied) {
-                    RenderCoreLog.warn("Direct compositor copied color but skipped stencil due to OpenGL error(s): "
-                            + stencilErrors + ".");
-                }
-            }
-            RenderCoreLog.info("Direct native-target blit complete | source=" + source.width + "x" + source.height
-                    + " | output=" + output.width + "x" + output.height + " | color=linear | depth="
-                    + (depthCopied ? "copied" : "skipped")
-                    + " | stencil=" + (stencilRequired ? (stencilCopied ? "copied" : "skipped") : "not-required"));
+            // Depth/stencil are handled by copyDepthStencilAttachments() after
+            // this color fallback returns. Keeping attachment handling centralized
+            // avoids issuing invalid scaled depth/stencil blits here.
+            RenderCoreLog.info("Direct native-target color blit complete | source=" + source.width + "x" + source.height
+                    + " | output=" + output.width + "x" + output.height + " | color=linear | depth/stencil=centralized");
             return true;
         } catch (RuntimeException exception) {
             RenderCoreLog.error("Direct GPU blit fallback failed.", exception);
