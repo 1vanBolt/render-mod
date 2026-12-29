@@ -168,3 +168,13 @@ tasks.register('irisDepthAttachmentCompatSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('irisDepthAttachmentCompatSmokeTest')
 }
+
+tasks.register('dynamicResolutionSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.performance.DynamicResolutionControllerSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('dynamicResolutionSmokeTest')
+}
