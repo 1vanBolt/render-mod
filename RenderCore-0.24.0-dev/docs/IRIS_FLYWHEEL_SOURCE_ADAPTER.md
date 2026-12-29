@@ -2,6 +2,8 @@
 
 Status: implementation scaffold; not an active Flywheel backend.
 
+This document tracks the adapter contract for the stacked implementation PR; it is not a user-facing configuration guide.
+
 ## Program selection
 
 The adapter deliberately tracks two Iris program IDs:
