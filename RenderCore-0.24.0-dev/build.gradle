@@ -196,3 +196,23 @@ tasks.register('flywheelIrisProgramCacheSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('flywheelIrisProgramCacheSmokeTest')
 }
+
+tasks.register('irisProgramSourceResolverSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.IrisProgramSourceResolverSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('irisProgramSourceResolverSmokeTest')
+}
+
+tasks.register('glslSourceToolsSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.GlslSourceToolsSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('glslSourceToolsSmokeTest')
+}

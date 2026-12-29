@@ -30,6 +30,29 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.endsWith(".FlywheelPipelineCompilerMixin")) {
             return isFlywheelIrisRuntimePresent();
         }
+        if (mixinClassName.endsWith(".IrisRenderingPipelineAccessorMixin")) {
+            ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+            ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
+            return isFlywheelIrisRuntimePresent()
+                    && hasField(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
+                            "resolver", "Lnet/irisshaders/iris/shaderpack/programs/ProgramFallbackResolver;")
+                    && hasMethod(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
+                            "createShader", "(Ljava/lang/String;Lnet/irisshaders/iris/shaderpack/programs/ProgramSource;Lnet/irisshaders/iris/shaderpack/loading/ProgramId;Lnet/irisshaders/iris/gl/blending/AlphaTest;Lcom/mojang/blaze3d/vertex/VertexFormat;Lnet/irisshaders/iris/gl/state/FogMode;ZZZZZ)Lnet/minecraft/client/renderer/ShaderInstance;",
+                            false)
+                    && hasMethod(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
+                            "createShadowShader", "(Ljava/lang/String;Lnet/irisshaders/iris/shaderpack/programs/ProgramSource;Lnet/irisshaders/iris/shaderpack/loading/ProgramId;Lnet/irisshaders/iris/gl/blending/AlphaTest;Lcom/mojang/blaze3d/vertex/VertexFormat;ZZZZ)Lnet/minecraft/client/renderer/ShaderInstance;",
+                            false);
+        }
+        if (mixinClassName.endsWith(".IrisRenderingPipelineLifecycleMixin")) {
+            ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+            ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
+            return isFlywheelIrisRuntimePresent()
+                    && hasMethod(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
+                            "<init>", "(Lnet/irisshaders/iris/shaderpack/programs/ProgramSet;)V", false)
+                    && hasMethod(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
+                            "destroy", "()V", false);
+        }
+
         return true;
     }
 
@@ -61,6 +84,21 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                     method.name.equals(methodName)
                             && method.desc.equals(descriptor)
                             && (((method.access & Opcodes.ACC_STATIC) != 0) == requireStatic));
+        } catch (IOException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private static boolean hasField(ClassLoader loader, String className,
+                                    String fieldName, String descriptor) {
+        String resourceName = className.replace('.', '/') + ".class";
+        try (InputStream input = loader.getResourceAsStream(resourceName)) {
+            if (input == null) return false;
+            ClassNode node = new ClassNode();
+            new ClassReader(input).accept(node,
+                    ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            return node.fields.stream().anyMatch(field ->
+                    field.name.equals(fieldName) && field.desc.equals(descriptor));
         } catch (IOException | RuntimeException | LinkageError ignored) {
             return false;
         }

@@ -20,6 +20,7 @@ public final class FlywheelIrisBridgeLifecycle {
     private static final CopyOnWriteArrayList<Runnable> programInvalidators = new CopyOnWriteArrayList<>();
     private static final AtomicLong programReloadGeneration = new AtomicLong();
     private static final AtomicLong compilerInvalidationGeneration = new AtomicLong();
+    private static final AtomicLong irisPipelineGeneration = new AtomicLong();
     private static volatile String lastEvent = "NOT_SEEN";
 
     private FlywheelIrisBridgeLifecycle() {
@@ -50,6 +51,24 @@ public final class FlywheelIrisBridgeLifecycle {
                 + " | irisShaderpack=" + irisShaderpackState());
     }
 
+    /** Called after Iris constructs a new world rendering pipeline. */
+    public static void onIrisPipelineCreated() {
+        long generation = irisPipelineGeneration.incrementAndGet();
+        lastEvent = "IRIS_PIPELINE_CREATED";
+        invalidateProgramCaches("IRIS_PIPELINE_CREATED");
+        RenderCoreLog.info("FlywheelIrisBridge | event=IRIS_PIPELINE_CREATED"
+                + " | irisPipelineGeneration=" + generation);
+    }
+
+    /** Called before Iris destroys the active world rendering pipeline. */
+    public static void onIrisPipelineInvalidated() {
+        long generation = irisPipelineGeneration.incrementAndGet();
+        lastEvent = "IRIS_PIPELINE_INVALIDATED";
+        invalidateProgramCaches("IRIS_PIPELINE_INVALIDATED");
+        RenderCoreLog.info("FlywheelIrisBridge | event=IRIS_PIPELINE_INVALIDATED"
+                + " | irisPipelineGeneration=" + generation);
+    }
+
     /**
      * Register a callback that marks cached Iris-aware programs stale.
      * It must not perform GL work because resource reload callbacks may run off-thread.
@@ -73,7 +92,7 @@ public final class FlywheelIrisBridgeLifecycle {
 
     public static Snapshot snapshot() {
         return new Snapshot(programReloadGeneration.get(),
-                compilerInvalidationGeneration.get(), lastEvent);
+                compilerInvalidationGeneration.get(), irisPipelineGeneration.get(), lastEvent);
     }
 
     private static String irisShaderpackState() {
@@ -106,6 +125,7 @@ public final class FlywheelIrisBridgeLifecycle {
 
     public record Snapshot(long programReloadGeneration,
                            long compilerInvalidationGeneration,
+                           long irisPipelineGeneration,
                            String lastEvent) {
     }
 }
