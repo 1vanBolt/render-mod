@@ -73,8 +73,8 @@ public final class TemporalColorHistory {
         RenderSystem.assertOnRenderThread();
         TemporalGlErrors.logAndClearPending("temporal history capture");
         if (captureFailedClosed) {
-            lastStatus = "capture disabled after failure: " + captureFailureReason
-                    + "; toggle temporal capture or restart client to retry";
+            // Keep the failure status stable so the monitor can deduplicate it.
+            lastStatus = captureFailureReason + " | capture disabled until re-enabled";
             return failedResult(lastStatus);
         }
         if (sourceColorTexture <= 0 || sourceDepthTexture <= 0 || frameWidth <= 0 || frameHeight <= 0) {
