@@ -90,7 +90,7 @@ The architecture does not touch Minecraft mouse/keyboard callbacks or FancyMenu/
 Iris 1.21.1 has a mixin that observes whether `this` is the current main target:
 
 - Repository: `IrisShaders/Iris`
-- Revision: `12ea3bf16b39c0a70ed1b0ff1e5e0deec4e0e`
+- Revision: `12ea3bf16b39c0a70ec31dc9de1483c77bd3ccc3`
 - Branch: `1.21.1`
 - Source: `mixin/MixinRenderTarget.java`, `MixinRenderTarget.isMainBound()`
 - Source: `mixin/MixinGameRenderer.java`, `iris$runColorSpace()` at `renderLevel TAIL`
@@ -392,7 +392,7 @@ Native DX12/Vulkan work may be incrementally implemented, but PBO readback, full
 ### Iris
 
 - Repository: https://github.com/IrisShaders/Iris
-- 1.21.1 branch commit: `12ea3bf16b39c0a70ed1b0ff1e5e0deec4e0e`
+- 1.21.1 branch commit: `12ea3bf16b39c0a70ec31dc9de1483c77bd3ccc3`
 - Key paths:
   - `common/src/main/java/net/irisshaders/iris/mixin/MixinGameRenderer.java`
   - `common/src/main/java/net/irisshaders/iris/mixin/MixinRenderTarget.java`
