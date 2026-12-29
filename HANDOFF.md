@@ -530,3 +530,13 @@ The world color compositor scales a lower-resolution world target into the nativ
 - Rationale: sample coverage/masks can suppress fullscreen fragments even when the pass has disabled depth testing and blending. This can leave holes or stale pixels in compositor outputs if another renderer leaves those states enabled. The current Minecraft targets are not assumed to be multisampled; this is defensive isolation at mod boundaries.
 - Commits: `e362902` (spatial), `5d98e34` (temporal reconstruction), `761aaec` (camera motion vectors), `941c043` (optical flow).
 - CI #102 successfully built the prior depth-only coverage isolation commit `d153aa0`; these four follow-up code changes require a fresh CI result. No Minecraft runtime validation has been performed.
+
+
+## 29. Temporal history invalidation on render-pass recovery (2026-12-29)
+
+- Added a public `TemporalInputMonitor.invalidateHistory(reason)` boundary that clears both GPU color/depth history validity and camera metadata tracking.
+- Invoke it when world scaling loses its output target, when target setup fails, when the wrapped world render exits exceptionally, when an interrupted target swap is recovered on the next frame, and when any compositor fails.
+- This prevents the temporal reconstruction path from pairing a stale captured image with camera metadata from a different or incomplete world pass after fail-closed/recovery transitions.
+- GPU allocations are retained; only history validity and metadata are reset, so the next successful frames warm up a new pair without reallocating the history pool.
+- Commits: `f81f356` (public invalidation boundary), `15afb59` (failure/abort integration), `14e1ac7` (recovery and compositor-failure integration).
+- Build/runtime status: latest code requires a fresh CI build; no Minecraft runtime validation has been performed.
