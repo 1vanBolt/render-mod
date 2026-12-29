@@ -216,7 +216,13 @@ public final class GpuPassTimer {
     private static void disableAfterFailure(String message, RuntimeException exception) {
         failed = true;
         activeSlot = null;
-        for (QueryPool pool : POOLS.values()) pool.close();
+        GlResourceCleanup cleanup = new GlResourceCleanup();
+        for (QueryPool pool : POOLS.values()) cleanup.attempt(pool::close);
+        try {
+            cleanup.finish();
+        } catch (RuntimeException cleanupFailure) {
+            if (cleanupFailure != exception) exception.addSuppressed(cleanupFailure);
+        }
         if (!failureLogged) {
             failureLogged = true;
             RenderCoreLog.error(message + "; GPU pass timing disabled for this session. Rendering remains enabled.", exception);
