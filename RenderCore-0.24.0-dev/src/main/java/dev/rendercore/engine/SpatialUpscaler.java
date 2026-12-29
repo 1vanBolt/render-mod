@@ -316,6 +316,11 @@ public final class SpatialUpscaler {
         glDisable(GL_STENCIL_TEST);
         glDisable(GL_FRAMEBUFFER_SRGB);
         glDisable(GL_RASTERIZER_DISCARD);
+        glDisable(GL_POLYGON_OFFSET_FILL);
+        // Keep inherited sample-coverage state from masking fullscreen output pixels.
+        glDisable(GL_SAMPLE_ALPHA_TO_COVERAGE);
+        glDisable(GL_SAMPLE_COVERAGE);
+        glDisable(GL_SAMPLE_MASK);
         glDepthMask(false);
         glColorMask(true, true, true, true);
     }
@@ -354,7 +359,9 @@ public final class SpatialUpscaler {
     private static final class GlState implements AutoCloseable {
         private static final int[] CAPABILITIES = {
                 GL_BLEND, GL_DEPTH_TEST, GL_CULL_FACE, GL_SCISSOR_TEST,
-                GL_STENCIL_TEST, GL_FRAMEBUFFER_SRGB, GL_RASTERIZER_DISCARD
+                GL_STENCIL_TEST, GL_FRAMEBUFFER_SRGB, GL_RASTERIZER_DISCARD,
+                GL_POLYGON_OFFSET_FILL, GL_SAMPLE_ALPHA_TO_COVERAGE,
+                GL_SAMPLE_COVERAGE, GL_SAMPLE_MASK
         };
 
         private final boolean[] enabled = new boolean[CAPABILITIES.length];
