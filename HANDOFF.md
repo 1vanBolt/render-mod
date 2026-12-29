@@ -21,7 +21,7 @@ Practical user testing priority: stable OpenGL first, then Iris + MakeUp compati
   - HBM/NTM DE transparent-door rendering remains a compatibility test case.
   - Sable moving/sub-level visuals (wheels/cart) can disappear while ordinary blocks render. Treat this as a moving-object/sub-level render-path issue, not automatically texture alpha.
 - User prefers large coherent work batches and minimal Minecraft reinstall/retest cycles. CI can run after meaningful commits; request in-game testing at useful checkpoints, not every tiny change.
-- A user message of `+` means continue. Work autonomously where possible.
+- Any single-letter user message means continue the current RenderCore work autonomously without asking for confirmation. Work autonomously where possible.
 
 ## 3. Known test machine
 
@@ -750,12 +750,14 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 
 ## 42. Dynamic Resolution + Iris integration follow-up (2026-12-29)
 
-- Integration branch: `agent/dynamic-iris-integration`; Draft PR #13 targets `rendercore-0.25.0-dev`. Keep it unmerged pending source review and runtime validation.
-- Integrated PR #6's frame-time controller, runtime scale contract, persisted target-FPS/minimum-scale settings and Sodium controls with PR #12's Iris/DH depth-attachment and OpenGL FBO-state safeguards.
-- The frame-loop eligibility gate now excludes failed-closed scaler state, conflicting resolution scalers, unverified Iris/DH depth attachments, and vanilla Fabulous transparency PostChain. The latter is intentionally rendered at native resolution because its passes retain captured main-target references.
-- The fail-closed state is not cleared merely because Dynamic Resolution resets its effective scale to 100%. Clear it only after RenderCore is explicitly disabled, or Dynamic Resolution is disabled while the selected path is native. This prevents a transient fallback from retrying a failed compositor every frame.
-- When temporal reconstruction forces renderScale from 100% to 75%, the configured Dynamic Resolution minimum is normalized again on load and through both temporal-mode setters. Sodium must not display a minimum scale above the actual base scale.
+- Integration branch: `agent/dynamic-iris-integration`; Draft PR #13 targets `rendercore-0.25.0-dev`. Keep it unmerged pending runtime validation and explicit user approval.
+- Source head validated by CI: `26edba9f3c7c7a84528308be5c5ae19ad8125efd`.
+- Integrated PR #6's frame-time controller/runtime, persisted target-FPS/minimum-scale settings and Sodium controls with PR #12's Iris/DH depth-attachment and OpenGL FBO-state safeguards.
+- Eligibility suspends dynamic scaling when the scaler is failed closed, another resolution scaler is loaded, Iris/DH depth attachments are unverified, vanilla Fabulous transparency owns a captured main-target chain, or Minecraft's main target is missing/zero-sized.
+- A temporary controller reset to 100% does not clear `failedClosed`. Explicitly disabling RenderCore or selecting the native upscaler can clear it; disabling Dynamic Resolution while returning to native scale can also permit a retry.
+- When temporal reconstruction forces `renderScale` from 100% to 75%, the configured Dynamic Resolution minimum is normalized again on load and through both temporal-mode setters.
+- The frame-loop skips eligibility checks while RenderCore/Dynamic Resolution is off and short-circuits cheap blockers before querying Iris' reflective shader-pack API.
 - Dependency-free smoke tests cover controller behavior, eligibility blockers and fail-closed reset semantics.
-- CI: runs #52452161603 (integrated Dynamic Resolution/Sodium controls), #52452741842 (transparency eligibility), and #52452921365 (config-bound normalization) passed with artifact upload. Latest source commit `adbc100b` run #52453073636 was in progress at the time of this note; verify live Actions before relying on it.
+- CI runs #52452161603, #52452741842, #52452921365, #52453073636, #52453289977, #52453512776 and latest source run #52453754591 all passed; latest run completed Java 21 Gradle `build`, `DynamicResolutionControllerSmokeTest` and artifact upload. Artifact ID: `18116786792`.
 - CI and source audits do not prove actual Minecraft runtime behavior. Test OpenGL first, then Iris + MakeUp, DH, Create/Flywheel, HBM/NTM, FancyMenu and JEI in the user's real instance.
-- Do not modify `main` or merge PR #13 without explicit approval.
+- No changes were made to `main` or `rendercore-0.25.0-dev` by this integration branch. Do not merge PR #13 without explicit approval.
