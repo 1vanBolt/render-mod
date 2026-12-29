@@ -49,6 +49,7 @@ public final class IrisProgramSourceResolver {
         return switch (FlywheelIrisProgramMapping.select(role, shadowPass)) {
             case SHADOW -> ProgramId.Shadow;
             case BLOCK -> ProgramId.Block;
+            case TERRAIN -> ProgramId.Terrain;
             case DAMAGED_BLOCK -> ProgramId.DamagedBlock;
         };
     }
