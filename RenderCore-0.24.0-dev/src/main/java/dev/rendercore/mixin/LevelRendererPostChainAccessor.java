@@ -12,8 +12,16 @@ public abstract class LevelRendererPostChainAccessor implements LevelRendererPos
     @Shadow
     private PostChain entityEffect;
 
+    @Shadow
+    private PostChain transparencyChain;
+
     @Override
     public PostChain rendercore$getEntityEffect() {
         return this.entityEffect;
+    }
+
+    @Override
+    public PostChain rendercore$getTransparencyChain() {
+        return this.transparencyChain;
     }
 }
