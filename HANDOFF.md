@@ -782,3 +782,13 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - Source commit: `da68c68d73e896e466e9cae92acee936802c83f4`; test commit: `5506110e1da500b140e0fef758213ddfdedab5d3`.
 - Fresh CI for `5506110` is pending; the most recent completed run predates this source/test change. Do not treat this change as validated until a run for the current PR head completes.
 - This is a config-bound correctness fix. It does not change rendering quality for the normal Sodium UI values (which already use 5% steps), and it does not establish runtime compatibility.
+
+
+## 45. Dynamic Resolution minimum-floor CI validation (2026-12-29)
+
+- The minimum-scale upward-quantization source/test batch completed CI successfully on Java 21.
+- Workflow run #227 / ID `52545694696`, built code/test head `5506110e1da500b140e0fef758213ddfdedab5d3`: build job SUCCESS; Gradle build and artifact upload both completed successfully.
+- Artifact `rendercore-0.25.0-dev`: ID `18154982647`, SHA-256 `ee48eaf6a50f98a67ffafad30d1f1410556353585f3140da55c1966bdca7d0ba`.
+- Current PR branch head is documentation-only commit `388592e291ad63c3ab676f6917ac21ca31a262b1`, directly above the validated source/test head.
+- PR #13 description records this validation. PR remains Draft/open and unmerged.
+- CI validates build and dependency-free smoke tests only. Actual Minecraft 1.21.1 runtime validation with OpenGL, Iris + MakeUp, DH, Create/Flywheel, HBM/NTM, FancyMenu and JEI remains outstanding.
