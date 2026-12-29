@@ -18,8 +18,32 @@ public final class TemporalMatrixUtils {
      * Matrices supplied by JOML's Matrix4f.get(float[]) are column-major.
      */
     public static Bundle build(TemporalFrameTracker.Snapshot snapshot) {
-        if (snapshot == null || !snapshot.metadataHistoryValid()
-                || snapshot.current() == null || snapshot.previous() == null) return null;
+        if (snapshot == null || !snapshot.metadataHistoryValid()) return null;
+        return buildMatrices(snapshot);
+    }
+
+    /**
+     * Builds vectors for the diagnostic overlay across a projection-only reset (for
+     * example sprint FOV). The resulting mapping is intentionally diagnostic-only:
+     * temporal color blending must continue to reject this frame pair.
+     */
+    public static Bundle buildForDebug(TemporalFrameTracker.Snapshot snapshot) {
+        if (snapshot == null) return null;
+        if (!snapshot.metadataHistoryValid()) {
+            if (!"projection changed".equals(snapshot.resetReason())
+                    || snapshot.current() == null || snapshot.previous() == null) return null;
+            TemporalFrameTracker.FrameSample current = snapshot.current();
+            TemporalFrameTracker.FrameSample previous = snapshot.previous();
+            long delta = current.timestampNanos() - previous.timestampNanos();
+            if (current.width() != previous.width() || current.height() != previous.height()
+                    || !current.dimension().equals(previous.dimension())
+                    || delta <= 0L || delta > 500_000_000L) return null;
+        }
+        return buildMatrices(snapshot);
+    }
+
+    private static Bundle buildMatrices(TemporalFrameTracker.Snapshot snapshot) {
+        if (snapshot.current() == null || snapshot.previous() == null) return null;
         float[] currentView = snapshot.current().modelViewMatrix();
         float[] currentProjection = snapshot.current().projectionMatrix();
         float[] previousView = snapshot.previous().modelViewMatrix();
