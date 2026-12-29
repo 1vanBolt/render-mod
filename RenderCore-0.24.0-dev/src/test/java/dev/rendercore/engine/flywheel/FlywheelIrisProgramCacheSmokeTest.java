@@ -35,8 +35,14 @@ public final class FlywheelIrisProgramCacheSmokeTest {
         require(afterInvalidation != afterReload, "compiler invalidation must replace cached program");
         require(disposed.get() == 2 && compiled.get() == 3, "invalidation must dispose then recompile");
 
+        FlywheelIrisBridgeLifecycle.onIrisPipelineInvalidated();
+        require(disposed.get() == 2, "Iris pipeline callback must defer GL disposal");
+        require(cache.size() == 0 && disposed.get() == 3,
+                "next cache access must release programs after Iris pipeline invalidation");
+        cache.get("terrain", () -> new FakeProgram(compiled.incrementAndGet()));
+
         cache.close();
-        require(disposed.get() == 3, "close must dispose the final cached program");
+        require(disposed.get() == 4, "close must dispose the final cached program");
         boolean closedRejected = false;
         try {
             cache.get("terrain", () -> new FakeProgram(compiled.incrementAndGet()));
