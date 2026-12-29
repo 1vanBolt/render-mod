@@ -7,7 +7,7 @@ public final class FlywheelEmitterAbiProbeSmokeTest {
 
     public static void main(String[] args) {
         FlywheelEmitterAbiProbe.Report inherited = FlywheelEmitterAbiProbe.inspectClass(
-                FakeNeoforgeMeshEmitter.class,
+                FakeInheritedEmitter.class,
                 FakeMeshEmitter.class.getName(),
                 FakeImmutableListBuilder.class.getName());
         require(inherited.state() == FlywheelEmitterAbiProbe.State.EXPECTED_INHERITED_LIFECYCLE,
@@ -20,6 +20,19 @@ public final class FlywheelEmitterAbiProbeSmokeTest {
         require(inherited.end().ownership()
                         == FlywheelEmitterAbiProbe.MethodOwnership.INHERITED_FROM_EXPECTED_SUPERCLASS,
                 "end must report inherited ownership");
+
+        FlywheelEmitterAbiProbe.Report syntheticBridge = FlywheelEmitterAbiProbe.inspectClass(
+                FakeNeoforgeMeshEmitter.class,
+                FakeMeshEmitter.class.getName(),
+                FakeImmutableListBuilder.class.getName());
+        require(syntheticBridge.state() == FlywheelEmitterAbiProbe.State.SYNTHETIC_BRIDGE_LIFECYCLE,
+                "Public subclasses of package-private emitters must detect compiler-generated bridge methods");
+        require(syntheticBridge.prepareForBlock().ownership()
+                        == FlywheelEmitterAbiProbe.MethodOwnership.SYNTHETIC_BRIDGE_ON_TARGET,
+                "prepareForBlock must identify a synthetic bridge declared on the target");
+        require(syntheticBridge.end().ownership()
+                        == FlywheelEmitterAbiProbe.MethodOwnership.SYNTHETIC_BRIDGE_ON_TARGET,
+                "end must identify a synthetic bridge declared on the target");
 
         FlywheelEmitterAbiProbe.Report direct = FlywheelEmitterAbiProbe.inspectClass(
                 FakeDirectEmitter.class,
@@ -66,10 +79,10 @@ public final class FlywheelEmitterAbiProbeSmokeTest {
         if (!condition) throw new AssertionError(message);
     }
 
-    private static final class FakeImmutableListBuilder {
+    private static class FakeImmutableListBuilder {
     }
 
-    private static class FakeMeshEmitter {
+    static class FakeMeshEmitter {
         public void prepareForBlock() {
         }
 
@@ -77,7 +90,10 @@ public final class FlywheelEmitterAbiProbeSmokeTest {
         }
     }
 
-    private static final class FakeNeoforgeMeshEmitter extends FakeMeshEmitter {
+    private static final class FakeInheritedEmitter extends FakeMeshEmitter {
+    }
+
+    public static final class FakeNeoforgeMeshEmitter extends FakeMeshEmitter {
     }
 
     private static class FakeOtherMeshEmitter {
