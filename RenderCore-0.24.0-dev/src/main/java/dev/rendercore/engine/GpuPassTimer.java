@@ -189,7 +189,9 @@ public final class GpuPassTimer {
             }
             activeSlot = null;
         }
-        for (QueryPool pool : POOLS.values()) pool.close();
+        GlResourceCleanup cleanup = new GlResourceCleanup();
+        for (QueryPool pool : POOLS.values()) cleanup.attempt(pool::close);
+        cleanup.finish();
         failed = false;
         failureLogged = false;
         initializationLogged = false;
@@ -257,13 +259,15 @@ public final class GpuPassTimer {
         }
 
         private void close() {
-            for (int i = 0; i < slots.length; i++) {
-                QuerySlot slot = slots[i];
-                if (slot != null && slot.queryId != 0) glDeleteQueries(slot.queryId);
-                slots[i] = null;
-            }
+            QuerySlot[] oldSlots = slots.clone();
+            Arrays.fill(slots, null);
             cursor = 0;
             stats.clear();
+            GlResourceCleanup cleanup = new GlResourceCleanup();
+            for (QuerySlot slot : oldSlots) {
+                if (slot != null && slot.queryId != 0) cleanup.attempt(() -> glDeleteQueries(slot.queryId));
+            }
+            cleanup.finish();
         }
     }
 
