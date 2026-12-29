@@ -21,12 +21,25 @@ uniform int OpticalFlowBlockScale;
 
 out vec4 fragColor;
 
+bool finiteFloat(float value) {
+    return !isnan(value) && !isinf(value);
+}
+
+bool finiteVec3(vec3 value) {
+    return all(not(isnan(value))) && all(not(isinf(value)));
+}
+
+bool finiteVec4(vec4 value) {
+    return all(not(isnan(value))) && all(not(isinf(value)));
+}
+
 vec3 currentNeighborhoodMin(ivec2 center, ivec2 size) {
     vec3 result = vec3(1.0e20);
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
             ivec2 p = clamp(center + ivec2(x, y), ivec2(0), size - 1);
-            result = min(result, texelFetch(CurrentColor, p, 0).rgb);
+            vec3 sampleColor = texelFetch(CurrentColor, p, 0).rgb;
+            if (finiteVec3(sampleColor)) result = min(result, sampleColor);
         }
     }
     return result;
@@ -37,7 +50,8 @@ vec3 currentNeighborhoodMax(ivec2 center, ivec2 size) {
     for (int y = -1; y <= 1; ++y) {
         for (int x = -1; x <= 1; ++x) {
             ivec2 p = clamp(center + ivec2(x, y), ivec2(0), size - 1);
-            result = max(result, texelFetch(CurrentColor, p, 0).rgb);
+            vec3 sampleColor = texelFetch(CurrentColor, p, 0).rgb;
+            if (finiteVec3(sampleColor)) result = max(result, sampleColor);
         }
     }
     return result;
@@ -65,6 +79,11 @@ void main() {
     ivec2 currentPixel = clamp(ivec2(uv * vec2(inputSize)), ivec2(0), inputSize - 1);
     float currentDepth = texelFetch(CurrentDepth, currentPixel, 0).r;
     vec4 cameraMotion = texelFetch(MotionVectors, currentPixel, 0);
+    // Never let undefined depth/vector values reach reprojection arithmetic.
+    if (!finiteFloat(currentDepth) || !finiteVec4(cameraMotion)) {
+        fragColor = current;
+        return;
+    }
 
     vec4 flowMotion = vec4(0.0);
     bool flowValid = false;
@@ -72,7 +91,7 @@ void main() {
         ivec2 flowSize = textureSize(OpticalFlowVectors, 0);
         ivec2 flowPixel = clamp(currentPixel / max(OpticalFlowBlockScale, 1), ivec2(0), flowSize - 1);
         flowMotion = texelFetch(OpticalFlowVectors, flowPixel, 0);
-        flowValid = flowMotion.z >= 0.22 && flowMotion.w >= 0.22;
+        flowValid = finiteVec4(flowMotion) && flowMotion.z >= 0.22 && flowMotion.w >= 0.22;
     }
 
     float flowConfidence = flowValid ? min(clamp(flowMotion.z, 0.0, 1.0), clamp(flowMotion.w, 0.0, 1.0)) : 0.0;
@@ -136,12 +155,17 @@ void main() {
     float depthConfidence = 1.0;
     if (!dynamicFlowSelected) {
         float expectedPreviousDepth = motion.z;
-        if (expectedPreviousDepth < 0.0 || expectedPreviousDepth > 1.0) {
+        if (!finiteFloat(expectedPreviousDepth)
+                || expectedPreviousDepth < 0.0 || expectedPreviousDepth > 1.0) {
             fragColor = current;
             return;
         }
         ivec2 previousPixel = clamp(ivec2(previousUv * vec2(inputSize)), ivec2(0), inputSize - 1);
         float observedPreviousDepth = texelFetch(PreviousDepth, previousPixel, 0).r;
+        if (!finiteFloat(observedPreviousDepth)) {
+            fragColor = current;
+            return;
+        }
         float depthDelta = abs(observedPreviousDepth - expectedPreviousDepth);
         float threshold = max(DepthRejectThreshold, 1.0e-6);
         if (depthDelta > threshold) {
@@ -154,6 +178,10 @@ void main() {
     }
 
     vec3 sampledHistory = texture(PreviousColor, previousUv).rgb;
+    if (!finiteVec3(sampledHistory)) {
+        fragColor = current;
+        return;
+    }
     vec3 neighborhoodMin = currentNeighborhoodMin(currentPixel, inputSize);
     vec3 neighborhoodMax = currentNeighborhoodMax(currentPixel, inputSize);
     vec3 history = clamp(sampledHistory, neighborhoodMin - vec3(0.015), neighborhoodMax + vec3(0.015));
