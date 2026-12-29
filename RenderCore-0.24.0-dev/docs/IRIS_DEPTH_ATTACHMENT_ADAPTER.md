@@ -10,11 +10,11 @@ The method signature and private fields were checked against the Forge/Iris 1.21
 
 ## Iris adapter
 
-- An optional `@Pseudo` mixin observes `RenderTargets.resizeIfNeeded()` before Iris executes its own logic.
+- An optional `@Pseudo` mixin observes `RenderTargets.resizeIfNeeded()` at both `HEAD` and `RETURN`.
 - The bridge compares the incoming depth texture ID and version with Iris' cached fields.
 - If the texture identity changed but the version did not, it changes the cached version for this call so Iris follows its own reattachment path.
 - If the version already changed, Iris' normal path is used.
-- Active shader packs keep RenderCore scaling native until the hook has successfully verified the expected target layout. Unknown API state and reflective failures fail closed.
+- The bridge clears its ready flag at `HEAD` and marks itself ready only at the method's normal `RETURN`. If Iris throws during reattachment, readiness remains false and active shader packs keep RenderCore scaling native. Unknown API state and reflective failures also fail closed.
 
 ## Distant Horizons attachment restoration
 
@@ -32,7 +32,8 @@ Smoke tests cover:
 - version change using Iris' normal reattachment path;
 - unknown/unavailable Iris state;
 - DH hook not yet verified;
-- pending DH attachment restoration.
+- pending DH attachment restoration;
+- Iris adapter readiness is confirmed only after a normal resize-method return.
 
 CI does not validate mixin application, private-field access in the running client, framebuffer completeness, shader-pack behavior, or transitions between native/scaled targets.
 
