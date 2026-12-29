@@ -695,3 +695,11 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - The transition now submits both independent close operations to `GlResourceCleanup`, reports the aggregated failure once after both attempts, and continues updating the feature-transition state. A failed GL deletion therefore cannot prevent the other temporal owner from closing or trigger repeated per-frame teardown attempts.
 - This is exception-path hardening discovered by source inspection. It does not imply a reproduced driver failure or in-game verification.
 - Commit: `804d686`. CI and runtime validation pending.
+
+
+## 40. Rebind the live Minecraft target during interrupted-swap recovery (2026-12-29)
+
+- Review of `WorldRenderScaler.recoverPendingMainTarget()` found that when Minecraft had already replaced its main `RenderTarget` object (for example during a resize/reload path), RenderCore discarded its stale recovery handle without explicitly binding the target Minecraft currently referenced.
+- The recovery path now rejects a null main target and always calls `bindWrite(true)` on the current main target before clearing the saved recovery handle. This covers both the original output target and a replacement target, preventing a stale scaled-world FBO from remaining the active draw target after the main-target object has changed.
+- This is defensive recovery hardening from source review; no runtime failure was reproduced. Validate with window resize / target recreation during and immediately after an interrupted world pass.
+- Commit: `e9bfc4b`. CI pending.
