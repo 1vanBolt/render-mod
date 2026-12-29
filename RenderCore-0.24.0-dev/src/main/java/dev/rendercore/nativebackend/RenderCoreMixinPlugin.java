@@ -52,14 +52,7 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                     && hasMethod(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
                             "destroy", "()V", false);
         }
-        if (mixinClassName.endsWith(".IrisProgramSourceMetadataMixin")) {
-            ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
-            ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
-            return isFlywheelIrisRuntimePresent()
-                    && hasMethod(loader, "net.irisshaders.iris.shaderpack.programs.ProgramSource",
-                            "<init>", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lnet/irisshaders/iris/shaderpack/programs/ProgramSet;Lnet/irisshaders/iris/shaderpack/properties/ShaderProperties;Lnet/irisshaders/iris/gl/blending/BlendModeOverride;)V",
-                            false);
-        }
+
         return true;
     }
 
