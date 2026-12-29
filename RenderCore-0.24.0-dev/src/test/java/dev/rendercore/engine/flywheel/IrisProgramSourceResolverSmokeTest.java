@@ -9,6 +9,9 @@ public final class IrisProgramSourceResolverSmokeTest {
         require(FlywheelIrisProgramMapping.select(FlywheelProgramRole.BLOCK, false)
                         == FlywheelIrisProgramMapping.Program.BLOCK,
                 "ordinary Flywheel geometry must use Iris Block");
+        require(FlywheelIrisProgramMapping.select(FlywheelProgramRole.EMBEDDED, false)
+                        == FlywheelIrisProgramMapping.Program.TERRAIN,
+                "embedded Flywheel geometry must use Iris Terrain");
         require(FlywheelIrisProgramMapping.select(FlywheelProgramRole.CRUMBLING, false)
                         == FlywheelIrisProgramMapping.Program.DAMAGED_BLOCK,
                 "crumbling geometry must use Iris DamagedBlock");
