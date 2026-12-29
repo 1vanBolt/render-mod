@@ -287,6 +287,7 @@ public final class CameraMotionVectorPass {
         } finally {
             failed = false;
             lastStatus = "waiting for first vector pass";
+            LOGGED_SIGNATURES.clear();
         }
     }
 
