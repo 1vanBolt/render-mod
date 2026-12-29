@@ -250,3 +250,30 @@ Inspected Sable source revision ddc665e57b83abfeccce861f45530af7939ff2d9:
 3. Switch graphics back to Fancy and verify scaling reactivates without a world reload.
 4. Check Sable moving/sub-level visuals and Create contraptions; no source-level framebuffer defect has yet been confirmed in Sable's inspected draw path.
 5. The compatibility agent branch `agent/compatibility-audit` was still at base SHA `97752b3ef7c3c1623b09a858e192ada46b8e0ac5` at the last status check; no audit report commit was visible yet.
+
+
+## 14. Distant Horizons 3.4.1 render-path audit (2026-12-29)
+
+### Confirmed version/backend facts
+
+- The user's target is Distant Horizons 3.4.1 on Minecraft 1.21.1 / NeoForge. The official 3.4.1 changelog states that raw OpenGL rendering was removed only for Minecraft 26.4; older Minecraft versions retain raw OpenGL. Therefore the 1.21.1 target remains on DH's native OpenGL renderer rather than the newer Blaze3D rendering path. Reference: https://modrinth.com/mod/distanthorizons/changelog?g=1.20.1&l=forge
+- DH API 7.3.0 added render-definition overrides and explicit render entry points `IDhApiRenderProxy.renderLodPass(...)` and `renderVanillaFadePass(...)`. The API changelog lists these as new methods: https://modrinth.com/project/distanthorizonsapi/version/7.3.0
+- The API Javadoc describes `DhApiBeforeRenderEvent` as firing before DH starts rendering and before it modifies GL state; `DhApiBeforeRenderPassEvent` fires immediately before an individual DH render pass, after DH has set up the GL state. References: https://distant-horizons-f74d0f.gitlab.io/com/seibel/distanthorizons/api/methods/events/abstractEvents/DhApiBeforeRenderEvent.html and https://distant-horizons-f74d0f.gitlab.io/com/seibel/distanthorizons/api/methods/events/abstractEvents/DhApiBeforeRenderPassEvent.html
+
+### What this means for RenderCore
+
+- DH is a distinct renderer with its own render-pass lifecycle and GL state setup. Its existence cannot be treated as ordinary vanilla chunk geometry automatically inheriting RenderCore's temporary `Minecraft.mainRenderTarget` swap.
+- The API confirms DH can execute LOD rendering through explicit pass entry points, but the public API documentation alone does not establish the exact 3.4.1 call site/order relative to Minecraft 1.21.1 `GameRenderer.renderLevel()`, Iris callbacks, or RenderCore's `@WrapMethod`.
+- The API documentation also does not establish whether DH 3.4.1 binds a private framebuffer, uses the currently bound draw framebuffer, or composites from an internal target at the point where its LOD pass is invoked.
+- Consequently, no DH-specific framebuffer mixin, target redirection, or fallback has been added. Do not guess here: a wrong hook could break DH's independent opaque/transparent passes or Iris integration.
+
+### Required next source/runtime investigation
+
+1. Obtain the exact 3.4.1-1.21.1 source/archive or inspect the installed JAR's class signatures/bytecode without modifying vendor code; trace the call site for the opaque and transparent LOD passes.
+2. Record the active draw/read FBO, viewport, draw buffer, and target dimensions immediately before and after each DH pass in a controlled diagnostic build. Do not add per-frame `glGet*` polling to normal production rendering.
+3. Establish whether DH's pass is inside the RenderCore `renderLevel` wrapper and whether Iris changes the render definition or pass order in the user's Iris 1.8.14 beta setup.
+4. Only then choose between target inheritance, an explicit DH integration hook, or a narrowly scoped native-resolution fallback.
+
+### CI status at this handoff
+
+- Latest documented branch head `011261a603aa4959912516fb2b92b008abd749bc` has a successful GitHub Actions build: run #64, ID `52424662524`, conclusion SUCCESS. Artifact `rendercore-0.25.0-dev` (303,400 bytes) is available until 2027-01-12. This is compilation/CI evidence only, not Minecraft runtime validation.
