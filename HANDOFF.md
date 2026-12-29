@@ -390,10 +390,18 @@ The user confirmed that Continuum is not used. These source notes are retained o
 ### Required HBM runtime matrix
 
 1. DE beta.16 alone; then DE beta.16 + DE Space beta.6-hotfix. Repeat without RenderCore, with RenderCore spatial scaling, and with temporal reconstruction only after the capture path is stable.
-2. Test the matched DE stack on OpenGL without shaders, then Iris 1.8.14 beta + MakeUp. Keep the user's newer NeoForge/Sodium/Sable builds in the final test pass.
+2. Test the matched DE stack on OpenGL without shaders, then Iris 1.8.14 beta + MakeUp + Colorwheel. Record Colorwheel/Flywheel backend and compare indirect vs instancing if both are selectable. Keep the user's newer NeoForge/Sodium/Sable builds in the final test pass.
+3. Confirm Sable initializes with the installed Sable/ScalableLux compatibility mod; test sub-level lighting after world reload before considering any ScalableLux removal.
 3. Door suite: generic/vault/airlock/sliding/blast doors, closed/opening/open/closing, every skin/texture family, cutout vs blended parts, and both sides of the model. Record whether ordinary blocks remain visible.
 5. Machine suite: RBMK rods/control rods, turbines, chemical/assembly machines, multiblock OBJ bodies, beams, particles, explosions and dynamic lights. Repeat stationary and on Sable/Aeronautics moving sub-levels; specifically check non-physical visual elements such as wheels/cart separately from normal blocks.
 6. Space suite: sky disc, stars, sun, planets, atmospheres, rings, city lights, black holes, weather/cloud layers, rockets/stations, Space machine renderers, oxygen/effect HUD, dimension transitions and resource reload. Check depth writes and color mask before/after sky rendering.
+
+### User environment clarification (2026-12-29)
+
+- The user confirms **Colorwheel is installed**. Therefore the primary shader-pack/Create test path is Iris + MakeUp + Colorwheel, not only Flywheel's vanilla fallback. Record the active Flywheel backend in logs/tests (expected Colorwheel indirect/instancing backend as configured); do not assume which backend is active merely from mod presence.
+- The user confirms a **Sable + ScalableLux compatibility mod is installed**. Do not treat ScalableLux as absent or insist on removing it. The known Sable incompatibility declaration can be bypassed by compatibility mods, and the newer Sable ScalableLux Compat project documents an additional runtime fix for lights not illuminating sub-levels after world reload. Verify the exact installed compatibility mod/version and confirm Sable initialization in latest.log.
+- ScalableLux remains optional from the RenderCore perspective, but removal is not justified yet. First compare world-light update performance and Sable sub-level lighting with/without ScalableLux only if a controlled test shows a measurable issue. Do not remove it merely to satisfy Sable's original incompatibility metadata.
+- Colorwheel is a Flywheel backend integration for Iris, not a general replacement for RenderCore's world renderer. RenderCore must preserve its in-world draw path and shader/material state; Colorwheel's presence does not make the Flywheel path irrelevant.
 
 ### Current conclusion
 
