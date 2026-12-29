@@ -222,7 +222,6 @@ public final class WorldRenderScaler {
             RenderCoreLog.error("World upscaling/composite failed; native rendering restored and scaling disabled for this session.", exception);
             try {
                 restoreMainTarget(minecraft, output);
-                output.bindWrite(true);
                 resizeEntityOutlineTarget(minecraft, output.width, output.height);
                 output.bindWrite(true);
             } catch (RuntimeException restoreException) {
