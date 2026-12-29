@@ -107,6 +107,10 @@ public final class TemporalFrameTracker {
         if (old == null) return null;
         if (old.width() != next.width() || old.height() != next.height()) return "render target resized";
         if (!old.dimension().equals(next.dimension())) return "dimension changed";
+        // Projection changes invalidate the reprojection mapping even when the
+        // framebuffer dimensions stay identical (FOV, zoom, projection mode,
+        // shader-pack camera changes, etc.). Never blend history across them.
+        if (old.projectionHash() != next.projectionHash()) return "projection changed";
         long delta = next.timestampNanos() - old.timestampNanos();
         if (delta <= 0L || delta > MAX_FRAME_GAP_NANOS) return "frame timing discontinuity";
         double translation = distance(old, next);
