@@ -1,0 +1,159 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+group = project.mod_group_id
+version = project.mod_version
+base.archivesName = project.mod_id
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.neoforged.net/releases' }
+    maven { url = 'https://maven.caffeinemc.net/releases' }
+}
+
+neoForge {
+    version = project.neoforge_version
+
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('run')
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+    }
+
+    mods {
+        rendercore {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    // Sodium Config API is compile-only: Sodium itself is supplied by the user's modpack.
+    compileOnly "net.caffeinemc:sodium-neoforge-api:${project.sodium_api_version}"
+}
+
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+}
+
+processResources {
+    def replaceProperties = [
+            minecraft_version: project.minecraft_version,
+            neoforge_version: project.neoforge_version,
+            version: project.version
+    ]
+    inputs.properties replaceProperties
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand replaceProperties
+    }
+}
+
+compileJava {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+jar {
+    manifest {
+        attributes([
+                'Specification-Title'     : project.mod_name,
+                'Specification-Vendor'    : 'Private project',
+                'Specification-Version'   : project.version,
+                'Implementation-Title'    : project.mod_name,
+                'Implementation-Version'  : project.version,
+                'Implementation-Vendor'   : 'Private project'
+        ])
+    }
+}
+
+// Dependency-free smoke-test entry points used by the RenderCore maintainers.
+tasks.register('frameGenerationSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.framegen.FrameGenerationSmokeTest'
+}
+
+tasks.register('frameLedgerSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.telemetry.FrameLedgerSmokeTest'
+}
+
+tasks.register('overlayLayoutSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.client.OverlayLayoutSmokeTest'
+}
+
+tasks.register('temporalFrameTrackerSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.temporal.TemporalFrameTrackerSmokeTest'
+}
+
+tasks.register('frameGenerationCapabilitySmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.temporal.FrameGenerationCapabilitySmokeTest'
+}
+
+tasks.register('temporalMatrixUtilsSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.temporal.TemporalMatrixUtilsSmokeTest'
+}
+
+tasks.register('renderCoreLogSessionSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.logging.RenderCoreLogSessionSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('frameGenerationSmokeTest')
+    dependsOn tasks.named('frameLedgerSmokeTest')
+    dependsOn tasks.named('overlayLayoutSmokeTest')
+    dependsOn tasks.named('temporalFrameTrackerSmokeTest')
+    dependsOn tasks.named('frameGenerationCapabilitySmokeTest')
+    dependsOn tasks.named('temporalMatrixUtilsSmokeTest')
+    dependsOn tasks.named('renderCoreLogSessionSmokeTest')
+}
+
+tasks.register('unifiedProviderCatalogSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.UnifiedProviderCatalogSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('unifiedProviderCatalogSmokeTest')
+}
+
+tasks.register('nativeRendererBackendSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.nativebackend.NativeRendererBackendSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('nativeRendererBackendSmokeTest')
+}
+
+tasks.register('glStateRestoreSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.GlStateRestoreSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('glStateRestoreSmokeTest')
+}
