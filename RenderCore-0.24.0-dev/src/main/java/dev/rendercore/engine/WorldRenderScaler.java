@@ -64,6 +64,7 @@ public final class WorldRenderScaler {
                 RenderTarget nativeTarget = minecraft.getMainRenderTarget();
                 if (nativeTarget != null) {
                     resizeEntityOutlineTarget(minecraft, nativeTarget.width, nativeTarget.height);
+                    nativeTarget.bindWrite(true);
                 }
             }
             // Explicitly returning to native mode permits a later retry after a transient failure.
@@ -223,6 +224,7 @@ public final class WorldRenderScaler {
                 restoreMainTarget(minecraft, output);
                 output.bindWrite(true);
                 resizeEntityOutlineTarget(minecraft, output.width, output.height);
+                output.bindWrite(true);
             } catch (RuntimeException restoreException) {
                 RenderCoreLog.error("Failed to restore Minecraft's original render target after a composite error.", restoreException);
             }
@@ -419,6 +421,7 @@ public final class WorldRenderScaler {
                 restoreMainTarget(minecraft, output);
                 output.bindWrite(true);
                 resizeEntityOutlineTarget(minecraft, output.width, output.height);
+                output.bindWrite(true);
             } catch (RuntimeException restoreException) {
                 exception.addSuppressed(restoreException);
             }
