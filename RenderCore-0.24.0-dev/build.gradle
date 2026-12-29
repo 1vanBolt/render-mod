@@ -112,6 +112,16 @@ tasks.register('temporalMatrixUtilsSmokeTest', JavaExec) {
     mainClass = 'dev.rendercore.temporal.TemporalMatrixUtilsSmokeTest'
 }
 
+tasks.register('renderThreadStallSamplerSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.telemetry.RenderThreadStallSamplerSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('renderThreadStallSamplerSmokeTest')
+}
+
 tasks.register('renderCoreLogSessionSmokeTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath

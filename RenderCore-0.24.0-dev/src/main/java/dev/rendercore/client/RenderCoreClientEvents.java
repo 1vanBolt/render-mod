@@ -4,6 +4,7 @@ import dev.rendercore.RenderCore;
 import dev.rendercore.config.RenderCoreConfig;
 import dev.rendercore.config.UpscalerMode;
 import dev.rendercore.telemetry.FrameLedger;
+import dev.rendercore.telemetry.RenderThreadStallSampler;
 import dev.rendercore.temporal.TemporalInputMonitor;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import dev.rendercore.engine.GpuPassTimer;
@@ -32,6 +33,7 @@ public final class RenderCoreClientEvents {
 
     /** Measures the normal Minecraft/OpenGL frame loop and services the optional target probe. */
     public static void onFramePre(RenderFrameEvent.Pre event) {
+        RenderThreadStallSampler.onFrameStart(Thread.currentThread(), System.nanoTime());
         Minecraft minecraft = Minecraft.getInstance();
         // The old capability probe is only useful while the live scaler is not owning the world target.
         boolean probeAllowed = CONFIG.isEnabled() && CONFIG.isRenderTargetProbe()
@@ -166,6 +168,7 @@ public final class RenderCoreClientEvents {
 
     /** Releases client-owned diagnostic GPU resources before the OpenGL context is destroyed. */
     public static void close() {
+        RenderThreadStallSampler.stop();
         TARGET_PROBE.release();
         TemporalInputMonitor.close();
         LEDGER.clear();
