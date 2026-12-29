@@ -7,6 +7,7 @@ import dev.rendercore.telemetry.FrameLedger;
 import dev.rendercore.temporal.TemporalInputMonitor;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import dev.rendercore.engine.GpuPassTimer;
+import dev.rendercore.engine.WorldRenderScaler;
 import dev.rendercore.logging.RenderCoreLog;
 import dev.rendercore.performance.DynamicResolutionRuntime;
 import net.minecraft.client.Minecraft;
@@ -36,7 +37,8 @@ public final class RenderCoreClientEvents {
     public static void onFramePre(RenderFrameEvent.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
         boolean worldAvailable = minecraft.level != null && minecraft.screen == null;
-        DynamicResolutionRuntime.update(CONFIG, worldAvailable);
+        DynamicResolutionRuntime.update(CONFIG,
+                worldAvailable && WorldRenderScaler.isDynamicResolutionAvailable());
         // The old capability probe is only useful while the live scaler is not owning the world target.
         boolean probeAllowed = CONFIG.isEnabled() && CONFIG.isRenderTargetProbe()
                 && !CONFIG.isTemporalReconstructionEnabled()

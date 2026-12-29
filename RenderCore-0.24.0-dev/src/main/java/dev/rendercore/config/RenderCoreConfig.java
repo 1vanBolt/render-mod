@@ -38,8 +38,6 @@ public final class RenderCoreConfig {
     private FrameGenerationMethod frameGenerationMethod = FrameGenerationMethod.FRAME_BLEND;
     private int shadowRebuildInterval = 2;
     private boolean dynamicResolution = false;
-    private int dynamicResolutionTargetFps = 60;
-    private int dynamicResolutionMinScale = 50;
     private boolean preserveHud = true;
     private boolean frameLedger = false;
     private boolean telemetryOverlay = false;
@@ -81,8 +79,7 @@ public final class RenderCoreConfig {
             qualityPreset = enumValue(p, "qualityPreset", QualityPreset.class, qualityPreset);
             upscalerMode = enumValue(p, "upscalerMode", UpscalerMode.class, upscalerMode);
             temporalUpscalerMode = enumValue(p, "temporalUpscalerMode", TemporalUpscalerMode.class, TemporalUpscalerMode.NOT_CONNECTED);
-            renderScale = dev.rendercore.performance.DynamicResolutionController.quantize(
-                    integer(p, "renderScale", renderScale));
+            renderScale = clamp(integer(p, "renderScale", renderScale), 25, 100);
             sharpeningMode = enumValue(p, "sharpeningMode", SharpeningMode.class, sharpeningMode);
             sharpness = clamp(integer(p, "sharpness", sharpness), 0, 100);
             rcasDenoise = clamp(integer(p, "rcasDenoise", rcasDenoise), 0, 100);
@@ -92,9 +89,6 @@ public final class RenderCoreConfig {
             frameGenerationMethod = enumValue(p, "frameGenerationMethod", FrameGenerationMethod.class, frameGenerationMethod);
             shadowRebuildInterval = clamp(integer(p, "shadowRebuildInterval", shadowRebuildInterval), 1, 8);
             dynamicResolution = bool(p, "dynamicResolution", dynamicResolution);
-            dynamicResolutionTargetFps = clamp(integer(p, "dynamicResolutionTargetFps", dynamicResolutionTargetFps), 20, 240);
-            dynamicResolutionMinScale = dev.rendercore.performance.DynamicResolutionController.normalizeMinimum(
-                    integer(p, "dynamicResolutionMinScale", dynamicResolutionMinScale), renderScale);
             preserveHud = bool(p, "preserveHud", preserveHud);
             frameLedger = bool(p, "frameLedger", frameLedger);
             telemetryOverlay = bool(p, "telemetryOverlay", telemetryOverlay);
@@ -158,8 +152,6 @@ public final class RenderCoreConfig {
         p.setProperty("frameGenerationMethod", frameGenerationMethod.name());
         p.setProperty("shadowRebuildInterval", Integer.toString(shadowRebuildInterval));
         p.setProperty("dynamicResolution", Boolean.toString(dynamicResolution));
-        p.setProperty("dynamicResolutionTargetFps", Integer.toString(dynamicResolutionTargetFps));
-        p.setProperty("dynamicResolutionMinScale", Integer.toString(dynamicResolutionMinScale));
         p.setProperty("preserveHud", Boolean.toString(preserveHud));
         p.setProperty("frameLedger", Boolean.toString(frameLedger));
         p.setProperty("telemetryOverlay", Boolean.toString(telemetryOverlay));
@@ -246,11 +238,7 @@ public final class RenderCoreConfig {
         }
     }
     public synchronized int getRenderScale() { return renderScale; }
-    public synchronized void setRenderScale(int value) {
-        renderScale = dev.rendercore.performance.DynamicResolutionController.quantize(value);
-        dynamicResolutionMinScale = dev.rendercore.performance.DynamicResolutionController.normalizeMinimum(
-                dynamicResolutionMinScale, renderScale);
-    }
+    public synchronized void setRenderScale(int value) { renderScale = clamp(value, 25, 100); }
     public synchronized SharpeningMode getSharpeningMode() { return sharpeningMode; }
     public synchronized void setSharpeningMode(SharpeningMode value) { sharpeningMode = value == null ? SharpeningMode.AUTO : value; }
     public synchronized int getSharpness() { return sharpness; }
@@ -269,14 +257,6 @@ public final class RenderCoreConfig {
     public synchronized void setShadowRebuildInterval(int value) { shadowRebuildInterval = clamp(value, 1, 8); }
     public synchronized boolean isDynamicResolution() { return dynamicResolution; }
     public synchronized void setDynamicResolution(boolean value) { dynamicResolution = value; }
-    public synchronized int getDynamicResolutionTargetFps() { return dynamicResolutionTargetFps; }
-    public synchronized void setDynamicResolutionTargetFps(int value) {
-        dynamicResolutionTargetFps = clamp(value, 20, 240);
-    }
-    public synchronized int getDynamicResolutionMinScale() { return dynamicResolutionMinScale; }
-    public synchronized void setDynamicResolutionMinScale(int value) {
-        dynamicResolutionMinScale = dev.rendercore.performance.DynamicResolutionController.normalizeMinimum(value, renderScale);
-    }
     public synchronized boolean isPreserveHud() { return preserveHud; }
     public synchronized void setPreserveHud(boolean value) { preserveHud = value; }
     public synchronized boolean isFrameLedger() { return frameLedger; }

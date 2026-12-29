@@ -55,6 +55,16 @@ public final class WorldRenderScaler {
     private WorldRenderScaler() {
     }
 
+    /**
+     * Whether the live world scaler can currently consume a dynamic scale.
+     * Keep the controller at its configured base while another scaler owns the
+     * target, an earlier render failure disabled scaling, or Iris is not ready.
+     */
+    public static boolean isDynamicResolutionAvailable() {
+        return !failedClosed && !hasConflictingScaler()
+                && !IrisDepthAttachmentCompat.shouldSkipWorldScaling();
+    }
+
     /** Called at GameRenderer.renderLevel HEAD. */
     public static void beginWorldPass() {
         Minecraft minecraft = Minecraft.getInstance();

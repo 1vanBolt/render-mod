@@ -740,3 +740,10 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - Preserved the Iris readiness fail-closed gate and the OpenGL per-framebuffer read/draw buffer restoration fixes in `WorldRenderScaler`; the scaler now consumes `DynamicResolutionRuntime.effectiveScale()` at the world-pass boundary.
 - The controller retains the configured render scale as its maximum and suspends/resets for disabled rendering, menus, unloaded worlds, unsupported paths and shutdown.
 - Source-level integration only at this stage. CI and actual Minecraft 1.21.1 modpack runtime validation are still required; do not merge until both pass.
+
+
+## 38. Dynamic-resolution eligibility guard (2026-12-29)
+
+- The frame controller now suspends and resets to the configured base scale whenever the live scaler cannot consume a dynamic scale: Iris/DH attachment readiness is not verified, another scaler owns the target, or the scaler has failed closed after a render error.
+- Eligibility is checked before frame-time samples are fed to the controller, preventing it from downscaling while RenderCore is actually rendering at native resolution.
+- CI must be rerun after this guard change. Actual modpack runtime validation remains outstanding.
