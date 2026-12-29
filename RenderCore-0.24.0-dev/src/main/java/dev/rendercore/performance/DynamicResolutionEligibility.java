@@ -8,11 +8,13 @@ public final class DynamicResolutionEligibility {
     public static boolean isAvailable(boolean scalerHealthy,
                                       boolean noConflictingScaler,
                                       boolean irisAttachmentsReady,
-                                      boolean noVanillaTransparencyChain) {
+                                      boolean noVanillaTransparencyChain,
+                                      boolean mainTargetAvailable) {
         return scalerHealthy
                 && noConflictingScaler
                 && irisAttachmentsReady
-                && noVanillaTransparencyChain;
+                && noVanillaTransparencyChain
+                && mainTargetAvailable;
     }
 
     /**

@@ -86,16 +86,18 @@ public final class DynamicResolutionControllerSmokeTest {
     }
 
     private static void eligibilityGuards() {
-        require(DynamicResolutionEligibility.isAvailable(true, true, true, true),
+        require(DynamicResolutionEligibility.isAvailable(true, true, true, true, true),
                 "all world-scaler prerequisites permit dynamic resolution");
-        require(!DynamicResolutionEligibility.isAvailable(false, true, true, true),
+        require(!DynamicResolutionEligibility.isAvailable(false, true, true, true, true),
                 "failed-closed scaler blocks dynamic resolution");
-        require(!DynamicResolutionEligibility.isAvailable(true, false, true, true),
+        require(!DynamicResolutionEligibility.isAvailable(true, false, true, true, true),
                 "conflicting scaler blocks dynamic resolution");
-        require(!DynamicResolutionEligibility.isAvailable(true, true, false, true),
+        require(!DynamicResolutionEligibility.isAvailable(true, true, false, true, true),
                 "unverified Iris/DH attachments block dynamic resolution");
-        require(!DynamicResolutionEligibility.isAvailable(true, true, true, false),
+        require(!DynamicResolutionEligibility.isAvailable(true, true, true, false, true),
                 "vanilla transparency chain blocks dynamic resolution");
+        require(!DynamicResolutionEligibility.isAvailable(true, true, true, true, false),
+                "missing or zero-sized main target blocks dynamic resolution");
     }
 
     private static void failedClosedResetGuards() {

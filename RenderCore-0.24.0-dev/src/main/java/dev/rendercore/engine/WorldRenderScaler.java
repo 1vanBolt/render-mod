@@ -64,6 +64,8 @@ public final class WorldRenderScaler {
      */
     public static boolean isDynamicResolutionAvailable() {
         Minecraft minecraft = Minecraft.getInstance();
+        RenderTarget output = minecraft.getMainRenderTarget();
+        boolean mainTargetAvailable = output != null && output.width > 0 && output.height > 0;
         boolean transparencyChainActive = minecraft.level != null
                 && ((LevelRendererPostChainAccess) minecraft.levelRenderer)
                         .rendercore$getTransparencyChain() != null;
@@ -71,7 +73,8 @@ public final class WorldRenderScaler {
                 !failedClosed,
                 !hasConflictingScaler(),
                 !IrisDepthAttachmentCompat.shouldSkipWorldScaling(),
-                !transparencyChainActive);
+                !transparencyChainActive,
+                mainTargetAvailable);
     }
 
     /** Called at GameRenderer.renderLevel HEAD. */
