@@ -48,6 +48,7 @@ dependencies {
 
     // Compile-only Iris target; the user modpack supplies the actual Iris runtime.
     compileOnly "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
+    testRuntimeOnly "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
 }
 
 sourceSets.main.resources {
@@ -195,4 +196,14 @@ tasks.register('flywheelIrisProgramCacheSmokeTest', JavaExec) {
 
 tasks.named('check') {
     dependsOn tasks.named('flywheelIrisProgramCacheSmokeTest')
+}
+
+tasks.register('irisProgramSourceResolverSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.IrisProgramSourceResolverSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('irisProgramSourceResolverSmokeTest')
 }
