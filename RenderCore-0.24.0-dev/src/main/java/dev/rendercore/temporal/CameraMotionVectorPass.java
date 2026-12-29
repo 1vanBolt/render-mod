@@ -1,5 +1,7 @@
 package dev.rendercore.temporal;
 
+import dev.rendercore.engine.GlStateRestore;
+
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.rendercore.RenderCore;
 import dev.rendercore.engine.GpuPassTimer;
@@ -316,28 +318,37 @@ public final class CameraMotionVectorPass {
             }
             for (int i = 0; i < CAPABILITIES.length; i++) enabled[i] = glIsEnabled(CAPABILITIES[i]);
             glActiveTexture(GL_TEXTURE0);
-            previousTexture0 = glGetInteger(GL_TEXTURE_BINDING_2D);
-            previousSampler0 = glGetInteger(GL_SAMPLER_BINDING);
-            glActiveTexture(previousActiveTexture);
+            try {
+                previousTexture0 = glGetInteger(GL_TEXTURE_BINDING_2D);
+                previousSampler0 = glGetInteger(GL_SAMPLER_BINDING);
+            } finally {
+                glActiveTexture(previousActiveTexture);
+            }
         }
 
         @Override
-        public void close() {
-            glUseProgram(previousProgram);
-            glBindVertexArray(previousVertexArray);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
-            glDrawBuffer(previousDrawBuffer);
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, previousTexture0);
-            glBindSampler(0, previousSampler0);
-            glActiveTexture(previousActiveTexture);
-            glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
-            glDepthMask(previousDepthMask);
-            glColorMask(previousColorMask[0], previousColorMask[1], previousColorMask[2], previousColorMask[3]);
+                public void close() {
+            GlStateRestore restore = new GlStateRestore();
+            restore.attempt(() -> glUseProgram(previousProgram));
+            restore.attempt(() -> glBindVertexArray(previousVertexArray));
+            restore.attempt(() -> glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer));
+            restore.attempt(() -> glDrawBuffer(previousDrawBuffer));
+            restore.attempt(() -> glActiveTexture(GL_TEXTURE0));
+            restore.attempt(() -> glBindTexture(GL_TEXTURE_2D, previousTexture0));
+            restore.attempt(() -> glBindSampler(0, previousSampler0));
+            restore.attempt(() -> glActiveTexture(previousActiveTexture));
+            restore.attempt(() -> glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]));
+            restore.attempt(() -> glDepthMask(previousDepthMask));
+            restore.attempt(() -> glColorMask(previousColorMask[0], previousColorMask[1], previousColorMask[2], previousColorMask[3]));
             for (int i = 0; i < CAPABILITIES.length; i++) {
-                if (enabled[i]) glEnable(CAPABILITIES[i]);
-                else glDisable(CAPABILITIES[i]);
+                final int capability = CAPABILITIES[i];
+                final boolean wasEnabled = enabled[i];
+                restore.attempt(() -> {
+                    if (wasEnabled) glEnable(capability);
+                    else glDisable(capability);
+                });
             }
+            restore.finish();
         }
     }
 }

@@ -215,40 +215,50 @@ public final class DepthAttachmentUpscaler {
 
         private GlState() {
             glActiveTexture(GL_TEXTURE0);
-            previousTexture0 = glGetInteger(GL_TEXTURE_BINDING_2D);
-            previousSampler0 = glGetInteger(GL_SAMPLER_BINDING);
-            for (int i = 0; i < CAPABILITIES.length; i++) enabled[i] = glIsEnabled(CAPABILITIES[i]);
-            try (MemoryStack stack = MemoryStack.stackPush()) {
-                IntBuffer viewport = stack.mallocInt(4);
-                glGetIntegerv(GL_VIEWPORT, viewport);
-                viewport.get(previousViewport);
-                var depthRange = stack.mallocDouble(2);
-                org.lwjgl.opengl.GL11.glGetDoublev(GL_DEPTH_RANGE, depthRange);
-                previousDepthRange[0] = depthRange.get(0);
-                previousDepthRange[1] = depthRange.get(1);
-                ByteBuffer colorMask = stack.malloc(4);
-                glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
-                for (int i = 0; i < 4; i++) previousColorMask[i] = colorMask.get(i) != 0;
+            try {
+                previousTexture0 = glGetInteger(GL_TEXTURE_BINDING_2D);
+                previousSampler0 = glGetInteger(GL_SAMPLER_BINDING);
+                for (int i = 0; i < CAPABILITIES.length; i++) enabled[i] = glIsEnabled(CAPABILITIES[i]);
+                try (MemoryStack stack = MemoryStack.stackPush()) {
+                    IntBuffer viewport = stack.mallocInt(4);
+                    glGetIntegerv(GL_VIEWPORT, viewport);
+                    viewport.get(previousViewport);
+                    var depthRange = stack.mallocDouble(2);
+                    org.lwjgl.opengl.GL11.glGetDoublev(GL_DEPTH_RANGE, depthRange);
+                    previousDepthRange[0] = depthRange.get(0);
+                    previousDepthRange[1] = depthRange.get(1);
+                    ByteBuffer colorMask = stack.malloc(4);
+                    glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+                    for (int i = 0; i < 4; i++) previousColorMask[i] = colorMask.get(i) != 0;
+                }
+            } finally {
+                glActiveTexture(previousActiveTexture);
             }
         }
 
         @Override
-        public void close() {
-            glUseProgram(previousProgram);
-            glBindVertexArray(previousVertexArray);
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
-            glBindTexture(GL_TEXTURE_2D, previousTexture0);
-            glBindSampler(0, previousSampler0);
-            glActiveTexture(previousActiveTexture);
-            glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
-            glDepthFunc(previousDepthFunction);
-            org.lwjgl.opengl.GL11.glDepthRange(previousDepthRange[0], previousDepthRange[1]);
-            glDepthMask(previousDepthMask);
-            glColorMask(previousColorMask[0], previousColorMask[1], previousColorMask[2], previousColorMask[3]);
+                public void close() {
+            GlStateRestore restore = new GlStateRestore();
+            restore.attempt(() -> glUseProgram(previousProgram));
+            restore.attempt(() -> glBindVertexArray(previousVertexArray));
+            restore.attempt(() -> glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer));
+            restore.attempt(() -> glBindTexture(GL_TEXTURE_2D, previousTexture0));
+            restore.attempt(() -> glBindSampler(0, previousSampler0));
+            restore.attempt(() -> glActiveTexture(previousActiveTexture));
+            restore.attempt(() -> glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]));
+            restore.attempt(() -> glDepthFunc(previousDepthFunction));
+            restore.attempt(() -> org.lwjgl.opengl.GL11.glDepthRange(previousDepthRange[0], previousDepthRange[1]));
+            restore.attempt(() -> glDepthMask(previousDepthMask));
+            restore.attempt(() -> glColorMask(previousColorMask[0], previousColorMask[1], previousColorMask[2], previousColorMask[3]));
             for (int i = 0; i < CAPABILITIES.length; i++) {
-                if (enabled[i]) glEnable(CAPABILITIES[i]);
-                else glDisable(CAPABILITIES[i]);
+                final int capability = CAPABILITIES[i];
+                final boolean wasEnabled = enabled[i];
+                restore.attempt(() -> {
+                    if (wasEnabled) glEnable(capability);
+                    else glDisable(capability);
+                });
             }
+            restore.finish();
         }
     }
 }

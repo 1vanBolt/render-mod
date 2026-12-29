@@ -1,5 +1,7 @@
 package dev.rendercore.temporal;
 
+import dev.rendercore.engine.GlStateRestore;
+
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.rendercore.RenderCore;
@@ -378,12 +380,15 @@ public final class TemporalReconstruction {
                 for (int i = 0; i < 4; i++) previousColorMask[i] = colorMask.get(i) != 0;
             }
             for (int i = 0; i < CAPABILITIES.length; i++) enabled[i] = glIsEnabled(CAPABILITIES[i]);
-            for (int i = 0; i < TEXTURE_UNITS.length; i++) {
-                glActiveTexture(TEXTURE_UNITS[i]);
-                previousTextures[i] = glGetInteger(GL_TEXTURE_BINDING_2D);
-                previousSamplers[i] = glGetInteger(GL_SAMPLER_BINDING);
+            try {
+                for (int i = 0; i < TEXTURE_UNITS.length; i++) {
+                    glActiveTexture(TEXTURE_UNITS[i]);
+                    previousTextures[i] = glGetInteger(GL_TEXTURE_BINDING_2D);
+                    previousSamplers[i] = glGetInteger(GL_SAMPLER_BINDING);
+                }
+            } finally {
+                glActiveTexture(previousActiveTexture);
             }
-            glActiveTexture(previousActiveTexture);
         }
 
         private void captureDrawBufferForCurrentFramebuffer() {
@@ -392,30 +397,35 @@ public final class TemporalReconstruction {
         }
 
         @Override
-        public void close() {
-            glUseProgram(previousProgram);
-            glBindVertexArray(previousVertexArray);
-            // Restore the output FBO before switching back: otherwise its
-            // GL_DRAW_BUFFER mutation would leak into later mod/render passes.
+                public void close() {
+            GlStateRestore restore = new GlStateRestore();
+            restore.attempt(() -> glUseProgram(previousProgram));
+            restore.attempt(() -> glBindVertexArray(previousVertexArray));
             if (outputFramebuffer >= 0 && outputFramebuffer != previousDrawFramebuffer) {
-                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, outputFramebuffer);
-                glDrawBuffer(outputDrawBuffer);
+                restore.attempt(() -> glBindFramebuffer(GL_DRAW_FRAMEBUFFER, outputFramebuffer));
+                restore.attempt(() -> glDrawBuffer(outputDrawBuffer));
             }
-            glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
-            glDrawBuffer(previousDrawBuffer);
+            restore.attempt(() -> glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer));
+            restore.attempt(() -> glDrawBuffer(previousDrawBuffer));
             for (int i = 0; i < TEXTURE_UNITS.length; i++) {
-                glActiveTexture(TEXTURE_UNITS[i]);
-                glBindTexture(GL_TEXTURE_2D, previousTextures[i]);
-                glBindSampler(i, previousSamplers[i]);
+                final int unit = TEXTURE_UNITS[i], texture = previousTextures[i], sampler = previousSamplers[i];
+                restore.attempt(() -> glActiveTexture(unit));
+                restore.attempt(() -> glBindTexture(GL_TEXTURE_2D, texture));
+                restore.attempt(() -> glBindSampler(unit - GL_TEXTURE0, sampler));
             }
-            glActiveTexture(previousActiveTexture);
-            glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
-            glDepthMask(previousDepthMask);
-            glColorMask(previousColorMask[0], previousColorMask[1], previousColorMask[2], previousColorMask[3]);
+            restore.attempt(() -> glActiveTexture(previousActiveTexture));
+            restore.attempt(() -> glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]));
+            restore.attempt(() -> glDepthMask(previousDepthMask));
+            restore.attempt(() -> glColorMask(previousColorMask[0], previousColorMask[1], previousColorMask[2], previousColorMask[3]));
             for (int i = 0; i < CAPABILITIES.length; i++) {
-                if (enabled[i]) glEnable(CAPABILITIES[i]);
-                else glDisable(CAPABILITIES[i]);
+                final int capability = CAPABILITIES[i];
+                final boolean wasEnabled = enabled[i];
+                restore.attempt(() -> {
+                    if (wasEnabled) glEnable(capability);
+                    else glDisable(capability);
+                });
             }
+            restore.finish();
         }
     }
 }

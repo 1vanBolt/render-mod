@@ -595,3 +595,13 @@ The world color compositor scales a lower-resolution world target into the nativ
 - This is a targeted OpenGL state-isolation fix; it does not claim that every modded framebuffer uses a non-default draw buffer, nor that runtime compatibility has been verified.
 - Commit: `76f6681`.
 - Build status: CI run #122 is queued for this commit. Minecraft runtime validation remains outstanding.
+
+
+## 33. OpenGL state-guard constructor and restoration hardening (2026-12-29)
+
+- Fixed the F1 snapshot-construction gap: every GlState constructor that temporarily switches active texture units now restores the caller's active unit in a local finally, even if a texture/sampler/state query throws before the guard is constructed.
+- Applied to DepthAttachmentUpscaler, SpatialUpscaler, TemporalReconstruction, CameraMotionVectorPass, and OpticalFlowPass.
+- Fixed the F3 sequential-restoration gap in those five fullscreen-pass guards. Each restoration action is attempted independently; the first RuntimeException is rethrown after cleanup and subsequent failures are attached as suppressed exceptions.
+- Added shared GlStateRestore utility. It does not swallow failures and does not claim to recover from a lost GL context or JVM-level errors.
+- F2 remains an explicit world-render target/viewport ownership contract: RenderCore intentionally hands off to its world target and returns to Minecraft's native target. Arbitrary caller-owned entry FBO/viewport preservation is not added because blindly restoring it could undo the intended world-pass output handoff.
+- Source-level change only. CI and Minecraft runtime validation are required before treating the fix as verified.
