@@ -162,6 +162,13 @@ Inspected Iris source at commit f8d7bea2ab82d21737e7aa8e4b2fb3a429078106 (the 1.
 - This is a promising compatibility point: Iris's own shader targets appear to follow the RenderCore worldTarget when it is active, rather than retaining only the original native main target. This is source-level evidence, not in-game proof. Continue auditing shadow passes, hand rendering, Distant Horizons, and final game color conversion; do not conclude all Iris paths are compatible from this one result.
 - Iris's MixinDisableFabulousGraphics forces FABULOUS back to FANCY when Iris shader support is enabled, so the vanilla transparency PostChain risk above is usually bypassed while an Iris shader pack is active.
 
+### Iris final color-space pass ordering risk
+
+- Iris's MixinGameRenderer injects finalizeGameRendering at GameRenderer.renderLevel TAIL. IrisRenderingPipeline.finalizeGameRendering() runs ColorSpaceConverter.process() on Minecraft.getMainRenderTarget().
+- Iris rebuilds its ColorSpaceConverter using the current main target width/height during beginLevelRendering(). Under RenderCore, that target is the scaled worldTarget.
+- RenderCore currently calls endWorldPass() from GameRenderer.renderLevel RETURN. That RETURN and Iris's TAIL are both end-of-method injection points; their execution order must be verified rather than assumed. If RenderCore restores/upscales first, Iris may process the native-resolution output using a converter allocated for scaled dimensions. If Iris runs first, it processes the scaled target before RenderCore upscales.
+- Default Iris color space is SRGB and both Iris converter implementations return early for SRGB, so this risk is conditional on a non-SRGB setting (DCI_P3, DISPLAY_P3, REC2020 or ADOBE_RGB). Treat as a medium-priority compatibility edge case, not a proven default-path bug.
+
 ### Evidence references
 
 - Minecraft 1.21.1 LevelRenderer mappings: https://mappings.dev/1.21.1/net/minecraft/client/renderer/LevelRenderer.html
@@ -176,4 +183,4 @@ Inspected Iris source at commit f8d7bea2ab82d21737e7aa8e4b2fb3a429078106 (the 1.
 3. Inspect Iris/Fabulous compatibility and determine whether Iris bypasses, replaces or mutates this PostChain.
 4. Decide whether to integrate at the PostChain/RenderTarget abstraction level or temporarily gate only the incompatible path with a clearly logged native-resolution fallback.
 5. Separately audit GameRenderer.renderLevel @RETURN: a thrown exception can skip the RETURN injection and leave the main target swapped. Verify a supported exception-safe Mixin wrapping option before changing it.
-6. Continue Iris audit beyond the main target: shadow rendering, hand/translucent hand, DH integration, final game color conversion and interaction with RenderCore's endWorldPass. The main gbuffer target path looks promising but is not yet runtime-verified.
+6. Continue Iris audit beyond the main target: shadow rendering, hand/translucent hand and DH integration. Verify Mixin ordering for Iris GameRenderer.renderLevel TAIL vs RenderCore RETURN, especially when Iris color space is not SRGB. The main gbuffer target path looks promising but is not yet runtime-verified.
