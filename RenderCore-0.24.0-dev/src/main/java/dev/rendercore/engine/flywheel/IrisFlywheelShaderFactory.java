@@ -1,6 +1,7 @@
 package dev.rendercore.engine.flywheel;
 
 import dev.rendercore.mixin.IrisRenderingPipelineAccessorMixin;
+import dev.rendercore.logging.RenderCoreLog;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.gl.blending.AlphaTest;
 import net.irisshaders.iris.gl.blending.AlphaTests;
@@ -12,6 +13,7 @@ import net.minecraft.client.renderer.ShaderInstance;
 
 import java.io.IOException;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Creates Iris-owned ShaderInstances for a resolved Flywheel world program.
@@ -20,6 +22,8 @@ import java.util.Optional;
  * Iris ownership of shader compilation, framebuffer setup, uniforms, and lifecycle.</p>
  */
 public final class IrisFlywheelShaderFactory {
+    private static final AtomicReference<String> LAST_REPORTED_FAILURE = new AtomicReference<>();
+
     private IrisFlywheelShaderFactory() {
     }
 
@@ -27,9 +31,19 @@ public final class IrisFlywheelShaderFactory {
             IrisProgramSourceResolver.ResolvedProgram resolved,
             String derivedName,
             String flywheelVertexSource) throws IOException {
-        if (resolved == null
-                || !IrisFlywheelVertexSourcePreflight.inspect(flywheelVertexSource).accepted()
-                || IrisFlywheelExtendedVertexLayout.inspect() != FlywheelExtendedVertexLayoutContract.Failure.NONE) {
+        if (resolved == null) return Optional.empty();
+
+        IrisFlywheelVertexSourcePreflight.Result preflight =
+                IrisFlywheelVertexSourcePreflight.inspect(flywheelVertexSource);
+        if (!preflight.accepted()) {
+            warnOnce("vertex preflight rejected source: " + preflight.failure());
+            return Optional.empty();
+        }
+
+        FlywheelExtendedVertexLayoutContract.Failure layoutFailure =
+                IrisFlywheelExtendedVertexLayout.inspect();
+        if (layoutFailure != FlywheelExtendedVertexLayoutContract.Failure.NONE) {
+            warnOnce("Iris TERRAIN vertex layout mismatch: " + layoutFailure);
             return Optional.empty();
         }
         boolean embedded = !resolved.shadowPass()
@@ -68,7 +82,15 @@ public final class IrisFlywheelShaderFactory {
                     IrisVertexFormats.TERRAIN, fogMode,
                     false, false, false, false, false));
         } catch (LinkageError | RuntimeException exception) {
+            RenderCoreLog.error("FlywheelIrisShaderFactory rejected Iris shader creation", exception);
             return Optional.empty();
+        }
+    }
+
+    private static void warnOnce(String message) {
+        if (LAST_REPORTED_FAILURE.getAndSet(message) == null
+                || !message.equals(LAST_REPORTED_FAILURE.get())) {
+            RenderCoreLog.warn("FlywheelIrisShaderFactory | " + message);
         }
     }
 }
