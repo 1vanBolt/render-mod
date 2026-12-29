@@ -106,7 +106,7 @@ public final class RenderCoreClientEvents {
                 ? "none"
                 : minecraft.player.blockPosition().toShortString();
         String message = String.format(Locale.ROOT,
-                "FrameLoopGap | gap=%.2fms | level=%s | screen=%s | player=%s | renderScale=%.1f%% | temporal=%s",
+                "FrameLoopGap | gap=%.2fms | level=%s | screen=%s | player=%s | renderScale=%d%% | temporal=%s",
                 gapNanos / 1_000_000.0, level, screen, playerPosition,
                 CONFIG.getRenderScale(), CONFIG.isTemporalReconstructionEnabled());
         RenderCore.LOGGER.warn("{}", message);
