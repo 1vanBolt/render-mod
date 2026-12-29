@@ -24,4 +24,9 @@ public abstract class IrisDhCompatInternalMixin {
             storedDepthTex = -1;
         }
     }
+
+    @Inject(method = "reconnectDHTextures", at = @At("RETURN"), require = 0, remap = false)
+    private void rendercore$confirmDhDepthRestored(int depthTextureId, CallbackInfo callbackInfo) {
+        IrisDepthAttachmentCompat.afterDhReconnect();
+    }
 }
