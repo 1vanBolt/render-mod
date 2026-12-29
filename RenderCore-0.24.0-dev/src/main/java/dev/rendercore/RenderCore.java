@@ -25,11 +25,19 @@ public final class RenderCore {
     public static final Logger LOGGER = LoggerFactory.getLogger("RenderCore");
     private static volatile RenderCoreProviderCatalog providerCatalog;
     private static final Set<String> registeredIntegrations = ConcurrentHashMap.newKeySet();
+    private static final List<String> RENDER_RUNTIME_MODS = List.of(
+            "iris", "sodium", "flywheel", "create", "sable",
+            "aeronautics", "aeronautics_bundled", "distanthorizons", "veil"
+    );
 
     public RenderCore() {
         RenderCoreLog.initialize(VERSION);
         RenderCoreLog.info("Initializing unified rendering core and loading configuration.");
         RenderCoreConfig.get().load();
+
+        for (ExternalModDiscovery.RuntimeModInfo mod : ExternalModDiscovery.inspect(RENDER_RUNTIME_MODS)) {
+            RenderCoreLog.info(mod.toDiagnosticLine());
+        }
 
         RenderCoreProviderCatalog catalog = providers();
         logProviders("Renderer backend", catalog.backends().all());
