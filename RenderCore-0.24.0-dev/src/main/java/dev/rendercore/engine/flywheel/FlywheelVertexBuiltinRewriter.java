@@ -74,12 +74,13 @@ public final class FlywheelVertexBuiltinRewriter {
 
     /** Standard legacy vertex inputs mapped to Flywheel's per-instance interface. */
     public static Map<String, String> standardMappings() {
-        return Map.of(
-                "gl_Vertex", "inverse(gl_ProjectionMatrix * gl_ModelViewMatrix) * flw_viewProjection * flw_vertexPos",
-                "gl_MultiTexCoord0", "vec4(flw_vertexTexCoord, 0.0, 1.0)",
-                "gl_Normal", "flw_vertexNormal",
-                "gl_Color", "flw_vertexColor"
-        );
+        LinkedHashMap<String, String> mappings = new LinkedHashMap<>();
+        mappings.put("gl_Vertex",
+                "inverse(gl_ProjectionMatrix * gl_ModelViewMatrix) * flw_viewProjection * flw_vertexPos");
+        mappings.put("gl_MultiTexCoord0", "vec4(flw_vertexTexCoord, 0.0, 1.0)");
+        mappings.put("gl_Normal", "flw_vertexNormal");
+        mappings.put("gl_Color", "flw_vertexColor");
+        return Map.copyOf(mappings);
     }
 
     public static String rewriteStandardBuiltins(String irisVertexSource) {
