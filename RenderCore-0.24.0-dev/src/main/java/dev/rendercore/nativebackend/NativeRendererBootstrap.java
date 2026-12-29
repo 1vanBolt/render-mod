@@ -2,9 +2,13 @@ package dev.rendercore.nativebackend;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.Locale;
@@ -18,6 +22,8 @@ import java.util.Properties;
 public final class NativeRendererBootstrap {
     private static final String LWJGL_LIBRARY_PROPERTY = "org.lwjgl.opengl.libname";
     private static final String CONFIG_FILE = "config/rendercore.properties";
+    private static final int PE_SIGNATURE = 0x00004550;
+    private static final int IMAGE_FILE_MACHINE_AMD64 = 0x8664;
     private static volatile boolean attempted;
 
     private NativeRendererBootstrap() {}
@@ -116,14 +122,50 @@ public final class NativeRendererBootstrap {
         }
     }
 
+    /**
+     * Validate the PE header and machine type before handing the library path to LWJGL.
+     * A 64-bit JVM cannot load an x86 DLL; checking only the DOS "MZ" marker is insufficient.
+     */
     private static void validatePeLibrary(Path library) throws IOException {
-        if (!Files.isRegularFile(library) || Files.size(library) < 4096L) {
-            throw new IOException("Native library is missing or unexpectedly small: " + library);
+        if (!Files.isRegularFile(library) || Files.size(library) < 0x40L) {
+            throw new IOException("Native library is missing or too small to contain a PE header: " + library);
         }
-        try (InputStream input = Files.newInputStream(library)) {
-            if (input.read() != 'M' || input.read() != 'Z') {
-                throw new IOException("Native library does not have a Windows PE signature: " + library);
+
+        try (FileChannel channel = FileChannel.open(library, StandardOpenOption.READ)) {
+            ByteBuffer dosHeader = ByteBuffer.allocate(0x40).order(ByteOrder.LITTLE_ENDIAN);
+            readFully(channel, dosHeader, 0);
+            dosHeader.flip();
+            if (dosHeader.get() != 'M' || dosHeader.get() != 'Z') {
+                throw new IOException("Native library does not have a Windows DOS/PE signature: " + library);
             }
+
+            long peOffset = Integer.toUnsignedLong(dosHeader.getInt(0x3c));
+            if (peOffset < 0x40L || peOffset > Files.size(library) - 6L) {
+                throw new IOException("Invalid PE header offset in native library: " + library);
+            }
+
+            ByteBuffer peHeader = ByteBuffer.allocate(6).order(ByteOrder.LITTLE_ENDIAN);
+            readFully(channel, peHeader, peOffset);
+            peHeader.flip();
+            if (peHeader.getInt() != PE_SIGNATURE) {
+                throw new IOException("Invalid PE signature in native library: " + library);
+            }
+
+            int machine = Short.toUnsignedInt(peHeader.getShort());
+            if (machine != IMAGE_FILE_MACHINE_AMD64) {
+                throw new IOException(String.format(Locale.ROOT,
+                        "Native library architecture mismatch: expected x64 PE machine 0x%04X, found 0x%04X (%s)",
+                        IMAGE_FILE_MACHINE_AMD64, machine, library));
+            }
+        }
+    }
+
+    private static void readFully(FileChannel channel, ByteBuffer buffer, long position) throws IOException {
+        while (buffer.hasRemaining()) {
+            int read = channel.read(buffer, position);
+            if (read < 0) throw new IOException("Unexpected end of native library while reading PE header");
+            if (read == 0) continue;
+            position += read;
         }
     }
 
