@@ -43,6 +43,15 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                             "createShadowShader", "(Ljava/lang/String;Lnet/irisshaders/iris/shaderpack/programs/ProgramSource;Lnet/irisshaders/iris/shaderpack/loading/ProgramId;Lnet/irisshaders/iris/gl/blending/AlphaTest;Lcom/mojang/blaze3d/vertex/VertexFormat;ZZZZ)Lnet/minecraft/client/renderer/ShaderInstance;",
                             false);
         }
+        if (mixinClassName.endsWith(".IrisRenderingPipelineLifecycleMixin")) {
+            ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+            ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
+            return isFlywheelIrisRuntimePresent()
+                    && hasMethod(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
+                            "<init>", "(Lnet/irisshaders/iris/shaderpack/programs/ProgramSet;)V", false)
+                    && hasMethod(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
+                            "destroy", "()V", false);
+        }
         if (mixinClassName.endsWith(".IrisProgramSourceMetadataMixin")) {
             ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
             ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
