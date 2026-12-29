@@ -165,7 +165,7 @@ public final class GlslSourceTools {
             }
             Token close = tokens.get(i + 2);
             if (name.start() < cursor) continue;
-            if (i > 0 && isTypeName(tokens.get(i - 1).text())) continue;
+            if (i > 0 && isDeclarationPrefix(tokens.get(i - 1))) continue;
             output.append(source, cursor, name.start());
             output.append(replacement);
             cursor = close.end();
@@ -229,15 +229,15 @@ public final class GlslSourceTools {
         return source;
     }
 
-    private static boolean isTypeName(String token) {
-        return switch (token) {
-            case "void", "bool", "int", "uint", "float", "double",
-                    "vec2", "vec3", "vec4", "ivec2", "ivec3", "ivec4",
-                    "uvec2", "uvec3", "uvec4", "bvec2", "bvec3", "bvec4",
-                    "mat2", "mat3", "mat4", "dvec2", "dvec3", "dvec4" -> true;
-            default -> false;
+    private static boolean isDeclarationPrefix(Token token) {
+        if (token.kind() != TokenKind.IDENTIFIER) return false;
+        return switch (token.text()) {
+            case "return", "if", "else", "while", "do", "for", "switch", "case",
+                    "discard", "break", "continue", "layout", "in", "out", "inout" -> false;
+            default -> true;
         };
     }
+
 
     private static int findMatching(List<Token> tokens, int openIndex, String open, String close) {
         int depth = 0;
