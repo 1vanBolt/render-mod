@@ -5,46 +5,49 @@ import net.irisshaders.iris.shaderpack.programs.ProgramSource;
 import java.util.Optional;
 
 /**
- * Creates a new Iris ProgramSource around a Flywheel-adapted vertex shader while
- * preserving the original shaderpack program metadata and auxiliary stages.
+ * Creates an Iris ProgramSource with Flywheel's adapted vertex stage.
+ * The original fragment stage and resolved ProgramDirectives are retained exactly.
  */
 public final class IrisProgramSourceAdapter {
     private IrisProgramSourceAdapter() {
     }
 
-    public static Optional<ProgramSource> withFlywheelSources(
+    public static Optional<ProgramSource> withFlywheelVertexSource(
             IrisProgramSourceResolver.ResolvedProgram resolved,
             String derivedName,
             String vertexSource) {
         if (resolved == null || derivedName == null || derivedName.isBlank()
-                || vertexSource == null) {
+                || vertexSource == null || vertexSource.isBlank()) {
             return Optional.empty();
         }
 
         ProgramSource original = resolved.source();
-        if (!(original instanceof IrisProgramSourceMetadataAccess metadata)) {
+        if (original.getVertexSource().isEmpty() || original.getFragmentSource().isEmpty()) {
             return Optional.empty();
         }
 
+        // Flywheel's Iris bridge does not currently adapt tessellation stages.
+        // Reject rather than silently dropping a shaderpack stage or linking an
+        // incompatible pipeline.
         if (original.getTessControlSource().isPresent() || original.getTessEvalSource().isPresent()) {
             return Optional.empty();
         }
-        String fragmentSource = original.getFragmentSource().orElse(null);
-        if (fragmentSource == null) return Optional.empty();
 
-        var properties = metadata.rendercore$getShaderProperties();
-        var blendMode = metadata.rendercore$getDefaultBlendModeOverride();
-        if (properties == null) return Optional.empty();
-
-        return Optional.of(new ProgramSource(
+        ProgramSource derived = new ProgramSource(
                 derivedName,
                 vertexSource,
                 original.getGeometrySource().orElse(null),
-                original.getTessControlSource().orElse(null),
-                original.getTessEvalSource().orElse(null),
-                fragmentSource,
+                null,
+                null,
+                original.getFragmentSource().orElseThrow(),
                 original.getParent(),
-                properties,
-                blendMode));
+                null,
+                null);
+
+        // ProgramSource.withDirectiveOverride uses Iris' existing immutable
+        // ProgramDirectives object. This retains DRAWBUFFERS, blend overrides,
+        // alpha-test rules, viewport scaling, mipmap and flip directives without
+        // depending on private ShaderProperties fields or a constructor mixin.
+        return Optional.of(derived.withDirectiveOverride(original.getDirectives()));
     }
 }
