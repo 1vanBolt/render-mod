@@ -303,9 +303,12 @@ public final class OpticalFlowPass {
 
     public static void close() {
         RenderSystem.assertOnRenderThread();
-        closeGlResources();
-        failed = false;
-        lastStatus = "disabled";
+        try {
+            closeGlResources();
+        } finally {
+            failed = false;
+            lastStatus = "disabled";
+        }
     }
 
     private static void closeGlResources() {
@@ -317,9 +320,6 @@ public final class OpticalFlowPass {
         framebuffer = texture = program = vertexArray = sampler = 0;
         width = height = sourceWidth = sourceHeight = 0;
         initialized = false;
-        failed = false;
-        lastStatus = "disabled";
-        LOGGED_SIGNATURES.clear();
 
         GlResourceCleanup cleanup = new GlResourceCleanup();
         if (oldFramebuffer != 0) cleanup.attempt(() -> glDeleteFramebuffers(oldFramebuffer));
