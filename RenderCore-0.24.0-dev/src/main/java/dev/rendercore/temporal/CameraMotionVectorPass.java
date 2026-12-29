@@ -331,11 +331,18 @@ public final class CameraMotionVectorPass {
             GlStateRestore restore = new GlStateRestore();
             restore.attempt(() -> glUseProgram(previousProgram));
             restore.attempt(() -> glBindVertexArray(previousVertexArray));
-            restore.attempt(() -> glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer));
-            restore.attempt(() -> glDrawBuffer(previousDrawBuffer));
-            restore.attempt(() -> glActiveTexture(GL_TEXTURE0));
-            restore.attempt(() -> glBindTexture(GL_TEXTURE_2D, previousTexture0));
-            restore.attempt(() -> glBindSampler(0, previousSampler0));
+            restore.attempt(() -> {
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
+                glDrawBuffer(previousDrawBuffer);
+            });
+            restore.attempt(() -> {
+                glActiveTexture(GL_TEXTURE0);
+                try {
+                    glBindTexture(GL_TEXTURE_2D, previousTexture0);
+                } finally {
+                    glBindSampler(0, previousSampler0);
+                }
+            });
             restore.attempt(() -> glActiveTexture(previousActiveTexture));
             restore.attempt(() -> glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]));
             restore.attempt(() -> glDepthMask(previousDepthMask));

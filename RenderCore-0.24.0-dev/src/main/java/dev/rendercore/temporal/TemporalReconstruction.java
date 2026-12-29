@@ -402,16 +402,25 @@ public final class TemporalReconstruction {
             restore.attempt(() -> glUseProgram(previousProgram));
             restore.attempt(() -> glBindVertexArray(previousVertexArray));
             if (outputFramebuffer >= 0 && outputFramebuffer != previousDrawFramebuffer) {
-                restore.attempt(() -> glBindFramebuffer(GL_DRAW_FRAMEBUFFER, outputFramebuffer));
-                restore.attempt(() -> glDrawBuffer(outputDrawBuffer));
+                restore.attempt(() -> {
+                    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, outputFramebuffer);
+                    glDrawBuffer(outputDrawBuffer);
+                });
             }
-            restore.attempt(() -> glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer));
-            restore.attempt(() -> glDrawBuffer(previousDrawBuffer));
+            restore.attempt(() -> {
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
+                glDrawBuffer(previousDrawBuffer);
+            });
             for (int i = 0; i < TEXTURE_UNITS.length; i++) {
                 final int unit = TEXTURE_UNITS[i], texture = previousTextures[i], sampler = previousSamplers[i];
-                restore.attempt(() -> glActiveTexture(unit));
-                restore.attempt(() -> glBindTexture(GL_TEXTURE_2D, texture));
-                restore.attempt(() -> glBindSampler(unit - GL_TEXTURE0, sampler));
+                restore.attempt(() -> {
+                    glActiveTexture(unit);
+                    try {
+                        glBindTexture(GL_TEXTURE_2D, texture);
+                    } finally {
+                        glBindSampler(unit - GL_TEXTURE0, sampler);
+                    }
+                });
             }
             restore.attempt(() -> glActiveTexture(previousActiveTexture));
             restore.attempt(() -> glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]));
