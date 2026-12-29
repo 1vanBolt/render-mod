@@ -761,3 +761,13 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - CI runs #52452161603, #52452741842, #52452921365, #52453073636, #52453289977, #52453512776 and latest source run #52453754591 all passed; latest run completed Java 21 Gradle `build`, `DynamicResolutionControllerSmokeTest` and artifact upload. Artifact ID: `18116786792`.
 - CI and source audits do not prove actual Minecraft runtime behavior. Test OpenGL first, then Iris + MakeUp, DH, Create/Flywheel, HBM/NTM, FancyMenu and JEI in the user's real instance.
 - No changes were made to `main` or `rendercore-0.25.0-dev` by this integration branch. Do not merge PR #13 without explicit approval.
+
+
+## 43. Iris API hot-path reflection cache (2026-12-29)
+
+- Source review found that `IrisDepthAttachmentCompat.isShaderPackInUse()` performed `Class.forName`, `getMethod` and `IrisApi.getInstance()` on every eligibility query. The query can run on the render path, so repeated class/method resolution was unnecessary overhead.
+- Cached the resolved Iris API instance and `isShaderPackInUse` method after first successful lookup. Subsequent checks invoke the cached method; failures remain fail-closed and are cached as unavailable.
+- Commit: `3c09963c2ac3dbbb7a1470a625c68c7e91993592`.
+- CI for this commit has not yet been observed. The last completed CI run (#52454025471) validated the preceding docs-only commit, not this source change. Trigger/verify a fresh build before treating it as validated.
+- Iris 1.8.14 / Minecraft 1.21.1 has a separately documented depth-attachment issue with DH and replaced render targets; use the 1.21.1 NeoForge Window Resize Fix 1.3.1 as an external behavioral reference, not as proof that RenderCore's implementation is equivalent or runtime-correct.
+- Runtime validation with the actual modpack remains outstanding. PR #13 remains Draft and unmerged.
