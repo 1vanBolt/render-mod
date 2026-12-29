@@ -66,7 +66,11 @@ public final class RenderCoreClientEvents {
 
         long now = System.nanoTime();
         if (previousFrameStartNanos != 0L) {
-            LEDGER.recordFrameNanos(now - previousFrameStartNanos);
+            long frameGapNanos = now - previousFrameStartNanos;
+            LEDGER.recordFrameNanos(frameGapNanos);
+            if (frameGapNanos >= 250_000_000L) {
+                logFrameLoopGap(minecraft, frameGapNanos);
+            }
         }
         previousFrameStartNanos = now;
 
@@ -88,6 +92,25 @@ public final class RenderCoreClientEvents {
             }
             nextLogNanos = now + LOG_INTERVAL_NANOS;
         }
+    }
+
+    /** Logs unusually long gaps between consecutive RenderFrameEvent.Pre callbacks. */
+    private static void logFrameLoopGap(Minecraft minecraft, long gapNanos) {
+        String level = minecraft.level == null
+                ? "none"
+                : minecraft.level.dimension().location().toString();
+        String screen = minecraft.screen == null
+                ? "none"
+                : minecraft.screen.getClass().getName();
+        String playerPosition = minecraft.player == null
+                ? "none"
+                : minecraft.player.blockPosition().toShortString();
+        String message = String.format(Locale.ROOT,
+                "FrameLoopGap | gap=%.2fms | level=%s | screen=%s | player=%s | renderScale=%d%% | temporal=%s",
+                gapNanos / 1_000_000.0, level, screen, playerPosition,
+                CONFIG.getRenderScale(), CONFIG.isTemporalReconstructionEnabled());
+        RenderCore.LOGGER.warn("{}", message);
+        RenderCoreLog.warn(message);
     }
 
     /** Captures camera, matrix and render-target handles at the end of the world render. */
