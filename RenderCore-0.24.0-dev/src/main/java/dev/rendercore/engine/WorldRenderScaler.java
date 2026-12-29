@@ -5,6 +5,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import dev.rendercore.RenderCore;
 import dev.rendercore.config.RenderCoreConfig;
 import dev.rendercore.config.UpscalerMode;
+import dev.rendercore.compat.iris.IrisDepthAttachmentCompat;
 import dev.rendercore.logging.RenderCoreLog;
 import dev.rendercore.temporal.TemporalColorHistory;
 import dev.rendercore.temporal.TemporalFrameTracker;
@@ -41,6 +42,7 @@ public final class WorldRenderScaler {
     private static boolean failedClosed;
     private static boolean loggedFirstFrame;
     private static boolean warnedConflict;
+    private static boolean warnedIrisDepthFallback;
     private static boolean warnedTransparencyFallback;
     private static boolean warnedDepthCopyFailure;
     private static boolean warnedStencilScale;
@@ -87,6 +89,15 @@ public final class WorldRenderScaler {
             GpuPassTimer.updatePipeline("INACTIVE / SCALER FAILED CLOSED");
             return;
         }
+        if (IrisDepthAttachmentCompat.shouldSkipWorldScaling()) {
+            GpuPassTimer.updatePipeline("NATIVE / IRIS DEPTH ATTACHMENT ADAPTER NOT READY");
+            if (!warnedIrisDepthFallback) {
+                warnedIrisDepthFallback = true;
+                RenderCoreLog.warn("World scaling skipped while an Iris shader pack is active because the Iris depth-attachment compatibility hook has not verified its target layout. Native rendering remains active.");
+            }
+            return;
+        }
+        warnedIrisDepthFallback = false;
         if (hasConflictingScaler()) {
             GpuPassTimer.updatePipeline("INACTIVE / OTHER SCALER DETECTED");
             if (!warnedConflict) {
@@ -339,6 +350,8 @@ public final class WorldRenderScaler {
         int oldDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
         int oldReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
         int oldDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
+        int sourceReadBuffer = readBufferForFramebuffer(source.frameBufferId);
+        int outputDrawBuffer = drawBufferForFramebuffer(output.frameBufferId);
         boolean oldScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         try {
             logPreexistingGlErrors("direct compositor");
@@ -380,19 +393,44 @@ public final class WorldRenderScaler {
             return false;
         } finally {
             GlStateRestore restore = new GlStateRestore();
+            // Read/draw buffer selection is persistent state on each FBO, not
+            // merely part of the current binding. Restore the touched targets
+            // before restoring whichever FBOs were bound on entry.
             restore.attempt(() -> {
-                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
-                GL11.glReadBuffer(oldReadBuffer);
+                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
+                GL11.glReadBuffer(sourceReadBuffer);
             });
             restore.attempt(() -> {
-                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
-                GL11.glDrawBuffer(oldDrawBuffer);
+                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, output.frameBufferId);
+                GL11.glDrawBuffer(outputDrawBuffer);
             });
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer));
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer));
             restore.attempt(() -> {
                 if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
                 else GL11.glDisable(GL11.GL_SCISSOR_TEST);
             });
             restore.finish();
+        }
+    }
+
+    private static int readBufferForFramebuffer(int framebuffer) {
+        int previous = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+        try {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, framebuffer);
+            return GL11.glGetInteger(GL11.GL_READ_BUFFER);
+        } finally {
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, previous);
+        }
+    }
+
+    private static int drawBufferForFramebuffer(int framebuffer) {
+        int previous = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+        try {
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, framebuffer);
+            return GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
+        } finally {
+            GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, previous);
         }
     }
 
@@ -425,16 +463,12 @@ public final class WorldRenderScaler {
 
         int oldReadFramebuffer = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int oldDrawFramebuffer = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
-        int oldReadBuffer = GL11.glGetInteger(GL11.GL_READ_BUFFER);
-        int oldDrawBuffer = GL11.glGetInteger(GL11.GL_DRAW_BUFFER);
         boolean oldScissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
         try {
             logPreexistingGlErrors("depth/stencil preservation");
             GL11.glDisable(GL11.GL_SCISSOR_TEST);
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, source.frameBufferId);
             GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, output.frameBufferId);
-            GL11.glReadBuffer(GL30.GL_COLOR_ATTACHMENT0);
-            GL11.glDrawBuffer(GL30.GL_COLOR_ATTACHMENT0);
 
             int readStatus = GL30.glCheckFramebufferStatus(GL30.GL_READ_FRAMEBUFFER);
             int drawStatus = GL30.glCheckFramebufferStatus(GL30.GL_DRAW_FRAMEBUFFER);
@@ -468,14 +502,10 @@ public final class WorldRenderScaler {
             warnDepthCopyFailure("depth/stencil attachment copy failed: " + exception.getMessage());
         } finally {
             GlStateRestore restore = new GlStateRestore();
-            restore.attempt(() -> {
-                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
-                GL11.glReadBuffer(oldReadBuffer);
-            });
-            restore.attempt(() -> {
-                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
-                GL11.glDrawBuffer(oldDrawBuffer);
-            });
+            // This depth/stencil-only path never changes color read/draw buffer
+            // selection, so restoring the previous framebuffer bindings is enough.
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer));
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer));
             restore.attempt(() -> {
                 if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
                 else GL11.glDisable(GL11.GL_SCISSOR_TEST);
@@ -587,6 +617,7 @@ public final class WorldRenderScaler {
         failedClosed = false;
         loggedFirstFrame = false;
         warnedConflict = false;
+        warnedIrisDepthFallback = false;
         warnedTransparencyFallback = false;
         warnedDepthCopyFailure = false;
         warnedStencilScale = false;
