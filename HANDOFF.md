@@ -348,3 +348,12 @@ Exact source target inspected: FoundryMC/Veil branch `1.21`, whose `gradle.prope
 - Moved the reset to `WorldRenderScaler.close()`, alongside the other per-renderer-session diagnostic flags. The warning now remains rate-limited until renderer teardown.
 - Commit: `4e7b0e87e0a0a35cd6e77caaf4f1841b26b0062b` (`fix(logging): keep depth-copy warning rate limit per session`).
 - This is a confirmed logging/diagnostic bug, not evidence that depth copying itself fails or that the user's rendering issue is fixed. Build status must be checked separately; no Minecraft runtime test has been performed.
+
+
+## 19. Compositor OpenGL error attribution audit (2026-12-29)
+
+- The direct compositor and shader-path depth/stencil preservation used a single `glGetError()` after each blit. OpenGL errors are sticky and may have been raised by an earlier mod/render pass, so a stale error could be incorrectly blamed on the compositor and could make the direct fallback fail closed despite a successful color blit.
+- Added a bounded error-drain helper. The compositor now drains and reports pre-existing errors separately (once per renderer session), checks framebuffer setup errors before blitting, and collects all queued errors after each color/depth/stencil operation instead of consuming only one.
+- The direct fallback still treats its own color/setup errors as fatal, while depth/stencil copy errors remain non-fatal to already-composited color.
+- Commits: `c1abb5e358d49e7138839c736307ac2cb7afba4a` (`fix(render): isolate compositor OpenGL error reporting`) and `b3328c626d9466e36683f587d4a2ef0e9617d622` (follow-up status-log variable correction).
+- This improves error attribution and compatibility diagnostics; it does not prove that the user's previous `GL_INVALID_OPERATION` capture failure or frame-time spikes are resolved. Build status must be checked separately; no Minecraft runtime test has been performed.
