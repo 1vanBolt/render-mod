@@ -4,6 +4,8 @@ import dev.rendercore.client.RenderCoreClientEvents;
 import dev.rendercore.config.RenderCoreConfig;
 import dev.rendercore.engine.ExternalModDiscovery;
 import dev.rendercore.engine.RenderCoreIntegration;
+import dev.rendercore.engine.RenderCoreRenderHook;
+import dev.rendercore.engine.RenderCoreRenderHooks;
 import dev.rendercore.engine.RenderCoreProviderCatalog;
 import dev.rendercore.engine.ProviderDescriptor;
 import dev.rendercore.logging.RenderCoreLog;
@@ -81,6 +83,15 @@ public final class RenderCore {
             registeredIntegrations.remove(id);
             throw exception;
         }
+    }
+
+    /**
+     * Register a synchronous render lifecycle hook. The callback runs on Minecraft's
+     * render thread and must restore any GL state it changes before returning.
+     */
+    public static RenderCoreRenderHooks.Registration registerRenderHook(
+            String id, RenderCoreRenderHook hook) {
+        return RenderCoreRenderHooks.register(id, hook);
     }
 
     private static void logProviders(String category, List<? extends ProviderDescriptor> providers) {
