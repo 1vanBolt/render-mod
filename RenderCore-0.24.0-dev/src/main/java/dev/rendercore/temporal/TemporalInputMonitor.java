@@ -141,7 +141,12 @@ public final class TemporalInputMonitor {
                 source.getColorTextureId(), source.getDepthTextureId(),
                 source.width, source.height, frame.dimension());
         if (!result.captured()) {
-            RenderCoreLog.warn("Temporal frame history capture skipped | " + result.status());
+            // Keep camera metadata and GPU history on the same frame index. If a
+            // capture is skipped, the next successful GPU copy must not be paired
+            // with matrices from the immediately preceding (uncaptured) frame.
+            TemporalColorHistory.invalidate("history capture missed a frame: " + result.status());
+            TRACKER.clear();
+            RenderCoreLog.warn("Temporal frame history capture skipped; camera/history pair reset | " + result.status());
         }
         return result;
     }
