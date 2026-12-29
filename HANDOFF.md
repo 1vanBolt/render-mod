@@ -659,3 +659,12 @@ The world color compositor scales a lower-resolution world target into the nativ
 - This is defensive source-level exception-safety work. CI verifies compilation only; no Minecraft runtime test has been performed.
 - Commits: `0fcfb04` (capture/query/allocation restore hardening), `f7e8093` (failure cleanup and independent FBO restoration), `ffcebf2` / `8073fae` (transactional reallocation teardown and texture-binding restoration correction).
 - CI: pending for the latest commit at the time of this note.
+
+
+## 37. Failure-isolated compositor framebuffer restoration
+
+A follow-up source audit found that the direct linear compositor fallback and the native depth/stencil preservation pass still restored read/draw framebuffer state through one sequential finally block. If restoring the read framebuffer threw, the draw framebuffer and scissor state were never attempted.
+
+Both paths now use the shared GlStateRestore sequencer. Read-FBO/read-buffer restoration, draw-FBO/draw-buffer restoration, and scissor enable restoration are independent actions; a failure in one no longer skips the remaining cleanup attempts. The original state values and FBO-specific buffer selections are preserved.
+
+This is defensive GL-state hardening, not a claim that a runtime leak was reproduced. CI must validate the commit; in-game verification remains outstanding.
