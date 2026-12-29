@@ -35,7 +35,13 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
             ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
             return isFlywheelIrisRuntimePresent()
                     && hasField(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
-                            "resolver", "Lnet/irisshaders/iris/shaderpack/programs/ProgramFallbackResolver;");
+                            "resolver", "Lnet/irisshaders/iris/shaderpack/programs/ProgramFallbackResolver;")
+                    && hasMethod(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
+                            "createShader", "(Ljava/lang/String;Lnet/irisshaders/iris/shaderpack/programs/ProgramSource;Lnet/irisshaders/iris/shaderpack/loading/ProgramId;Lnet/irisshaders/iris/gl/blending/AlphaTest;Lcom/mojang/blaze3d/vertex/VertexFormat;Lnet/irisshaders/iris/gl/state/FogMode;ZZZZZ)Lnet/minecraft/client/renderer/ShaderInstance;",
+                            false)
+                    && hasMethod(loader, "net.irisshaders.iris.pipeline.IrisRenderingPipeline",
+                            "createShadowShader", "(Ljava/lang/String;Lnet/irisshaders/iris/shaderpack/programs/ProgramSource;Lnet/irisshaders/iris/shaderpack/loading/ProgramId;Lnet/irisshaders/iris/gl/blending/AlphaTest;Lcom/mojang/blaze3d/vertex/VertexFormat;ZZZZ)Lnet/minecraft/client/renderer/ShaderInstance;",
+                            false);
         }
         if (mixinClassName.endsWith(".IrisProgramSourceMetadataMixin")) {
             ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
