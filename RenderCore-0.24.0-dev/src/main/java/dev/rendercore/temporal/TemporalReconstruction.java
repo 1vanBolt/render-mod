@@ -397,7 +397,7 @@ public final class TemporalReconstruction {
         }
 
         @Override
-                public void close() {
+        public void close() {
             GlStateRestore restore = new GlStateRestore();
             restore.attempt(() -> glUseProgram(previousProgram));
             restore.attempt(() -> glBindVertexArray(previousVertexArray));

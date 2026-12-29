@@ -317,8 +317,8 @@ public final class CameraMotionVectorPass {
                 for (int i = 0; i < 4; i++) previousColorMask[i] = colorMask.get(i) != 0;
             }
             for (int i = 0; i < CAPABILITIES.length; i++) enabled[i] = glIsEnabled(CAPABILITIES[i]);
-            glActiveTexture(GL_TEXTURE0);
             try {
+                glActiveTexture(GL_TEXTURE0);
                 previousTexture0 = glGetInteger(GL_TEXTURE_BINDING_2D);
                 previousSampler0 = glGetInteger(GL_SAMPLER_BINDING);
             } finally {
@@ -327,7 +327,7 @@ public final class CameraMotionVectorPass {
         }
 
         @Override
-                public void close() {
+        public void close() {
             GlStateRestore restore = new GlStateRestore();
             restore.attempt(() -> glUseProgram(previousProgram));
             restore.attempt(() -> glBindVertexArray(previousVertexArray));
