@@ -35,6 +35,29 @@ public final class TemporalMatrixUtilsSmokeTest {
         verifyCameraMotionShaderRejectsNonFiniteDepthAndProjection();
         verifyTemporalMotionThresholdsUseInputResolution();
 
+        TemporalFrameTracker projectionResetTracker = new TemporalFrameTracker();
+        projectionResetTracker.record(sample(4_000_000_000L, 0.0, identity, projection));
+        projectionResetTracker.record(sample(4_016_666_667L, 0.1, translatedView, projection));
+        float[] sprintProjection = projection.clone();
+        sprintProjection[0] *= 0.94f;
+        projectionResetTracker.record(sample(4_033_333_334L, 0.2, translatedView, sprintProjection));
+        TemporalFrameTracker.Snapshot projectionReset = projectionResetTracker.snapshot();
+        require(!projectionReset.metadataHistoryValid(),
+                "a sprint/FOV projection change must still invalidate temporal blending");
+        require(TemporalMatrixUtils.build(projectionReset) == null,
+                "normal temporal reprojection must reject a projection reset");
+        require(TemporalMatrixUtils.buildForDebug(projectionReset) != null,
+                "camera-vector diagnostics must remain available across a projection-only reset");
+
+        TemporalFrameTracker resizeResetTracker = new TemporalFrameTracker();
+        resizeResetTracker.record(sample(5_000_000_000L, 0.0, identity, projection));
+        resizeResetTracker.record(sample(5_016_666_667L, 0.1, translatedView, projection));
+        resizeResetTracker.record(new TemporalFrameTracker.FrameSample(5_033_333_334L, 640, 360,
+                "minecraft:overworld", 0.2, 64.0, 0.0, 0.0f, 0.0f, 1, 2, 0,
+                0x11L, 0x22L, translatedView, projection));
+        require(TemporalMatrixUtils.buildForDebug(resizeResetTracker.snapshot()) == null,
+                "debug vectors must not bridge framebuffer resize resets");
+
         tracker.record(sample(1_033_333_334L, 40.0, identity, projection));
         require(!tracker.snapshot().metadataHistoryValid(), "teleport must invalidate temporal history");
         require(TemporalMatrixUtils.build(tracker.snapshot()) == null,
@@ -72,6 +95,9 @@ public final class TemporalMatrixUtilsSmokeTest {
                     "invalid history color must be rejected");
             require(shader.contains("finiteVec4(flowMotion)"),
                     "invalid optical-flow vectors must not be selected");
+            require(shader.indexOf("if (MotionVectorDebugMode != 0)")
+                            < shader.indexOf("if (HistoryValid == 0)"),
+                    "vector debug output must run before temporal history blending is gated");
         } catch (IOException exception) {
             throw new AssertionError("Could not read temporal shader resource", exception);
         }
