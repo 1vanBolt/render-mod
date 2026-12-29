@@ -63,7 +63,13 @@ public final class ShaderPackCapabilitySmokeTest {
         require(nativeSupport.supportLevel() == ShaderPackSupportLevel.NATIVE_EXTENSION,
                 "All verified gates may report native-extension support");
 
-        System.out.println("PASS | shaderpack capability fail-closed cases=8");
+        ShaderPackRuntimeDiagnostics runtime = ShaderPackRuntimeDiagnostics.inspect();
+        require(runtime.capabilityReport().shaderPackState() == ShaderPackState.UNKNOWN,
+                "Runtime inventory must not infer active-pack state without an Iris adapter");
+        require(runtime.format().contains("shaderpackState=UNKNOWN"),
+                "Runtime inventory must expose the unresolved active-pack state");
+
+        System.out.println("PASS | shaderpack capability fail-closed cases=9");
     }
 
     private static ShaderPackBridgeEvidence verifiedEvidence(ShaderPackSupportLevel level) {
