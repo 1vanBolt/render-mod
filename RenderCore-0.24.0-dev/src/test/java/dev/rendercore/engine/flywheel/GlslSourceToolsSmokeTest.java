@@ -33,7 +33,7 @@ public final class GlslSourceToolsSmokeTest {
                 "function declarations must not be rewritten as calls");
         require(callRewritten.contains("gl_Position = flw_position;"),
                 "zero-argument calls must be rewritten across whitespace");
-        String customTypeDeclaration = "MyShaderType ftransform(); void main() { gl_Position = ftransform(); }";
+        String customTypeDeclaration = "MyShaderType ftransform(); vec4 helper() { return ftransform(); } void main() { gl_Position = ftransform(); }";
         String customTypeRewritten = GlslSourceTools.replaceZeroArgumentCalls(
                 customTypeDeclaration, "ftransform", "flw_position");
         require(customTypeRewritten.startsWith("MyShaderType ftransform();"),
