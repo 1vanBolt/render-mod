@@ -20,7 +20,7 @@ The method signature and private fields were checked against IrisShaders/Iris br
 
 Iris 1.21.1's `DHCompatInternal.reconnectDHTextures(int)` only reattaches DH's depth texture when `storedDepthTex != depthTex`. However, Iris' `RenderTargets.resizeIfNeeded()` iterates all owned framebuffers and may replace the depth attachment on DH-owned framebuffers too. If the DH texture ID did not change, DH can skip restoring its attachment.
 
-RenderCore therefore tracks every Iris reattachment transition (both version changes and target-identity changes). A second optional mixin observes Iris' `DHCompatInternal.reconnectDHTextures` call and invalidates `storedDepthTex` once when a restoration is pending. Iris' existing DH method then reattaches the current DH texture. If the DH hook has not been observed or a restoration remains pending, RenderCore keeps world scaling native.
+RenderCore therefore tracks every Iris reattachment transition (both version changes and target-identity changes). A second optional mixin observes Iris' `DHCompatInternal.reconnectDHTextures` call and invalidates `storedDepthTex` once when a restoration is pending. Iris' existing DH method then reattaches the current DH texture. The pending-restoration guard is cleared only at the reconnect method's normal `RETURN`; if the hook is missed or the method aborts, RenderCore keeps world scaling native.
 
 This is a narrow compatibility bridge, not a general DH renderer rewrite. It must still be validated with the exact installed Iris/DH versions and shader pack.
 
