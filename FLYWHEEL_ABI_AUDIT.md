@@ -172,3 +172,33 @@ No runtime tests were run for this documentation-only audit.
 - [`BlockSensitiveBufferBuilder.java`](https://github.com/IrisShaders/Iris/blob/12ea3bf16b39c0a70ec31dc9de1483c77bd3ccc3/common/src/main/java/net/irisshaders/iris/vertices/BlockSensitiveBufferBuilder.java#L1-L13)
 - [`MixinBufferBuilder.java`](https://github.com/IrisShaders/Iris/blob/12ea3bf16b39c0a70ec31dc9de1483c77bd3ccc3/common/src/main/java/net/irisshaders/iris/mixin/vertices/MixinBufferBuilder.java#L190-L222)
 - [Commit setting Iris `MOD_VERSION` to `1.8.14`](https://github.com/IrisShaders/Iris/commit/eb7afb99f747cc8ed5ee4072119539035d33cefd)
+
+
+## 4.1 Additional confirmed issue — inherited terrain lifecycle selectors
+
+The earlier FLYWHEEL-ABI-06 entry described a reset that depends on end() being reached. That is incomplete: the target-resolution behavior in the Mixin version used by NeoForge 21.1.265 indicates that both terrain lifecycle injections are not selected in the first place.
+
+Colorwheel's NeoforgeMeshEmitterMixin targets NeoforgeMeshEmitter and declares @Inject(method = "prepareForBlock", ...) and @Inject(method = "end", ...). In the inspected Flywheel source, both methods are declared by its superclass MeshEmitter; they are inherited by NeoforgeMeshEmitter, not declared in that target class.
+
+Mixin 0.8.7's injector selector implementation makes the relevant behavior explicit:
+- TargetSelectors.findRootTargets() iterates only this.targetClassNode.methods while selecting the root target methods.
+- TargetSelectors.findMethod() likewise searches only this.targetClassNode.methods.
+- Neither search walks the Java superclass hierarchy.
+- The source is pinned at [TargetSelectors.java, Mixin 0.8.7](https://github.com/SpongePowered/Mixin/blob/0.8.7/src/main/java/org/spongepowered/asm/mixin/injection/selectors/TargetSelectors.java#L210-L322).
+
+NeoForge 21.1.265 uses the Mixin 0.8.7 family (net.fabricmc:sponge-mixin:0.16.4+mixin.0.8.7); see its [dependency metadata](https://mvnrepository.com/artifact/net.neoforged/neoforge/21.1.265/dependencies). The exact user's runtime log should still be captured in the test build, but this is the expected transformer implementation for the target loader version.
+
+**Conclusion:** for this target class and Mixin 0.8.7, the inherited-only prepareForBlock and end selectors do not resolve to the superclass declarations. Their require = 0 setting allows the missing target to be silently accepted. Therefore:
+- colorwheel$isTerrain = true in the prepareForBlock injection is not applied;
+- colorwheel$isTerrain = false in the end injection is not applied either;
+- the earlier exception/reset/reuse scenario is secondary: the lifecycle toggles are absent even on the ordinary path.
+
+This is a source/transformer-level finding, not a captured runtime trace from the packaged mod stack. The exact Flywheel 1.0.7-48 binary still needs inspection to verify that its method ownership has not changed from the inspected 1.21.1/dev source.
+
+**Recommended correction:** move the lifecycle hooks to a mixin targeting the class that actually declares the methods (MeshEmitter), if the package-private target can be safely targeted by name in the selected Mixin configuration, or choose another verified injection seam that exists directly on NeoforgeMeshEmitter. Add a transformed-class test that asserts the lifecycle hooks are present and execute exactly once. Do not merely change require while leaving the target selector unchanged.
+
+### Revised status for FLYWHEEL-ABI-06
+
+- **Severity:** Medium (the intended terrain classification is not established by these hooks).
+- **Confidence:** High for Mixin 0.8.7 target-selection semantics and the inspected source method ownership; exact packaged Flywheel bytecode and runtime transformation remain unverified.
+- **Impact caveat:** the practical rendering consequence depends on how Colorwheel consumes colorwheel$isTerrain elsewhere; do not infer a specific visual artifact without tracing that consumer or running a targeted test.
