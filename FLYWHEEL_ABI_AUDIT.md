@@ -2,11 +2,11 @@
 
 ## Executive Summary
 
-The current Flywheel `1.21.1/dev` source declares `NeoforgeMeshEmitter` with the two public `putBulkData` overloads that Colorwheel's NeoForge `v10006` mixin targets. The descriptors embedded in the mixin exactly match those source declarations. Colorwheel selects `v10006` for every parsed Flywheel library version greater than or equal to `1.0.6`, so a version string `1.0.7-48` selects this hook family.
+The current Flywheel `1.21.1/dev` source declares `NeoforgeMeshEmitter` with the two public `putBulkData` overloads that Colorwheel's NeoForge `v10006` mixin targets. Their descriptors match. A separate lifecycle issue is confirmed in the available source: the emitter mixin also injects into `prepareForBlock` and `end`, but both are declared only on the superclass `MeshEmitter`. Mixin 0.8.7 searches the target class's declared methods, not inherited methods; `require = 0` allows both hooks to be absent without an injection failure. On that source layout the emitter's `colorwheel$isTerrain` remains its initial `false`.
 
-This is a **source-level match, not a verified ABI for the exact `1.0.7-48` binary**. The artifact and an immutable source revision mapped to build 48 could not be obtained in this environment: the Flywheel Maven host did not resolve, and the upstream source branch does not map its `1.0.7` version to that build suffix. Therefore, exact bytecode access flags, emitted descriptors, and local-variable tables remain unverified. No source-level descriptor mismatch was found.
+This is a **source-level finding, not a verified result for the exact `1.0.7-48` binary**. That artifact and an immutable source revision mapped to build 48 could not be obtained in this environment. Thus its class method table and the presence/absence of subclass overrides remain unverified. No runtime injection report is available. The separate `MeshEmitterManagerMixin` hooks target methods actually declared on the manager and are not affected by inherited-method resolution; however, the emitter mixin does not read the manager's flag.
 
-The main compatibility risk is fail-open injection configuration: the version selector has no upper bound, and the emitter injections use `require = 0` with `LocalCapture.CAPTURE_FAILSOFT`. A future ABI or local-layout change can silently disable one or more hooks while Colorwheel still treats the version as supported. Cleanup is also injected only after the delegated call returns normally.
+The principal confirmed source-level concern is the inherited-method targeting combined with fail-open `require = 0`, which prevents the intended terrain flag transition on the inspected hierarchy. The two emitter overload hooks remain separately subject to optional local capture. No Iris `AbstractMethodError` is established: the available Iris source does not dispatch the other `BlockSensitiveBufferBuilder` methods on the Flywheel emitter.
 
 ## 1. Scope and Evidence Levels
 
@@ -14,7 +14,9 @@ This report compares:
 
 - Flywheel's public `1.21.1/dev` source at commit `b6181168d8669210eb22ab094b000dae244da704`, whose `gradle.properties` declares Flywheel `1.0.7`.
 - Colorwheel tag `1.3.3+1.21.1`, commit `268455efe76666bb67300200d07a5ba02f680844`, including its NeoForge `v10006` Mixin hooks.
-- The requested Flywheel `1.0.7-48` and Iris `1.8.14-beta.1` runtime versions, for which an exact artifact-to-source mapping was not available.
+- SpongePowered Mixin 0.8.7 source at commit `4053421aa10aaac6127d969028a29c94fe3054f6`. NeoForge 1.21.1 source declares `net.fabricmc:sponge-mixin:0.15.2+mixin.0.8.7`; the exact `21.1.219` artifact was not inspected to independently confirm its embedded dependency metadata.
+- Iris `1.21.1` source at commit `eb7afb99f747cc8ed5ee4072119539035d33cefd`, where `MOD_VERSION` is `1.8.14`. This is not a verified source-to-artifact mapping for `1.8.14-beta.1`.
+- The requested Flywheel `1.0.7-48` and Iris `1.8.14-beta.1` exact binaries, for which source/artifact mappings were not available.
 
 **Verified from source** means the claim is visible in the pinned source tree. It does not imply the exact release JAR was inspected. **Unverified** means the release binary or its corresponding source revision was not available to compare.
 
@@ -50,14 +52,31 @@ The Colorwheel 1.21.1 NeoForge configuration lists `flw.v10006.NeoforgeMeshEmitt
 
 The tagged Colorwheel source declares `flywheel_version = 1.0.6` and `iris_version = 1.8.8`. Its hooks therefore document the expected ABI and compile-time baseline, but do not by themselves prove the exact Flywheel `1.0.7-48` or Iris `1.8.14-beta.1` runtime ABI.
 
-### 3.1 Compatibility matrix
+### 3.1 Inherited-method injections and `require = 0`
+
+In Flywheel `1.21.1/dev`, `MeshEmitter` declares `public void prepareForBlock()` and `public void end(ImmutableList.Builder<Model.ConfiguredMesh>)`. `NeoforgeMeshEmitter` extends `MeshEmitter` but does not override either method. The manager iterates its emitter instances and invokes these methods through the superclass API.
+
+Mixin 0.8.7's `TargetSelectors.findRootTargets` scans `this.targetClassNode.methods` when resolving an `@Inject(method = "...")` selector. It does not walk the superclass hierarchy. `TargetClassContext.getTargetMethod` also requires the method node to belong to the target class node. Therefore, against the inspected class layout, the two method selectors in `NeoforgeMeshEmitterMixin` find no target methods. `InjectionInfo.parseRequirements` treats `require = 0` as zero required callbacks, and `TargetSelectors.validate` only rejects an empty match set when debug injector validation or a positive required count calls for it. With ordinary production settings, absence of these inherited targets is accepted and those injection callbacks are not installed.
+
+This conclusion is confirmed for Mixin 0.8.7 and the inspected source hierarchy. It is not a claim about the exact Flywheel `1.0.7-48` class file until that binary is inspected; a subclass override in that exact build would change the result.
+
+The effect is not merely an exceptional cleanup hole. On the inspected hierarchy, `NeoforgeMeshEmitterMixin.colorwheel$isTerrain` is initialized to `false` and neither transition runs, so it remains false throughout emitter reuse. The actual `prepareForBlock` method resets the emitter's buffer-selection cursor; the actual `end` builds meshes and clears internal buffer references. Neither operation updates the Mixin field. `colorwheel$beforePutBulkData` passes this field to `ColorwheelBufferBuilder.clrwlBeginBlock`; in Colorwheel's `BufferBuilderMixin`, that boolean controls whether block light emission is written to the Iris mid-block vertex field or replaced with `-1`. The supported source-level consequence is therefore missing terrain light-emission metadata on this emitter path; visible shader/render impact needs runtime testing.
+
+The separate `MeshEmitterManagerMixin` targets `MeshEmitterManager.prepareForBlock()` and `MeshEmitterManager.end()`, both declared on that target class, so those selectors do match the inspected hierarchy. It maintains a different manager field and exposes an accessor. The NeoForge emitter mixin reads its own `colorwheel$isTerrain` field, not `MeshEmitterManagerAccessor.colorwheel$isTerrain()`, so manager-state updates do not repair the emitter flag in this source.
+
+The other terrain setup path, NeoForge `flw.v10000.BakedModelBuffererMixin`, is not an alternate fix for Flywheel 1.0.7: Colorwheel's `MixinPlugin.shouldApplyMixin` selects `v10000` only for versions below 1.0.6, while the 1.0.7 source is routed to `v10006`. That legacy redirect uses `MeshEmitterAccessor` from the legacy `MeshEmitterMixin`; it is not the active 1.0.7 path.
+
+On the inspected Flywheel lifecycle, the manager creates and retains emitters in its map, calls `prepareForBlock()` during repeated model building, and calls `end()` to flush each emitter. Since the emitter hooks do not apply, repeated use leaves the emitter flag at false rather than causing a stale-true state. If the exact binary instead declares/overrides either method and the hooks consequently apply, the code sets the flag only at `prepareForBlock` TAIL and clears it only at `end` TAIL: an exception in `end` before its TAIL can leave true for later reuse. That alternate case is conditional, not established for build 48.
+
+### 3.2 Compatibility matrix
 
 | Target | Evidence | Assessment |
 |---|---|---|
 | Flywheel 1.0.6 | Colorwheel `1.3.3+1.21.1` declares `flywheel_version = 1.0.6`; the `v10006` hooks specify the target class, descriptors, and buffer calls. No 1.0.6 binary was inspected. | Expected baseline for `v10006`; source-level hook contract is clear, exact binary ABI unverified here. |
 | Flywheel 1.0.7-48 | Version selector parses the version to `1.0.7` and selects `v10006`. Available Flywheel `1.21.1/dev` source declares both matching overloads and target class. The exact `-48` artifact/source mapping was unavailable. | No mismatch in the available source comparison; exact build-specific ABI is **not verified**. |
 | Colorwheel `v10006` | Pinned Colorwheel NeoForge source uses exact overload descriptors, target invocation descriptors, and local `BufferBuilder` capture. Its selector applies to all versions `>= 1.0.6`. | The hooks assume a wider ABI range than the source evidence establishes. Runtime validation is needed for `1.0.7-48`. |
-| Iris 1.8.14-beta.1 | No matching immutable release tag/source mapping was found. The current Iris `1.21.1` branch reports base `MOD_VERSION = 1.8.14`, but does not identify the requested beta build. Colorwheel's pinned source depends on Iris `1.8.8`. | Exact beta compatibility is **unverified**. The source-level interface and integration assumptions are described below. |
+| Mixin 0.8.7 | NeoForge 1.21.1 build source declares Mixin `0.15.2+mixin.0.8.7`; Mixin 0.8.7 source resolves injector targets only in the target `ClassNode` method list. Exact NeoForge 21.1.219 artifact metadata was not inspected. | The inherited-method conclusion is confirmed for Mixin 0.8.7; verify the exact target loader artifact as part of binary/runtime testing. |
+| Iris 1.8.14-beta.1 | The Iris 1.21.1 source snapshot with base version 1.8.14 contains the interface and call sites described below, but no matching beta.1 binary/source mapping was available. Colorwheel's pinned source depends on Iris 1.8.8. | Exact beta compatibility remains **unverified**. No evidence supports claiming Iris calls missing interface methods on the Flywheel emitter. |
 
 ## 4. Fragile or Unsafe Mixin Points
 
@@ -101,33 +120,43 @@ The tagged Colorwheel source declares `flywheel_version = 1.0.6` and `iris_versi
 - **Recommendation:** Make metadata cleanup exception-safe, or prove that the target call cannot throw after setup. Any cleanup strategy must preserve the original exception.
 - **Confidence:** Control flow is confirmed from source; occurrence and rendering impact are runtime-dependent.
 
-### FLYWHEEL-ABI-05 — Iris interface version assumption
+### FLYWHEEL-ABI-05 — Iris interface dispatch not confirmed on emitter
 
 - **Severity:** Low
 - **Location:** Colorwheel NeoForge `NeoforgeMeshEmitterMixin.java`; Iris `BlockSensitiveBufferBuilder`.
-- **Scenario:** The exact Iris `1.8.14-beta.1` interface differs from the compile-time `1.8.8` baseline used by the pinned Colorwheel source, and Iris invokes an added interface method on the mixed-in emitter.
-- **Impact:** The Colorwheel Mixin implements `beginBlock` and `endBlock`. The current Iris `1.21.1` branch also declares `overrideBlock`, `restoreBlock`, and `ignoreMidBlock`; an invocation of an unimplemented interface method on the emitter could fail with `AbstractMethodError`.
-- **Why current protection is insufficient:** The exact beta source mapping was not found. The current Iris branch is not proof of the beta artifact, and Colorwheel's dependency baseline is `1.8.8`. No source evidence found here shows those three additional methods being invoked on this emitter.
-- **Recommendation:** Verify the exact Iris beta interface and call sites, then ensure the mixed-in emitter provides every method that Iris can dispatch to it, or avoid claiming that it implements the broader interface.
-- **Confidence:** Interface shape is confirmed in current Iris source; mismatch or runtime failure for the requested beta is unverified.
+- **Scenario:** The requested exact Iris `1.8.14-beta.1` binary/source mapping is unavailable, so its call graph cannot be proven from the release artifact.
+- **Impact:** No `AbstractMethodError` or direct Iris invocation on the emitter is confirmed. The inspected Iris `1.8.14` source implements all five interface methods on `BufferBuilder`; it does not show calls to `overrideBlock`, `restoreBlock`, or `ignoreMidBlock` on the Flywheel emitter.
+- **Why current protection is insufficient:** Colorwheel's pinned compile-time baseline is Iris `1.8.8`, and the available Iris source snapshot is not identified as beta.1. That leaves exact-build verification open, but does not itself establish a defect.
+- **Recommendation:** Inspect the exact beta.1 artifact/source and instrument receiver types during the Mixin test; do not infer `AbstractMethodError` from interface shape alone.
+- **Confidence:** No direct Iris call on Flywheel emitter found in the cited source. Exact beta-specific call graph remains unverified.
 
-### FLYWHEEL-ABI-06 — Terrain flag reset depends on `end`
+### FLYWHEEL-ABI-06 — Terrain-state hooks target inherited methods
 
-- **Severity:** Low
-- **Location:** Colorwheel NeoForge `NeoforgeMeshEmitterMixin.java`, `injectBeginTerrain` and `injectEndTerrain`.
-- **Scenario:** `prepareForBlock` returns and sets `colorwheel$isTerrain = true`, then `end` does not complete normally.
-- **Impact:** The flag can remain true for subsequent work performed by the same emitter. Whether the emitter is reused on this path is not established by this source comparison.
-- **Why current protection is insufficient:** The reset is injected at `end`'s `TAIL` and uses `require = 0`; there is no exception/finally reset.
-- **Recommendation:** Tie the flag to a lifecycle that is guaranteed to close, and verify exception and reuse behavior in the target build.
-- **Confidence:** Injection/control flow confirmed; emitter reuse and resulting impact unverified.
+- **Severity:** Medium
+- **Location:** Colorwheel NeoForge `NeoforgeMeshEmitterMixin.java`, `injectBeginTerrain` and `injectEndTerrain`; Flywheel `MeshEmitter` and `NeoforgeMeshEmitter`.
+- **Scenario:** Mixin targets `NeoforgeMeshEmitter`, but `prepareForBlock()` and `end(...)` are declared only on its superclass `MeshEmitter`.
+- **Impact:** Mixin 0.8.7 does not select inherited methods in the target method list. With `require = 0`, both callbacks can be absent without a hard injection failure. The emitter flag remains false; Colorwheel's emitter path then marks Iris mid-block emission metadata as non-terrain (`-1`).
+- **Why current protection is insufficient:** The target selector does not search superclasses, and zero required injections permits no matching target. The separate manager mixin updates a different field which the emitter mixin does not read.
+- **Recommendation:** Attach state transitions to methods actually declared on the target, or read the manager's state through the existing accessor; set required injection counts for essential hooks. Confirm the exact build's method table and transformed class before treating this as a build-48 runtime finding.
+- **Confidence:** Confirmed in Mixin 0.8.7 and inspected Flywheel/Colorwheel sources; exact Flywheel `1.0.7-48` bytecode and runtime impact remain unverified.
 
 ## 5. Iris Compatibility Assumptions
 
-Colorwheel's NeoForge hook imports `net.irisshaders.iris.vertices.BlockSensitiveBufferBuilder`, applies it to the Flywheel emitter, and calls only `beginBlock(...)` and `endBlock()` in the emitter-specific methods. The Iris `1.21.1` source currently available defines those methods plus `overrideBlock(int)`, `restoreBlock()`, and `ignoreMidBlock(boolean)`. Iris's `MixinBufferBuilder` implements the interface on `BufferBuilder`.
+The Iris `1.21.1` source snapshot at `eb7afb99f747cc8ed5ee4072119539035d33cefd` declares `beginBlock`, `endBlock`, `overrideBlock`, `restoreBlock`, and `ignoreMidBlock` in `BlockSensitiveBufferBuilder`; Iris's `MixinBufferBuilder` implements all five on `BufferBuilder`.
 
-The official Iris `1.21.1` branch at `12ea3bf16b39c0a70ec31dc9de1483c77bd3ccc3` has `MOD_VERSION = "1.8.14"`, introduced in commit `eb7afb99f747cc8ed5ee4072119539035d33cefd`; however, that does not identify the requested `1.8.14-beta.1` artifact. The exact beta source/binary was not located. Colorwheel's pinned source declares Iris `1.8.8`, so it is not direct validation of `1.8.14-beta.1`.
+Call-site review of that Iris source found:
 
-No conclusion that Iris `1.8.14-beta.1` is incompatible is supported by the available source. The interface/call-site uncertainty is a compatibility risk requiring exact source or runtime verification.
+| Interface method | Iris 1.8.14 source calls it on Flywheel emitter? | Evidence and actual receiver |
+|---|---|---|
+| `beginBlock` | No direct Iris call found. | Iris's Sodium integration calls a different `VertexEncoderInterface.beginBlock` on Sodium `BlockRenderer`/`DefaultFluidRenderer`. Colorwheel's `ModelBlockRendererMixin` calls `BlockSensitiveBufferBuilder.beginBlock` on the `VertexConsumer` passed to block tessellation; when that consumer is the Flywheel emitter, the target emitter mixin supplies this method. |
+| `endBlock` | No direct Iris call found. | Colorwheel's `ModelBlockRendererMixin` calls it on that consumer in a `finally` block. Colorwheel's emitter mixin also calls it on the underlying `BufferBuilder` around each delegated `putBulkData` call. |
+| `overrideBlock` | No call on Flywheel emitter found. | Iris's Sodium `MixinAbstractBlockRenderContext` invokes the distinct `VertexEncoderInterface.overrideBlock` on a Sodium `BlockRenderer`. |
+| `restoreBlock` | No call on Flywheel emitter found. | Iris's Sodium context mixin invokes the distinct `VertexEncoderInterface.restoreBlock` on a Sodium `BlockRenderer`. |
+| `ignoreMidBlock` | No live call found in the inspected Iris source. | The potential `BlockSensitiveBufferBuilder` call in `MixinChunkMeshBuildTask` is commented out; active Sodium code instead uses `ChunkVertexExtension` methods. |
+
+Thus, the available source does not support a claim that Iris invokes the emitter's unimplemented `overrideBlock`, `restoreBlock`, or `ignoreMidBlock`, nor an `AbstractMethodError` claim. This conclusion concerns the inspected 1.8.14 source snapshot, not an exact `1.8.14-beta.1` binary.
+
+The Iris 1.21.1 source sets base `MOD_VERSION = "1.8.14"` at the cited commit, but that does not identify the requested beta artifact. The exact beta source/binary was not located. Colorwheel's pinned source declares Iris `1.8.8`, so it is not direct validation of the requested beta.
 
 ## 6. Recommended Fail-Closed Adapter Contract
 
@@ -140,11 +169,12 @@ No conclusion that Iris `1.8.14-beta.1` is incompatible is supported by the avai
 
 ## 7. Required Runtime / Binary Checks
 
-1. Obtain the exact Flywheel `1.0.7-48` JAR and run `javap -p -s -v` on `NeoforgeMeshEmitter` and `MeshEmitter`; record access flags, declared methods, descriptors, superclass, and LocalVariableTable entries.
-2. Apply the Colorwheel `v10006` mixin with the exact Flywheel artifact and inspect Mixin diagnostics/transformed bytecode to confirm all four injections match once and both captured locals resolve as `BufferBuilder`.
-3. Run a small block-model build with both `putBulkData` overloads under Iris `1.8.14-beta.1`; verify `beginBlock`/`endBlock` behavior and that no unsupported interface method is dispatched on the emitter.
-4. Exercise a controlled exceptional exit from the delegated `BufferBuilder.putBulkData` call and inspect whether metadata is cleared before the exception propagates.
-5. Repeat with the Flywheel API module absent/present and with the nearest unsupported Flywheel version to verify that the adapter either fully enables or explicitly declines compatibility.
+1. Obtain the exact Flywheel `1.0.7-48` JAR and run `javap -p -s -v` on `NeoforgeMeshEmitter` and `MeshEmitter`; confirm whether the subclass actually declares/overrides `prepareForBlock` or `end`, and record descriptors, flags, and LocalVariableTable entries.
+2. With the exact NeoForge/FML/Mixin dependency set, apply Colorwheel `v10006` and inspect transformation diagnostics/bytecode. Confirm whether the two inherited selectors are rejected, skipped, or target a subclass method, and verify all four `putBulkData` injection points/local captures.
+3. Instrument or unit-test `colorwheel$isTerrain` on an emitter across manager `prepareForBlock`/`end` cycles. Verify its value and the emitted `ColorwheelBufferBuilder` light-emission byte.
+4. Run block tessellation with Iris `1.8.14-beta.1` and Flywheel `1.0.7-48`; log the runtime receiver for all five `BlockSensitiveBufferBuilder` methods. Confirm whether Iris itself dispatches any of them to the emitter.
+5. If the exact runtime declares emitter overrides and the transition hooks apply, force an exception before `MeshEmitter.end` returns and test whether a reused emitter retains `colorwheel$isTerrain = true`.
+6. Exercise a controlled exception from delegated `BufferBuilder.putBulkData` and inspect whether per-buffer metadata cleanup occurs before propagation.
 
 No runtime tests were run for this documentation-only audit.
 
@@ -155,6 +185,7 @@ No runtime tests were run for this documentation-only audit.
 - [Flywheel `1.21.1/dev` source snapshot (`b6181168`)](https://github.com/Engine-Room/Flywheel/tree/b6181168d8669210eb22ab094b000dae244da704)
 - [`NeoforgeMeshEmitter.java`](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/neoforge/src/lib/java/dev/engine_room/flywheel/lib/model/baked/NeoforgeMeshEmitter.java#L15-L68)
 - [`MeshEmitter.java`](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/lib/java/dev/engine_room/flywheel/lib/model/baked/MeshEmitter.java#L16-L71)
+- [`MeshEmitterManager.java`](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/lib/java/dev/engine_room/flywheel/lib/model/baked/MeshEmitterManager.java#L18-L61)
 - [`gradle.properties`](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/gradle.properties#L8-L26)
 
 ### Colorwheel
@@ -162,13 +193,27 @@ No runtime tests were run for this documentation-only audit.
 - [Colorwheel tag `1.3.3+1.21.1`, commit `268455efe76666bb67300200d07a5ba02f680844`](https://github.com/djefrey/Colorwheel/tree/268455efe76666bb67300200d07a5ba02f680844)
 - [NeoForge `NeoforgeMeshEmitterMixin.java`](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/neoforge/src/main/java/dev/djefrey/colorwheel/neoforge/mixin/flw/v10006/NeoforgeMeshEmitterMixin.java#L19-L159)
 - [`MixinPlugin.java`](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/common/src/main/java/dev/djefrey/colorwheel/MixinPlugin.java#L11-L58)
+- [`MeshEmitterManagerMixin.java`](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/common/src/main/java/dev/djefrey/colorwheel/mixin/flw/v10006/MeshEmitterManagerMixin.java#L12-L40)
+- [NeoForge legacy `BakedModelBuffererMixin`](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/neoforge/src/main/java/dev/djefrey/colorwheel/neoforge/mixin/flw/v10000/BakedModelBuffererMixin.java#L10-L21)
+- [`ModelBlockRendererMixin.java`](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/neoforge/src/main/java/dev/djefrey/colorwheel/neoforge/mixin/mc/ModelBlockRendererMixin.java#L21-L59)
+- [`BufferBuilderMixin.java`](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/common/src/main/java/dev/djefrey/colorwheel/mixin/mc/BufferBuilderMixin.java#L29-L65)
 - [`ClrwlNeoForgeXplat.java`](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/neoforge/src/main/java/dev/djefrey/colorwheel/neoforge/ClrwlNeoForgeXplat.java#L48-L129)
 - [`gradle.properties`](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/gradle.properties#L11-L31)
 - [`colorwheel.neoforge.mixins.json`](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/neoforge/src/main/resources/colorwheel.neoforge.mixins.json#L1-L19)
 
 ### Iris
 
-- [Iris `1.21.1` branch snapshot (`12ea3bf16b39c0a70ec31dc9de1483c77bd3ccc3`)](https://github.com/IrisShaders/Iris/tree/12ea3bf16b39c0a70ec31dc9de1483c77bd3ccc3)
-- [`BlockSensitiveBufferBuilder.java`](https://github.com/IrisShaders/Iris/blob/12ea3bf16b39c0a70ec31dc9de1483c77bd3ccc3/common/src/main/java/net/irisshaders/iris/vertices/BlockSensitiveBufferBuilder.java#L1-L13)
-- [`MixinBufferBuilder.java`](https://github.com/IrisShaders/Iris/blob/12ea3bf16b39c0a70ec31dc9de1483c77bd3ccc3/common/src/main/java/net/irisshaders/iris/mixin/vertices/MixinBufferBuilder.java#L190-L222)
+- [Iris `1.21.1` source snapshot with `MOD_VERSION = 1.8.14` (`eb7afb99f747cc8ed5ee4072119539035d33cefd`)](https://github.com/IrisShaders/Iris/tree/eb7afb99f747cc8ed5ee4072119539035d33cefd)
+- [`BlockSensitiveBufferBuilder.java`](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/vertices/BlockSensitiveBufferBuilder.java#L1-L13)
+- [`MixinBufferBuilder.java`](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/mixin/vertices/MixinBufferBuilder.java#L190-L222)
+- [`MixinAbstractBlockRenderContext.java`](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/compat/sodium/mixin/MixinAbstractBlockRenderContext.java#L21-L42)
+- [`MixinChunkMeshBuildTask.java`](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/compat/sodium/mixin/MixinChunkMeshBuildTask.java#L55-L76)
 - [Commit setting Iris `MOD_VERSION` to `1.8.14`](https://github.com/IrisShaders/Iris/commit/eb7afb99f747cc8ed5ee4072119539035d33cefd)
+
+### Mixin
+
+- [Mixin 0.8.7 source snapshot (`4053421aa10aaac6127d969028a29c94fe3054f6`)](https://github.com/SpongePowered/Mixin/tree/4053421aa10aaac6127d969028a29c94fe3054f6)
+- [`TargetSelectors.findRootTargets`](https://github.com/SpongePowered/Mixin/blob/4053421aa10aaac6127d969028a29c94fe3054f6/src/main/java/org/spongepowered/asm/mixin/injection/selectors/TargetSelectors.java#L215-L253)
+- [`TargetSelectors.validate`](https://github.com/SpongePowered/Mixin/blob/4053421aa10aaac6127d969028a29c94fe3054f6/src/main/java/org/spongepowered/asm/mixin/injection/selectors/TargetSelectors.java#L333-L350)
+- [`InjectionInfo.parseRequirements` and `postInject`](https://github.com/SpongePowered/Mixin/blob/4053421aa10aaac6127d969028a29c94fe3054f6/src/main/java/org/spongepowered/asm/mixin/injection/struct/InjectionInfo.java#L392-L411)
+- [NeoForge 1.21.1 source dependency version before the later Mixin update](https://github.com/NeoForged/NeoForge/blob/ea9161e47b7ebe6ffc34ce1b6cda0e17c6ee62ec/gradle.properties#L42)
