@@ -86,6 +86,22 @@ public final class GlslSourceToolsSmokeTest {
                         == IrisFlywheelVertexSourcePreflight.Failure.MISSING_POSITION_OUTPUT,
                 "missing gl_Position output must fail closed");
 
+        var expectedLayout = new FlywheelExtendedVertexLayoutContract.Snapshot(
+                52, 0, 12, 16, 24, 28, 32, 36, 44, 48);
+        require(FlywheelExtendedVertexLayoutContract.validate(expectedLayout)
+                        == FlywheelExtendedVertexLayoutContract.Failure.NONE,
+                "expected Iris extended terrain layout must pass");
+        require(FlywheelExtendedVertexLayoutContract.validate(
+                        new FlywheelExtendedVertexLayoutContract.Snapshot(
+                                53, 0, 12, 16, 24, 28, 32, 36, 44, 48))
+                        == FlywheelExtendedVertexLayoutContract.Failure.STRIDE,
+                "unexpected vertex stride must fail closed");
+        require(FlywheelExtendedVertexLayoutContract.validate(
+                        new FlywheelExtendedVertexLayoutContract.Snapshot(
+                                52, 0, 12, 16, 24, 28, 33, 37, 45, 49))
+                        == FlywheelExtendedVertexLayoutContract.Failure.MC_ENTITY,
+                "shifted Iris extended attributes must fail closed");
+
         System.out.println("GlslSourceToolsSmokeTest: PASS");
     }
 
