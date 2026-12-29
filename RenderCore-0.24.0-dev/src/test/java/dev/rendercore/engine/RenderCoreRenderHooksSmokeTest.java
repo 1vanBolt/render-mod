@@ -14,10 +14,11 @@ public final class RenderCoreRenderHooksSmokeTest {
         AtomicInteger failingCalls = new AtomicInteger();
         RenderCoreRenderHooks.Registration healthy = RenderCoreRenderHooks.register(
                 "test.healthy", (phase, context) -> healthyCalls.incrementAndGet());
-        RenderCoreRenderHooks.register("test.failing", (phase, context) -> {
-            failingCalls.incrementAndGet();
-            throw new IllegalStateException("simulated adapter failure");
-        });
+        RenderCoreRenderHooks.Registration failing = RenderCoreRenderHooks.register(
+                "test.failing", (phase, context) -> {
+                    failingCalls.incrementAndGet();
+                    throw new IllegalStateException("simulated adapter failure");
+                });
 
         boolean duplicateRejected = false;
         try {
@@ -39,12 +40,21 @@ public final class RenderCoreRenderHooksSmokeTest {
         healthy.close();
         require(RenderCoreRenderHooks.registeredCount() == 0, "closing registration must unregister hook");
 
-        try (RenderCoreRenderHooks.Registration replacement = RenderCoreRenderHooks.register(
-                "test.failing", (phase, ignored) -> failingCalls.incrementAndGet())) {
-            RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.AFTER_COMPOSITE, context);
-            require(failingCalls.get() == 2, "a removed failed ID may be registered again");
+        RenderCoreRenderHooks.Registration replacement = RenderCoreRenderHooks.register(
+                "test.failing", (phase, ignored) -> failingCalls.incrementAndGet());
+        failing.close();
+        boolean staleHandlePreservedReplacement = false;
+        try {
+            RenderCoreRenderHooks.register("TEST.FAILING", (phase, ignored) -> { });
+        } catch (IllegalStateException expected) {
+            staleHandlePreservedReplacement = true;
         }
-        require(RenderCoreRenderHooks.registeredCount() == 0, "auto-close must unregister hook");
+        require(staleHandlePreservedReplacement,
+                "closing a failed hook's stale handle must not release a replacement ID");
+        RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.AFTER_COMPOSITE, context);
+        require(failingCalls.get() == 2, "replacement hook must receive later phases");
+        replacement.close();
+        require(RenderCoreRenderHooks.registeredCount() == 0, "closing replacement must unregister hook");
 
         System.out.println("RenderCoreRenderHooksSmokeTest: PASS");
     }
