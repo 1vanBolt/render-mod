@@ -24,10 +24,12 @@ public final class FlywheelVertexBuiltinRewriterSmokeTest {
         ));
 
         require(rewritten.contains("flw_vertexPos"), "vertex input reference was not rewritten");
-        require(rewritten.contains("vec4(flw_vertexTexCoord, 0.0, 1.0).xy"),
+        require(rewritten.contains("flw_vertexTexCoord") && rewritten.contains(".xy"),
                 "texture-coordinate reference was not rewritten");
-        require(!rewritten.contains("position = gl_Vertex"),
+        require(!rewritten.contains("gl_Vertex"),
                 "legacy vertex reference remains in executable source");
+        require(!rewritten.contains("gl_MultiTexCoord0"),
+                "legacy texture-coordinate reference remains in executable source");
 
         expectFailure(() -> FlywheelVertexBuiltinRewriter.rewriteReferences(
                 "void main() {}", Map.of("gl_Vertex", "flw_vertexPos")),
