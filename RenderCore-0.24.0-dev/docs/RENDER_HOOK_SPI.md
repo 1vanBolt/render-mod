@@ -38,7 +38,7 @@ An adapter that changes GL state must restore every changed state before returni
 
 ## Failure isolation
 
-A hook throwing any exception/error is logged, disabled, and removed. Other hooks and Minecraft's render pass continue. This deliberately favors renderer stability over retrying an adapter that may have left driver state corrupted. The adapter should perform its own cleanup before throwing where possible.
+A hook throwing a non-fatal exception/error is logged, disabled, and removed. Other hooks and Minecraft's render pass continue. Fatal VM errors and ThreadDeath are rethrown rather than hidden. This deliberately favors renderer stability over retrying an adapter that may have left driver state corrupted. The adapter should perform its own cleanup before throwing where possible.
 
 ## Explicit non-goals
 
