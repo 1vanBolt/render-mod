@@ -153,6 +153,15 @@ Do not attempt a quick per-frame PostChain recreation. It owns GL resources and 
 
 The inspected Iris 1.21.1-era source includes MixinDisableFabulousGraphics. When Iris shader support is enabled, it changes FABULOUS graphics mode back to FANCY during LevelRenderer resource reload/allChanged. This means the specific vanilla Fabulous transparency PostChain finding is normally bypassed while an Iris shader pack such as MakeUp is active. The finding still matters for RenderCore's standalone OpenGL path without Iris shaders, for shader-disabled sessions using Fabulous, and for other mods that enable/use the vanilla transparency chain. This does not establish that Iris's own shader targets are compatible with RenderCore's target swap; Iris owns a separate multi-pass pipeline and needs its own audit.
 
+### Iris main-target integration audit (positive finding)
+
+Inspected Iris source at commit f8d7bea2ab82d21737e7aa8e4b2fb3a429078106 (the 1.21.1-era LevelRenderer signature and Fabulous mixin were used):
+- Iris MixinLevelRenderer prepares its pipeline at LevelRenderer.renderLevel HEAD, which occurs after RenderCore's GameRenderer.renderLevel HEAD target swap.
+- IrisRenderingPipeline constructs its RenderTargets from Minecraft.getMainRenderTarget() and its beginLevelRendering() re-reads the current main target each frame.
+- beginLevelRendering() passes current main width/height, depth texture ID, and Iris depth-buffer version into RenderTargets.resizeIfNeeded(). On a size change it recalculates begin/prepare/deferred/composite/final-pass sizes, custom images, and clear passes; on depth recreation it refreshes depth attachments.
+- This is a promising compatibility point: Iris's own shader targets appear to follow the RenderCore worldTarget when it is active, rather than retaining only the original native main target. This is source-level evidence, not in-game proof. Continue auditing shadow passes, hand rendering, Distant Horizons, and final game color conversion; do not conclude all Iris paths are compatible from this one result.
+- Iris's MixinDisableFabulousGraphics forces FABULOUS back to FANCY when Iris shader support is enabled, so the vanilla transparency PostChain risk above is usually bypassed while an Iris shader pack is active.
+
 ### Evidence references
 
 - Minecraft 1.21.1 LevelRenderer mappings: https://mappings.dev/1.21.1/net/minecraft/client/renderer/LevelRenderer.html
@@ -167,4 +176,4 @@ The inspected Iris 1.21.1-era source includes MixinDisableFabulousGraphics. When
 3. Inspect Iris/Fabulous compatibility and determine whether Iris bypasses, replaces or mutates this PostChain.
 4. Decide whether to integrate at the PostChain/RenderTarget abstraction level or temporarily gate only the incompatible path with a clearly logged native-resolution fallback.
 5. Separately audit GameRenderer.renderLevel @RETURN: a thrown exception can skip the RETURN injection and leave the main target swapped. Verify a supported exception-safe Mixin wrapping option before changing it.
-6. Inspect Iris 1.21.1's own RenderTargets/shader pipeline against RenderCore's main-target swap; do not assume disabling Fabulous means Iris is safe.
+6. Continue Iris audit beyond the main target: shadow rendering, hand/translucent hand, DH integration, final game color conversion and interaction with RenderCore's endWorldPass. The main gbuffer target path looks promising but is not yet runtime-verified.
