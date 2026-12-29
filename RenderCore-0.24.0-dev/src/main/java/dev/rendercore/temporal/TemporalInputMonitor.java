@@ -281,6 +281,21 @@ public final class TemporalInputMonitor {
         invalidateMissedCapture(reason == null ? "world pass interrupted" : reason);
     }
 
+    /** Clears session metadata before the Minecraft render context is torn down. */
+    public static void close() {
+        TRACKER.clear();
+        nextLogNanos = 0L;
+        wasTemporalEnabled = false;
+        wasFrameGenEnabled = false;
+        wasHistoryCaptureEnabled = false;
+        wasTemporalReconstructionEnabled = false;
+        renderer = "unknown";
+        graphicsApi = "unknown";
+        graphicsInfoLogged = false;
+        capabilityReportLogged = false;
+        lastMissedCaptureStatus = "";
+    }
+
     public static TemporalFrameTracker.Snapshot snapshot() {
         return TRACKER.snapshot();
     }
