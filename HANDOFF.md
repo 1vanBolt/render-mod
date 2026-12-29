@@ -747,3 +747,15 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - The frame controller now suspends and resets to the configured base scale whenever the live scaler cannot consume a dynamic scale: Iris/DH attachment readiness is not verified, another scaler owns the target, or the scaler has failed closed after a render error.
 - Eligibility is checked before frame-time samples are fed to the controller, preventing it from downscaling while RenderCore is actually rendering at native resolution.
 - CI must be rerun after this guard change. Actual modpack runtime validation remains outstanding.
+
+## 42. Dynamic Resolution + Iris integration follow-up (2026-12-29)
+
+- Integration branch: `agent/dynamic-iris-integration`; Draft PR #13 targets `rendercore-0.25.0-dev`. Keep it unmerged pending source review and runtime validation.
+- Integrated PR #6's frame-time controller, runtime scale contract, persisted target-FPS/minimum-scale settings and Sodium controls with PR #12's Iris/DH depth-attachment and OpenGL FBO-state safeguards.
+- The frame-loop eligibility gate now excludes failed-closed scaler state, conflicting resolution scalers, unverified Iris/DH depth attachments, and vanilla Fabulous transparency PostChain. The latter is intentionally rendered at native resolution because its passes retain captured main-target references.
+- The fail-closed state is not cleared merely because Dynamic Resolution resets its effective scale to 100%. Clear it only after RenderCore is explicitly disabled, or Dynamic Resolution is disabled while the selected path is native. This prevents a transient fallback from retrying a failed compositor every frame.
+- When temporal reconstruction forces renderScale from 100% to 75%, the configured Dynamic Resolution minimum is normalized again on load and through both temporal-mode setters. Sodium must not display a minimum scale above the actual base scale.
+- Dependency-free smoke tests cover controller behavior, eligibility blockers and fail-closed reset semantics.
+- CI: runs #52452161603 (integrated Dynamic Resolution/Sodium controls), #52452741842 (transparency eligibility), and #52452921365 (config-bound normalization) passed with artifact upload. Latest source commit `adbc100b` run #52453073636 was in progress at the time of this note; verify live Actions before relying on it.
+- CI and source audits do not prove actual Minecraft runtime behavior. Test OpenGL first, then Iris + MakeUp, DH, Create/Flywheel, HBM/NTM, FancyMenu and JEI in the user's real instance.
+- Do not modify `main` or merge PR #13 without explicit approval.
