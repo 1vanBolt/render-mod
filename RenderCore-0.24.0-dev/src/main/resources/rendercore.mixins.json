@@ -11,7 +11,8 @@
     "FlywheelFlwProgramsMixin",
     "FlywheelPipelineCompilerMixin",
     "IrisRenderingPipelineAccessorMixin",
-    "IrisProgramSourceMetadataMixin"
+    "IrisProgramSourceMetadataMixin",
+    "IrisRenderingPipelineLifecycleMixin"
   ],
   "injectors": {
     "defaultRequire": 1
