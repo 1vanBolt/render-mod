@@ -21,7 +21,30 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
     }
 
     @Override public String getRefMapperConfig() { return null; }
-    @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) { return true; }
+    @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".FlywheelFlwProgramsMixin")
+                || mixinClassName.endsWith(".FlywheelPipelineCompilerMixin")) {
+            return isFlywheelIrisRuntimePresent();
+        }
+        return true;
+    }
+
+    private static boolean isFlywheelIrisRuntimePresent() {
+        ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+        ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
+        return isPresent("net.irisshaders.iris.api.v0.IrisApi", loader)
+                && isPresent("dev.engine_room.flywheel.backend.compile.FlwPrograms", loader)
+                && isPresent("dev.engine_room.flywheel.backend.compile.PipelineCompiler", loader);
+    }
+
+    private static boolean isPresent(String className, ClassLoader loader) {
+        try {
+            Class.forName(className, false, loader);
+            return true;
+        } catch (ClassNotFoundException | LinkageError | SecurityException ignored) {
+            return false;
+        }
+    }
     @Override public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {}
     @Override public List<String> getMixins() { return null; }
     @Override public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {}
