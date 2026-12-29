@@ -247,8 +247,7 @@ public final class TemporalColorHistory {
         } finally {
             GlStateRestore restore = new GlStateRestore();
             if (textureBindingCaptured[0]) {
-                restore.attempt(() -> GL11.glBindTexture(GL11.GL_TEXTURE_2D,
-                        restoreTextureDefault[0] ? 0 : oldTexture[0]));
+                restore.attempt(() -> GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture[0]));
             }
             restore.attempt(() -> GL13.glActiveTexture(oldActiveTexture));
             restore.finish();
@@ -352,7 +351,8 @@ public final class TemporalColorHistory {
         } finally {
             GlStateRestore restore = new GlStateRestore();
             if (textureBindingCaptured[0]) {
-                restore.attempt(() -> GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture[0]));
+                restore.attempt(() -> GL11.glBindTexture(GL11.GL_TEXTURE_2D,
+                        restoreTextureDefault[0] ? 0 : oldTexture[0]));
             }
             restore.attempt(() -> GL13.glActiveTexture(oldActiveTexture));
             restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER,
