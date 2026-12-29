@@ -5,6 +5,7 @@ import dev.rendercore.config.RenderCoreConfig;
 import dev.rendercore.engine.ExternalModDiscovery;
 import dev.rendercore.engine.RenderCoreIntegration;
 import dev.rendercore.engine.RenderCoreProviderCatalog;
+import dev.rendercore.engine.capability.ShaderPackRuntimeDiagnostics;
 import dev.rendercore.engine.ProviderDescriptor;
 import dev.rendercore.logging.RenderCoreLog;
 import net.neoforged.neoforge.common.NeoForge;
@@ -29,6 +30,7 @@ public final class RenderCore {
     public RenderCore() {
         RenderCoreLog.initialize(VERSION);
         RenderCoreLog.info("Initializing unified rendering core and loading configuration.");
+        RenderCoreLog.info(ShaderPackRuntimeDiagnostics.inspect().format());
         RenderCoreConfig.get().load();
 
         RenderCoreProviderCatalog catalog = providers();
