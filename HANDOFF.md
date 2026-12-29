@@ -143,6 +143,10 @@ Do not drift into unrelated optimization/cosmetic refactoring while correctness 
 - LevelRenderer.renderLevel() renders transparent geometry, particles, clouds and weather into those auxiliary targets and calls transparencyChain.process(). After processing it binds the current minecraft.getMainRenderTarget() again. Therefore, when RenderCore has swapped the main target, the transparency chain's captured main output and the currently swapped world target can diverge.
 - Vanilla LevelRenderer.resize(width,height) resizes the transparency PostChain when it exists; RenderCore's per-frame target swap does not currently update/rebind that chain or its temporary targets.
 
+### Entity-outline ordering clarification
+
+The inspected 1.21.1 GameRenderer.render() calls GameRenderer.renderLevel(), then LevelRenderer.doEntityOutline(), then the optional full-screen post effect. RenderCore's endWorldPass() is attached to the return of GameRenderer.renderLevel(), so the scaled world is composited to the native output before doEntityOutline() blits the outline target to the screen. This explains why resizing only LevelRenderer.entityTarget() can be intentional: that target contains the entity-outline result, which is overlaid afterward at native resolution. The outline target is not a general entity color buffer.
+
 ### Impact / confidence
 
 This is a HIGH-priority integration risk, conditional on the Fabulous/transparency PostChain being active. It is not yet a demonstrated in-game regression. In that mode, the vanilla transparency pipeline can continue targeting the original native-resolution RenderTarget while RenderCore expects the scaled worldTarget to contain the complete world image. Transparent terrain, particles, clouds and weather may therefore be composited outside the scaled world image or at mismatched dimensions, then be omitted/overwritten by RenderCore's final upscale. Confirm with a runtime test before calling it a user-visible bug.
