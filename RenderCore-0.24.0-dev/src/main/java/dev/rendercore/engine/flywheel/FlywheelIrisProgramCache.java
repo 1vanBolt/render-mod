@@ -11,9 +11,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /**
  * Render-thread-confined cache for Iris-aware Flywheel shader programs.
  *
- * <p>Entries are discarded after either Flywheel's source reload or compiler
- * invalidation. Lifecycle callbacks only mark the cache stale; the disposer runs
- * on the thread that next accesses or closes the cache and must be the render thread.</p>
+ * <p>Entries are discarded after Flywheel source reload, compiler invalidation,
+ * or Iris pipeline replacement. Lifecycle callbacks only mark the cache stale;
+ * the disposer runs on the thread that next accesses or closes the cache and must
+ * be the render thread. Iris owns every ShaderInstance returned by its pipeline:
+ * a disposer for this cache must release only RenderCore/Flywheel wrapper state
+ * and must never close or GL-delete the underlying Iris ShaderInstance.</p>
  */
 public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
     private final Map<K, V> entries = new HashMap<>();
@@ -26,7 +29,9 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
     private volatile boolean closed;
 
     public FlywheelIrisProgramCache(Consumer<? super V> disposer) {
-        this.disposer = Objects.requireNonNull(disposer, "disposer");
+        // Do not pass ShaderInstance::close or GlProgram::delete here. Iris tracks
+        // created shaders in IrisRenderingPipeline.loadedShaders and destroys them
+        // when that particular pipeline is torn down.
         FlywheelIrisBridgeLifecycle.Snapshot snapshot = FlywheelIrisBridgeLifecycle.snapshot();
         observedReloadGeneration = snapshot.programReloadGeneration();
         observedInvalidationGeneration = snapshot.compilerInvalidationGeneration();
