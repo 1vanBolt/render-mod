@@ -400,8 +400,6 @@ The user confirmed that Continuum is not used. These source notes are retained o
 
 - The user confirms **Colorwheel is installed**. Therefore the primary shader-pack/Create test path is Iris + MakeUp + Colorwheel, not only Flywheel's vanilla fallback. Record the active Flywheel backend in logs/tests (indirect/instancing as configured); do not assume which backend is active merely from mod presence.
 - Important nuance: MakeUp Ultra Fast is not in Colorwheel's current official shaderpack-supported list. Colorwheel's documentation describes a best-effort fallback mode for unsupported packs; third-party/community reports list MakeUp among packs tested in that mode. Treat MakeUp + Colorwheel as a required real-world compatibility test, not as guaranteed official shaderpack support. Compare Colorwheel fallback enabled/disabled if needed. Do not install Iris Flywheel Compat alongside Colorwheel; their mixins conflict.
-- The user confirms a **Sable + ScalableLux compatibility mod is installed**. Do not treat ScalableLux as absent or insist on removing it. The known Sable incompatibility declaration can be bypassed by compatibility mods, and the newer Sable ScalableLux Compat project documents an additional runtime fix for lights not illuminating sub-levels after world reload. Verify the exact installed compatibility mod/version and confirm Sable initialization in latest.log.
-- ScalableLux remains optional from the RenderCore perspective, but removal is not justified yet. First compare world-light update performance and Sable sub-level lighting with/without ScalableLux only if a controlled test shows a measurable issue. Do not remove it merely to satisfy Sable's original incompatibility metadata.
 - Colorwheel is a Flywheel backend integration for Iris, not a general replacement for RenderCore's world renderer. RenderCore must preserve its in-world draw path and shader/material state; Colorwheel's presence does not make the Flywheel path irrelevant.
 
 ### Current conclusion
@@ -458,10 +456,9 @@ Conclusion: the upstream architecture has explicit fallback and Sable integratio
 Inspected NTM-Decentralized-Edition docs/compatibility.md at the same public source snapshot as section 20.
 
 - NTM DE explicitly lists Create: Aeronautics / Sable as supported and says machines, cables, pipes and multiblocks work on physics builds.
-- ScalableLux is currently deprioritized per the user's instruction. The user has a Sable/ScalableLux compatibility mod installed and may remove ScalableLux later if it proves unnecessary, but RenderCore work must not investigate, alter, recommend removing, or depend on ScalableLux for now.
 - NTM DE's shader documentation requires Iris 1.8.14+ with Sodium 0.8.x and recommends Colorwheel because Flywheel turns itself off under shader packs without a compatible backend. Without Colorwheel, machines should still appear through the slower vanilla renderer; a large base can lose substantial FPS. When Colorwheel works, its backend is reported as colorwheel:indirect. For unsupported packs it may stay off or require its fallback mode.
 - NTM DE also documents shader-pack limitations: some effects lose fade/no-fog behavior and bullet tracers fall back to simple boxes. These are upstream shader integration limitations, not automatically RenderCore defects.
-- RenderCore HBM tests should record: whether Sable actually loaded; whether Colorwheel is present; the active Flywheel backend; and whether a shader pack is active. Ignore ScalableLux state in current RenderCore work unless the user explicitly brings it back into scope.
+
 
 ## 24. Distant Horizons 3.4.1 / OpenGL boundary audit (2026-12-29)
 
@@ -471,3 +468,36 @@ Inspected NTM-Decentralized-Edition docs/compatibility.md at the same public sou
 - For the current OpenGL scaler, the key unresolved question is the DH LOD pass boundary: whether it follows Minecraft.getMainRenderTarget() during RenderCore's temporary swap, binds a private framebuffer, or renders after the wrapped world pass. Verify the exact DH 3.4.1 source before adding a compatibility shim.
 - Runtime matrix once source audit is complete: DH off/on; Iris/MakeUp off/on; RenderCore off/on; compare LOD depth/occlusion at vanilla border, transparent terrain and sky; test window resize, world unload/reload and DH renderer shutdown. Record framebuffer, viewport, draw/read buffer and depth state at DH pass entry/exit in a diagnostic-only build, not with permanent per-frame GL polling.
 - No DH-specific production code change has been made. The findings above establish the OpenGL requirement and the exact source/runtime questions still open.
+
+
+## 25. RenderCore 0.26 — Renderer Core milestone (2026-12-29)
+
+The project is shifting from isolated hardening patches to a coherent renderer-core milestone. The detailed milestone contract is in `RENDERCORE_0.26_MILESTONE.md`.
+
+- Primary outcome: predictable OpenGL pass ownership, target lifecycle, color/depth correctness and compatibility diagnostics, with native-resolution UI preserved.
+- Active target stack: Minecraft 1.21.1 / NeoForge 21.1.265; Sodium 0.8.15; Iris 1.8.14 beta + MakeUp + Colorwheel; NTM DE beta.16 + matching DE Space beta.6-hotfix; Create/Aeronautics/Flywheel/Sable; DH 3.4.1; FancyMenu and JEI.
+- Continuum, Continuum Space, Golem Core and GemRender are out of scope.
+- Do not claim DX12 execution from a library override. APIRender native engine source remains unavailable; native implementation needs a documented ABI and lawful source/implementation path.
+- Runtime qualification remains mandatory. Source audits and successful CI builds are not proof of in-game compatibility.
+
+## 26. Scaled depth attachment resolve — implementation added, runtime unverified (2026-12-29)
+
+### Problem
+
+The world color compositor scales a lower-resolution world target into the native output. The previous depth/stencil preservation path used `glBlitFramebuffer` with different source and destination dimensions. OpenGL requires equal rectangle dimensions for depth/stencil blits, so this path is invalid when render scaling is active. Color can still appear correct while native output depth remains stale.
+
+### Change
+
+- Added `DepthAttachmentUpscaler`, a dedicated OpenGL 3.3 fullscreen pass that samples the source depth texture using nearest source-texel selection and writes `gl_FragDepth` into the native output depth attachment.
+- The pass saves/restores its modified framebuffer, draw-buffer, viewport, shader, VAO, texture/sampler, depth-test/function/write-mask, color-mask and capability state.
+- It disables polygon offset during the resolve to avoid perturbing copied depth values.
+- Equal-resolution depth/stencil copies continue to use framebuffer blits.
+- Scaled stencil is explicitly not copied: portable OpenGL 3.3 fragment shaders cannot write arbitrary stencil values. RenderCore emits a bounded warning when both targets have stencil and dimensions differ; it does not issue the invalid scaled stencil blit.
+- Resolve resources are released through `WorldRenderScaler.close()`.
+
+### Evidence / caveats
+
+- Code commits: `52dadf7` (depth resolve pass), `45e1674` (shader), `24cf88a` (scaled depth integration), `0b97b24` (polygon-offset isolation).
+- This is compile/runtime-unverified until the current CI run covers the final branch head and a Minecraft test confirms native depth behavior.
+- The shader performs nearest depth resampling; it does not reconstruct missing geometry or provide a true high-resolution depth buffer. Stencil-dependent downstream effects may remain limited at scaled resolution.
+- Temporal history capture uses the scaled source target and is a separate path; this change does not claim to fix the earlier temporal capture GL_INVALID_OPERATION report.
