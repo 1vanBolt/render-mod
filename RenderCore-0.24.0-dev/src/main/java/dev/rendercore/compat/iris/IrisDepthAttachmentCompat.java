@@ -35,12 +35,19 @@ public final class IrisDepthAttachmentCompat {
             return false;
         }
 
-        Boolean shaderPackInUse = isShaderPackInUse();
-        if (Boolean.FALSE.equals(shaderPackInUse)) {
+        return shouldSkipForState(isShaderPackInUse(), ready, unavailable);
+    }
+
+    static boolean shouldSkipForState(Boolean shaderPackInUse,
+                                      boolean adapterReady,
+                                      boolean adapterUnavailable) {
+        if (shaderPackInUse == null) {
+            return true;
+        }
+        if (!shaderPackInUse) {
             return false;
         }
-
-        return unavailable || !ready;
+        return adapterUnavailable || !adapterReady;
     }
 
     /**
