@@ -238,26 +238,42 @@ public final class WorldRenderScaler {
      * exits exceptionally. The incomplete frame is deliberately not composited.
      */
     public static void abortWorldPass() {
-        if (!active) return;
-
         Minecraft minecraft = Minecraft.getInstance();
         RenderTarget output = frameOutputTarget;
+        boolean wasActive = active;
         active = false;
-        failedClosed = true;
-        try {
-            if (output != null) {
-                restoreMainTarget(minecraft, output);
-                resizeEntityOutlineTarget(minecraft, output.width, output.height);
-                output.bindWrite(true);
-            } else {
-                RenderCoreLog.error("World render aborted without a saved native output target.", null);
-            }
-        } catch (RuntimeException exception) {
-            RenderCoreLog.error("Failed to restore native rendering after an exceptional world-render exit.", exception);
-        } finally {
-            frameOutputTarget = null;
+        if (wasActive) {
+            failedClosed = true;
         }
-        RenderCoreLog.warn("Minecraft world rendering exited exceptionally; RenderCore restored native rendering and disabled scaling for this session.");
+
+        // Keep restoration steps independent: resizing a post chain can itself fail
+        // after RenderTarget.resize() has rebound framebuffer 0.
+        if (output != null) {
+            try {
+                restoreMainTarget(minecraft, output);
+            } catch (RuntimeException exception) {
+                RenderCoreLog.error("Failed to restore Minecraft's main-target reference after an exceptional world-render exit.", exception);
+            }
+            try {
+                resizeEntityOutlineTarget(minecraft, output.width, output.height);
+            } catch (RuntimeException exception) {
+                RenderCoreLog.error("Failed to restore native entity-outline target dimensions after an exceptional world-render exit.", exception);
+            }
+        }
+
+        RenderTarget nativeTarget = output != null ? output : minecraft.getMainRenderTarget();
+        if (nativeTarget != null) {
+            try {
+                nativeTarget.bindWrite(true);
+            } catch (RuntimeException exception) {
+                RenderCoreLog.error("Failed to bind the native output after an exceptional world-render exit.", exception);
+            }
+        }
+
+        frameOutputTarget = null;
+        if (wasActive) {
+            RenderCoreLog.warn("Minecraft world rendering exited exceptionally; RenderCore restored native rendering and disabled scaling for this session.");
+        }
     }
 
     /**
