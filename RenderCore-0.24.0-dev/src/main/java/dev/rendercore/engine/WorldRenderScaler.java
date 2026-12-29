@@ -41,6 +41,7 @@ public final class WorldRenderScaler {
     private static boolean failedClosed;
     private static boolean loggedFirstFrame;
     private static boolean warnedConflict;
+    private static boolean warnedTransparencyFallback;
     private static int targetWidth = -1;
     private static int targetHeight = -1;
     private static int targetScale = -1;
@@ -93,6 +94,21 @@ public final class WorldRenderScaler {
             output = frameOutputTarget;
             active = false;
         }
+
+        // Vanilla Fabulous transparency owns a PostChain that captures the main
+        // RenderTarget in its passes. A per-frame main-target swap cannot redirect
+        // those already-created pass references safely, so preserve the vanilla
+        // pipeline at native resolution instead of producing an incomplete upscale.
+        if (((LevelRendererPostChainAccess) minecraft.levelRenderer).rendercore$getTransparencyChain() != null) {
+            GpuPassTimer.updatePipeline("NATIVE / VANILLA TRANSPARENCY CHAIN");
+            resizeEntityOutlineTarget(minecraft, output.width, output.height);
+            if (!warnedTransparencyFallback) {
+                warnedTransparencyFallback = true;
+                RenderCoreLog.warn("World scaling skipped while the vanilla Fabulous transparency chain is active; native rendering is preserved for transparent terrain, particles, clouds and weather.");
+            }
+            return;
+        }
+        warnedTransparencyFallback = false;
 
         int width = scaledDimension(output.width, scale);
         int height = scaledDimension(output.height, scale);
@@ -353,6 +369,7 @@ public final class WorldRenderScaler {
         failedClosed = false;
         loggedFirstFrame = false;
         warnedConflict = false;
+        warnedTransparencyFallback = false;
         targetWidth = targetHeight = targetScale = -1;
     }
 
