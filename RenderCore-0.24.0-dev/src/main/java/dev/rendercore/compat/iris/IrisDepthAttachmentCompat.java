@@ -25,6 +25,9 @@ public final class IrisDepthAttachmentCompat {
     private static volatile boolean dhHookReady;
     private static volatile boolean dhReattachPending;
     private static volatile boolean dhReconnectStarted;
+    private static volatile Object irisApiInstance;
+    private static volatile Method irisShaderPackInUseMethod;
+    private static volatile boolean irisApiResolutionFailed;
 
     private IrisDepthAttachmentCompat() {
     }
@@ -177,12 +180,37 @@ public final class IrisDepthAttachmentCompat {
     }
 
     private static Boolean isShaderPackInUse() {
+        Method method = irisShaderPackInUseMethod;
+        Object api = irisApiInstance;
+        if (method == null || api == null) {
+            synchronized (IrisDepthAttachmentCompat.class) {
+                method = irisShaderPackInUseMethod;
+                api = irisApiInstance;
+                if (method == null || api == null) {
+                    if (irisApiResolutionFailed) {
+                        return null;
+                    }
+                    try {
+                        ClassLoader loader = IrisDepthAttachmentCompat.class.getClassLoader();
+                        Class<?> apiClass = Class.forName(IRIS_API, false, loader);
+                        api = apiClass.getMethod("getInstance").invoke(null);
+                        method = apiClass.getMethod("isShaderPackInUse");
+                        if (api == null) {
+                            throw new IllegalStateException("IrisApi.getInstance() returned null");
+                        }
+                        irisApiInstance = api;
+                        irisShaderPackInUseMethod = method;
+                    } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+                        // Unknown is not treated as "no shader pack": preserve native rendering.
+                        irisApiResolutionFailed = true;
+                        return null;
+                    }
+                }
+            }
+        }
+
         try {
-            ClassLoader loader = IrisDepthAttachmentCompat.class.getClassLoader();
-            Class<?> apiClass = Class.forName(IRIS_API, false, loader);
-            Method getInstance = apiClass.getMethod("getInstance");
-            Object api = getInstance.invoke(null);
-            Object result = apiClass.getMethod("isShaderPackInUse").invoke(api);
+            Object result = method.invoke(api);
             return result instanceof Boolean value ? value : null;
         } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
             // Unknown is not treated as "no shader pack": preserve native rendering.
