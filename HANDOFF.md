@@ -677,3 +677,11 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - The failure handler now treats teardown as best-effort, attaches any cleanup exception as suppressed to the original failure, logs the original failure, and returns `false`. The pass remains fail-closed until explicit close/reinitialization.
 - This is an exception-path correction found by source inspection; it does not claim a reproduced driver failure. CI compilation and Minecraft runtime validation are still required.
 - Commit: `796dfd3`.
+
+
+### 38a. Apply primary-failure preservation to every compositor fallback
+
+- Extended the same correction to SpatialUpscaler, TemporalReconstruction, CameraMotionVectorPass and OpticalFlowPass. Their render-failure handlers previously called the shared cleanup helper directly; a cleanup exception could escape before the intended `false` fallback result was returned.
+- Each handler now catches cleanup failures and attaches them as suppressed to the original render exception. Temporal reconstruction independently attempts cleanup of its own resources and both child passes, so one child's teardown failure cannot prevent the other child from being closed.
+- Fail-closed flags/status are still set before cleanup and are not reset by these runtime-failure paths.
+- Commits: `0ed1721` (spatial), `a6a9e72` (temporal and child passes), `67a71c3` (camera motion), `9b91139` (optical flow).
