@@ -59,6 +59,26 @@ public final class GlslSourceToolsSmokeTest {
         require(GlslSourceTools.findMainFunction("void main() {} void main(int x) {}").isEmpty(),
                 "ambiguous multiple main definitions must fail closed");
 
+        require(IrisFlywheelVertexSourcePreflight.inspect(
+                        "#version 400 compatibility\\nvoid main() { gl_Position = vec4(0.0); }").accepted(),
+                "valid composed vertex shader must pass preflight");
+        require(IrisFlywheelVertexSourcePreflight.inspect(
+                        "void main() { gl_Position = vec4(0.0); }").failure()
+                        == IrisFlywheelVertexSourcePreflight.Failure.MISSING_VERSION_DIRECTIVE,
+                "missing version directive must fail closed");
+        require(IrisFlywheelVertexSourcePreflight.inspect(
+                        "#version 400 compatibility\\nvoid helper() {}").failure()
+                        == IrisFlywheelVertexSourcePreflight.Failure.MISSING_OR_AMBIGUOUS_MAIN,
+                "missing main function must fail closed");
+        require(IrisFlywheelVertexSourcePreflight.inspect(
+                        "#version 400 compatibility\\nvoid main() {} void main(int x) {}").failure()
+                        == IrisFlywheelVertexSourcePreflight.Failure.MISSING_OR_AMBIGUOUS_MAIN,
+                "ambiguous main functions must fail closed");
+        require(IrisFlywheelVertexSourcePreflight.inspect(
+                        "#version 400 compatibility\\nvoid main() {}").failure()
+                        == IrisFlywheelVertexSourcePreflight.Failure.MISSING_POSITION_OUTPUT,
+                "missing gl_Position output must fail closed");
+
         System.out.println("GlslSourceToolsSmokeTest: PASS");
     }
 
