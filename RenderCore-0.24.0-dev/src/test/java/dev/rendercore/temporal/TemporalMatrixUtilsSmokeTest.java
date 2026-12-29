@@ -1,5 +1,9 @@
 package dev.rendercore.temporal;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+
 /** Dependency-free verification of temporal view-projection composition and inversion. */
 public final class TemporalMatrixUtilsSmokeTest {
     private TemporalMatrixUtilsSmokeTest() { }
@@ -26,6 +30,7 @@ public final class TemporalMatrixUtilsSmokeTest {
 
         verifyCameraReprojection(matrices, currentViewProjection, projection);
         verifyRotatedCameraReprojection(projection);
+        verifyTemporalShaderRejectsNonFiniteSamples();
 
         tracker.record(sample(1_033_333_334L, 40.0, identity, projection));
         require(!tracker.snapshot().metadataHistoryValid(), "teleport must invalidate temporal history");
@@ -43,6 +48,30 @@ public final class TemporalMatrixUtilsSmokeTest {
         require(TemporalMatrixUtils.invert(new float[16]) == null,
                 "singular view-projection matrices must fail closed");
         System.out.println("TemporalMatrixUtilsSmokeTest: PASS");
+    }
+
+    /**
+     * Guards against regressions where NaN/Inf depth, motion, or history samples
+     * enter the reprojection math and poison an otherwise valid output frame.
+     */
+    private static void verifyTemporalShaderRejectsNonFiniteSamples() {
+        String resource = "assets/rendercore/shaders/upscale/temporal_reproject.fsh";
+        try (InputStream stream = TemporalMatrixUtilsSmokeTest.class.getClassLoader().getResourceAsStream(resource)) {
+            require(stream != null, "temporal reprojection shader resource must be packaged");
+            String shader = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            require(shader.contains("isnan(value)") && shader.contains("isinf(value)"),
+                    "temporal shader must define finite-value guards");
+            require(shader.contains("!finiteFloat(currentDepth)") && shader.contains("!finiteVec4(cameraMotion)"),
+                    "invalid current depth/motion must fall back to current color");
+            require(shader.contains("!finiteFloat(observedPreviousDepth)"),
+                    "invalid history depth must be rejected");
+            require(shader.contains("!finiteVec3(sampledHistory)"),
+                    "invalid history color must be rejected");
+            require(shader.contains("finiteVec4(flowMotion)"),
+                    "invalid optical-flow vectors must not be selected");
+        } catch (IOException exception) {
+            throw new AssertionError("Could not read temporal shader resource", exception);
+        }
     }
 
     /**
