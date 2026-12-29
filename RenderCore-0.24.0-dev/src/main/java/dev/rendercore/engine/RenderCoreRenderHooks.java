@@ -31,11 +31,11 @@ public final class RenderCoreRenderHooks {
         return new Registration(entry);
     }
 
-    public static int registeredCount() {
+    static int registeredCount() {
         return HOOKS.size();
     }
 
-    public static void dispatch(RenderCoreRenderPhase phase, RenderCoreRenderContext context) {
+    static void dispatch(RenderCoreRenderPhase phase, RenderCoreRenderContext context) {
         Objects.requireNonNull(phase, "phase");
         Objects.requireNonNull(context, "context");
         for (Entry entry : HOOKS) {
