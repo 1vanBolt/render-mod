@@ -583,3 +583,6 @@ The world color compositor scales a lower-resolution world target into the nativ
 - Before deleting `worldTarget` buffers, shutdown verifies that Minecraft no longer holds that object as its main render target. If restoration cannot be completed, the GL buffers are intentionally left for context teardown instead of deleting a framebuffer still referenced by Minecraft.
 - This is a fail-safe leak-at-shutdown rather than a dangling render-target reference/use-after-delete.
 - Commit: `4d2c3cf`.
+
+
+- Shutdown follow-up (`b3e814d`): retry the saved framebuffer bind only when Minecraft still references that saved target. If another system has replaced the main target, shutdown no longer binds an obsolete FBO merely because a stale recovery handle remains.
