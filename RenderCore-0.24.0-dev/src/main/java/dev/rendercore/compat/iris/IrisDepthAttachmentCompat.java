@@ -24,6 +24,7 @@ public final class IrisDepthAttachmentCompat {
     private static volatile boolean warnedUnavailable;
     private static volatile boolean dhHookReady;
     private static volatile boolean dhReattachPending;
+    private static volatile boolean dhReconnectStarted;
 
     private IrisDepthAttachmentCompat() {
     }
@@ -115,12 +116,26 @@ public final class IrisDepthAttachmentCompat {
      */
     public static boolean beforeDhReconnect() {
         dhHookReady = true;
-        if (!dhReattachPending) {
-            return false;
+        dhReconnectStarted = dhReattachPending;
+        return dhReconnectStarted;
+    }
+
+    /**
+     * Called only at the RETURN of Iris' reconnect method. Keeping the pending
+     * flag set until the method returns prevents a failed/aborted DH restore
+     * from accidentally re-enabling scaled rendering.
+     */
+    public static void afterDhReconnect() {
+        if (shouldClearDhReattachPending(dhReconnectStarted, true)) {
+            dhReattachPending = false;
+            dhReconnectStarted = false;
+            RenderCoreLog.debug("Restored Distant Horizons depth attachments after Iris target reattachment", true);
         }
-        dhReattachPending = false;
-        RenderCoreLog.debug("Restoring Distant Horizons depth attachments after Iris target reattachment", true);
-        return true;
+    }
+
+    static boolean shouldClearDhReattachPending(boolean reconnectStarted,
+                                                boolean methodReturnedNormally) {
+        return reconnectStarted && methodReturnedNormally;
     }
 
     static boolean requiresVersionBump(int cachedTextureId, int newTextureId,
