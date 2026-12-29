@@ -186,7 +186,9 @@ public final class WorldRenderScaler {
         active = false;
         if (output == null || worldTarget == null) {
             failedClosed = true;
+            TemporalInputMonitor.invalidateHistory("world pass lost its output target");
             RenderCoreLog.error("World scaling lost its output target; disabling scaling for this session.", null);
+            frameOutputTarget = null;
             return;
         }
 
@@ -252,6 +254,7 @@ public final class WorldRenderScaler {
         active = false;
         if (wasActive) {
             failedClosed = true;
+            TemporalInputMonitor.invalidateHistory("world pass exited exceptionally");
         }
 
         // Keep restoration steps independent: resizing a post chain can itself fail
@@ -568,6 +571,7 @@ public final class WorldRenderScaler {
     private static void failAndRestore(Minecraft minecraft, RenderTarget output, String reason, RuntimeException exception) {
         failedClosed = true;
         active = false;
+        TemporalInputMonitor.invalidateHistory("scaled world target setup failed");
         if (output != null) {
             try {
                 restoreMainTarget(minecraft, output);
