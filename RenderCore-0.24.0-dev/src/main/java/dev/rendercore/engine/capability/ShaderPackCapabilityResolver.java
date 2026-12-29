@@ -24,7 +24,9 @@ public final class ShaderPackCapabilityResolver {
                     ShaderPackSupportLevel.UNKNOWN, "", "Shaderpack state could not be determined");
         }
         if (!flywheelDetected) {
-            return coexistenceOnly("Flywheel was not detected; no Flywheel bridge is required");
+            return new ShaderPackCapabilityReport(ShaderPackState.ACTIVE,
+                    ShaderPackSupportLevel.NOT_APPLICABLE, "",
+                    "Flywheel was not detected; Flywheel bridge capability is not applicable");
         }
         if (evidence == null) {
             return coexistenceOnly("Flywheel is present, but no verified Iris bridge is registered");
