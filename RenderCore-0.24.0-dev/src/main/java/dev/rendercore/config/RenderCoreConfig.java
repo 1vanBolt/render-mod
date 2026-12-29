@@ -115,6 +115,7 @@ public final class RenderCoreConfig {
                 temporalUpscalerMode = TemporalUpscalerMode.RENDERCORE_CAMERA_REPROJECTION;
             }
             if (temporalReconstructionEnabled && renderScale >= 100) renderScale = 75;
+            normalizeDynamicResolutionMinimum();
             temporalHistoryWeight = clamp(integer(p, "temporalHistoryWeight", temporalHistoryWeight), 0, 95);
             temporalStabilityGuardEnabled = bool(p, "temporalStabilityGuardEnabled", temporalStabilityGuardEnabled);
             temporalOpticalFlowEnabled = bool(p, "temporalOpticalFlowEnabled", temporalOpticalFlowEnabled);
@@ -244,12 +245,12 @@ public final class RenderCoreConfig {
             // starting scale when the user selects it from the default 100% state.
             if (renderScale >= 100) renderScale = 75;
         }
+        normalizeDynamicResolutionMinimum();
     }
     public synchronized int getRenderScale() { return renderScale; }
     public synchronized void setRenderScale(int value) {
         renderScale = dev.rendercore.performance.DynamicResolutionController.quantize(value);
-        dynamicResolutionMinScale = dev.rendercore.performance.DynamicResolutionController.normalizeMinimum(
-                dynamicResolutionMinScale, renderScale);
+        normalizeDynamicResolutionMinimum();
     }
     public synchronized SharpeningMode getSharpeningMode() { return sharpeningMode; }
     public synchronized void setSharpeningMode(SharpeningMode value) { sharpeningMode = value == null ? SharpeningMode.AUTO : value; }
@@ -276,6 +277,11 @@ public final class RenderCoreConfig {
     public synchronized int getDynamicResolutionMinScale() { return dynamicResolutionMinScale; }
     public synchronized void setDynamicResolutionMinScale(int value) {
         dynamicResolutionMinScale = dev.rendercore.performance.DynamicResolutionController.normalizeMinimum(value, renderScale);
+    }
+
+    private void normalizeDynamicResolutionMinimum() {
+        dynamicResolutionMinScale = dev.rendercore.performance.DynamicResolutionController.normalizeMinimum(
+                dynamicResolutionMinScale, renderScale);
     }
     public synchronized boolean isPreserveHud() { return preserveHud; }
     public synchronized void setPreserveHud(boolean value) { preserveHud = value; }
@@ -307,6 +313,7 @@ public final class RenderCoreConfig {
             temporalInputDiagnostics = true;
             if (renderScale >= 100) renderScale = 75;
         }
+        normalizeDynamicResolutionMinimum();
     }
     public synchronized int getTemporalHistoryWeight() { return temporalHistoryWeight; }
     public synchronized void setTemporalHistoryWeight(int value) { temporalHistoryWeight = clamp(value, 0, 95); }
