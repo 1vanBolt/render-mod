@@ -69,6 +69,10 @@ public final class IrisDepthAttachmentCompat {
             return;
         }
 
+        // A previous successful call must not authorize scaling while this
+        // invocation is mutating Iris-owned framebuffer attachments. If Iris
+        // throws before RETURN, ready remains false and rendering stays native.
+        ready = false;
         try {
             resolveFields(renderTargets.getClass());
             int cachedTextureId = currentDepthTextureField.getInt(renderTargets);
@@ -97,7 +101,6 @@ public final class IrisDepthAttachmentCompat {
                         + " | version=" + newDepthBufferVersion);
             }
 
-            ready = true;
         } catch (ReflectiveOperationException | RuntimeException failure) {
             unavailable = true;
             ready = false;
@@ -106,6 +109,16 @@ public final class IrisDepthAttachmentCompat {
                 RenderCoreLog.warn("Iris depth attachment compatibility could not verify the 1.21.1 target layout; RenderCore world scaling will remain disabled while Iris shader packs are active. Reason: "
                         + failure);
             }
+        }
+    }
+
+    /**
+     * Called only at the normal RETURN of Iris RenderTargets.resizeIfNeeded().
+     * A HEAD hook alone is not proof that Iris completed its reattachment work.
+     */
+    public static void afterRenderTargetsResize() {
+        if (!unavailable) {
+            ready = true;
         }
     }
 
