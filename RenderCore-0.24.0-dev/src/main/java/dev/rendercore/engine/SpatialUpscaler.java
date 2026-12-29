@@ -341,7 +341,6 @@ public final class SpatialUpscaler {
         if (spatialProgram != 0) glDeleteProgram(spatialProgram);
         if (easuProgram != 0) glDeleteProgram(easuProgram);
         if (rcasProgram != 0) glDeleteProgram(rcasProgram);
-        GpuPassTimer.close();
         if (casProgram != 0) glDeleteProgram(casProgram);
         if (vertexArray != 0) glDeleteVertexArrays(vertexArray);
         if (sampler != 0) glDeleteSamplers(sampler);
