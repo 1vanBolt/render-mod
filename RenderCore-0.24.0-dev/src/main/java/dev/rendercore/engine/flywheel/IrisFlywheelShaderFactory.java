@@ -27,7 +27,9 @@ public final class IrisFlywheelShaderFactory {
             IrisProgramSourceResolver.ResolvedProgram resolved,
             String derivedName,
             String flywheelVertexSource) throws IOException {
-        if (resolved == null || !IrisFlywheelVertexSourcePreflight.inspect(flywheelVertexSource).accepted()) {
+        if (resolved == null
+                || !IrisFlywheelVertexSourcePreflight.inspect(flywheelVertexSource).accepted()
+                || IrisFlywheelExtendedVertexLayout.inspect() != FlywheelExtendedVertexLayoutContract.Failure.NONE) {
             return Optional.empty();
         }
         boolean embedded = !resolved.shadowPass()
