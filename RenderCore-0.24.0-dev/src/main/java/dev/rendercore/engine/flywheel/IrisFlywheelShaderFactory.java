@@ -29,7 +29,8 @@ public final class IrisFlywheelShaderFactory {
             String derivedName,
             String flywheelVertexSource) throws IOException {
         if (resolved == null) return Optional.empty();
-        if (embedded != (resolved.programId() == net.irisshaders.iris.shaderpack.loading.ProgramId.Terrain)) {
+        if (!resolved.shadowPass()
+                && embedded != (resolved.programId() == net.irisshaders.iris.shaderpack.loading.ProgramId.Terrain)) {
             return Optional.empty();
         }
 
