@@ -30,6 +30,9 @@ public final class IrisFlywheelShaderFactory {
             String flywheelVertexSource,
             String shaderpackFragmentSource) throws IOException {
         if (resolved == null) return Optional.empty();
+        if (embedded != (resolved.programId() == net.irisshaders.iris.shaderpack.loading.ProgramId.Terrain)) {
+            return Optional.empty();
+        }
 
         try {
             if (!IrisApi.getInstance().isShaderPackInUse()) return Optional.empty();
