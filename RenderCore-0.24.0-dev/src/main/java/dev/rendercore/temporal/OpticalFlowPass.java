@@ -303,6 +303,9 @@ public final class OpticalFlowPass {
         private final int previousProgram = glGetInteger(GL_CURRENT_PROGRAM);
         private final int previousVertexArray = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         private final int previousDrawFramebuffer = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
+        // Draw-buffer selection is framebuffer state; restore the game's selection
+        // after returning from the private optical-flow target.
+        private final int previousDrawBuffer = glGetInteger(GL_DRAW_BUFFER);
         private final int previousActiveTexture = glGetInteger(GL_ACTIVE_TEXTURE);
         private final boolean previousDepthMask = glGetBoolean(GL_DEPTH_WRITEMASK);
         private final int[] previousViewport = new int[4];
@@ -333,6 +336,7 @@ public final class OpticalFlowPass {
             glUseProgram(previousProgram);
             glBindVertexArray(previousVertexArray);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
+            glDrawBuffer(previousDrawBuffer);
             for (int i = 0; i < TEXTURE_UNITS.length; i++) {
                 glActiveTexture(TEXTURE_UNITS[i]);
                 glBindTexture(GL_TEXTURE_2D, previousTextures[i]);
