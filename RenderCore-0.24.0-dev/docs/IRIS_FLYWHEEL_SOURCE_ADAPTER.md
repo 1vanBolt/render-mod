@@ -2,7 +2,7 @@
 
 Status: implementation scaffold; not an active Flywheel backend.
 
-This document tracks the adapter contract for the stacked implementation PR; it is not a user-facing configuration guide.
+This document tracks the adapter contract for the stacked implementation PR; it is not a user-facing configuration guide. CI now includes the lifecycle-foundation branch as a valid pull-request base so this stacked layer can be built independently.
 
 ## Program selection
 
