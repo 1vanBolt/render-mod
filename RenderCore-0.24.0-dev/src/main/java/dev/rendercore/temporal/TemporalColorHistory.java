@@ -177,7 +177,10 @@ public final class TemporalColorHistory {
         } catch (RuntimeException exception) {
             failureCount++;
             copyFailure = exception;
-            copyFailureMessage = "OpenGL color/depth copy failed: " + exception.getClass().getSimpleName();
+            copyFailureMessage = "OpenGL color/depth copy failed: " + exception.getClass().getSimpleName()
+                    + " | color-format=0x" + Integer.toHexString(sourceFormat)
+                    + " | depth-format=0x" + Integer.toHexString(sourceDepthFormat)
+                    + " | size=" + frameWidth + "x" + frameHeight;
         } finally {
             if (timerStarted) GpuPassTimer.end();
             restoreFramebufferState(oldReadFramebuffer, oldDrawFramebuffer, oldReadBuffer, oldDrawBuffer);
@@ -193,7 +196,7 @@ public final class TemporalColorHistory {
             RenderCoreLog.error("Temporal color/depth history copy failed; capture is disabled for this session to prevent a per-frame retry loop.", copyFailure);
             destroyResources(false);
             lastStatus = copyFailureMessage + " | capture disabled until re-enabled";
-            return failedResult(copyFailureMessage);
+            return failedResult(lastStatus);
         }
         if (!copied) return failedResult(lastStatus);
 
