@@ -32,6 +32,7 @@ public final class DynamicResolutionController {
     private int targetFps;
     private boolean enabled;
     private State state = State.DISABLED;
+    private State lastScaleAction = State.HOLDING;
 
     public synchronized void configure(boolean enabled, int baseScale, int minimumScale, int targetFps) {
         int previousBaseScale = this.baseScale;
@@ -50,6 +51,7 @@ public final class DynamicResolutionController {
             reset();
             effectiveScale = baseScale;
             state = State.WARMING_UP;
+            lastScaleAction = State.HOLDING;
         } else if (this.baseScale != previousBaseScale && effectiveScale > this.baseScale) {
             effectiveScale = this.baseScale;
             state = State.HOLDING;
@@ -66,6 +68,7 @@ public final class DynamicResolutionController {
         framesSinceScaleChange = COOLDOWN_FRAMES;
         effectiveScale = enabled ? baseScale : quantize(clamp(baseScale, 25, 100));
         state = enabled ? State.WARMING_UP : State.DISABLED;
+        lastScaleAction = State.HOLDING;
     }
 
     public synchronized void resetToBase() {
@@ -79,6 +82,7 @@ public final class DynamicResolutionController {
         frameCount = 0;
         framesSinceScaleChange = COOLDOWN_FRAMES;
         state = State.DISABLED;
+        lastScaleAction = State.HOLDING;
     }
 
     public synchronized void suspend() {
@@ -123,7 +127,7 @@ public final class DynamicResolutionController {
         long stableNanos = (emaNanos * 70L + rollingAverageNanos * 30L) / 100L;
         double targetNanos = 1_000_000_000.0 / targetFps;
         if (framesSinceScaleChange < COOLDOWN_FRAMES) {
-            state = effectiveScale < baseScale ? State.HOLDING : State.HOLDING;
+            state = lastScaleAction;
             return effectiveScale;
         }
 
@@ -131,15 +135,18 @@ public final class DynamicResolutionController {
             effectiveScale = quantize(clamp(effectiveScale - STEP_PERCENT, minimumScale, baseScale));
             framesSinceScaleChange = 0;
             state = State.DOWNSCALING;
+            lastScaleAction = State.DOWNSCALING;
             return effectiveScale;
         }
         if (stableNanos < targetNanos * 0.90 && effectiveScale < baseScale) {
             effectiveScale = quantize(clamp(effectiveScale + STEP_PERCENT, minimumScale, baseScale));
             framesSinceScaleChange = 0;
             state = State.RECOVERING;
+            lastScaleAction = State.RECOVERING;
             return effectiveScale;
         }
         state = State.HOLDING;
+        lastScaleAction = State.HOLDING;
         return effectiveScale;
     }
 

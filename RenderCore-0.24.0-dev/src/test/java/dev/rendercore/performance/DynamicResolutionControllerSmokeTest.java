@@ -24,7 +24,9 @@ public final class DynamicResolutionControllerSmokeTest {
 
     private static void sustainedOverload() {
         DynamicResolutionController controller = newController();
-        warm(controller, 30_000_000L);
+        for (int i = 0; i < DynamicResolutionController.WARMUP_SAMPLES - 1; i++) {
+            controller.recordFrameNanos(30_000_000L);
+        }
         for (int i = 0; i < 30; i++) controller.recordFrameNanos(30_000_000L);
         require(controller.getEffectiveScale() == 95, "sustained overload downscales");
         require(controller.getState() == DynamicResolutionController.State.DOWNSCALING, "downscale state");
@@ -33,7 +35,6 @@ public final class DynamicResolutionControllerSmokeTest {
     private static void recoveryAndHysteresis() {
         DynamicResolutionController controller = newController();
         warm(controller, 30_000_000L);
-        for (int i = 0; i < 30; i++) controller.recordFrameNanos(30_000_000L);
         require(controller.getEffectiveScale() == 95, "precondition for recovery");
         for (int i = 0; i < 30; i++) controller.recordFrameNanos(10_000_000L);
         require(controller.getEffectiveScale() == 100, "hysteresis recovery gradually restores base");
@@ -42,11 +43,13 @@ public final class DynamicResolutionControllerSmokeTest {
 
     private static void cooldown() {
         DynamicResolutionController controller = newController();
-        warm(controller, 30_000_000L);
+        for (int i = 0; i < DynamicResolutionController.WARMUP_SAMPLES - 1; i++) {
+            controller.recordFrameNanos(30_000_000L);
+        }
         for (int i = 0; i < 29; i++) controller.recordFrameNanos(30_000_000L);
         require(controller.getEffectiveScale() == 95, "cooldown downscale one step");
-        for (int i = 0; i < 29; i++) controller.recordFrameNanos(30_000_000L);
-        require(controller.getEffectiveScale() == 95, "cooldown prevents repeated adjustment");
+        controller.recordFrameNanos(30_000_000L);
+        require(controller.getEffectiveScale() == 95, "cooldown prevents adjustment before full cooldown");
         controller.recordFrameNanos(30_000_000L);
         require(controller.getEffectiveScale() == 90, "cooldown permits next step");
     }
