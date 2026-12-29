@@ -427,3 +427,44 @@ Native DX12/Vulkan work may be incrementally implemented, but PBO readback, full
 - Distant Horizons official source is hosted on GitLab; access failed in this environment.
 - Sable public source could not be identified with sufficient version/repository confidence.
 - HBM/NTM Continuum and Aeronautics source archives were not supplied or located as an authoritative 1.21.1 source set.
+
+
+## Current 0.25.0-dev render-boundary review (2026-12-29)
+
+This section supplements the historical compatibility audit with a source review of the current `rendercore-0.25.0-dev` branch. It does not claim that third-party renderers were executed in-game.
+
+### Confirmed source behavior
+
+- `GameRendererMixin` wraps only `GameRenderer.renderLevel` with MixinExtras `@WrapMethod`. RenderCore starts the temporary target swap before calling the original method, and finishes/aborts in a `finally` boundary.
+- The GUI/HUD path is outside this wrapper and therefore remains on Minecraft's native-resolution output target after the world compositor returns.
+- The first-person hand is rendered within the wrapped world method; RenderCore has a dedicated `renderItemInHand` HEAD hook to rebind the scaled world target before hand rendering.
+- Entity-outline post-processing is resized as a complete `PostChain` when the world target changes size, rather than resizing only its final target.
+- When the vanilla transparency chain is active, RenderCore deliberately bypasses world scaling and preserves native rendering. This avoids redirecting the main target while vanilla transparency passes retain references to their original render targets.
+- If the wrapped world method exits exceptionally, the wrapper calls `abortWorldPass()` and does not composite an incomplete frame.
+
+### Integration boundaries that remain unproven
+
+| Integration | Source-level expectation | Runtime question |
+|---|---|---|
+| Iris | Iris hooks that execute inside the original `renderLevel` call are within RenderCore's wrapped invocation. | Does the actual Iris version's injection/wrapper ordering leave all Iris finalization and shader target ownership correct? |
+| Distant Horizons | DH rendering invoked from inside the wrapped world pass sees the temporary main-target selection. | Does DH also render through independent callbacks/targets outside this method, and do those passes remain correctly ordered and sized? |
+| Create / Flywheel / Aeronautics | Direct rendering into Minecraft's currently bound main target is captured by the scaled world pass. | Which contraption/instancing paths use private render targets or later render callbacks, and do they composite at the correct resolution? |
+| Veil and other post-processing mods | RenderCore restores the native target before its own fullscreen compositor and returns control before later GUI composition. | Do third-party post chains cache the original main-target object or assume a particular FBO binding/draw-buffer state across the method boundary? |
+| FancyMenu / JEI | Their GUI composition is outside the `renderLevel` wrapper and is intended to remain native resolution. | Verify screen transitions, overlays, focus, search widgets and input with the actual modpack. |
+
+### Risk classification
+
+- **No confirmed source-level defect found in the current method boundary** for the listed integrations.
+- **High runtime-integration risk:** Iris/DH/Create may have renderer phases or private target lifetimes that cannot be established from RenderCore source alone.
+- **Known intentional fallback:** vanilla Fabulous transparency chain means native-resolution world rendering for that pass.
+- **Not tested:** shader output, contraption visibility, DH LOD composition, post-processing order, GUI focus/input, or frame pacing.
+
+### Recommended runtime sequence
+
+1. Open a world with plain OpenGL and no shader pack; verify target swap, hand, entity outlines, resize, world leave/re-enter and shutdown.
+2. Enable Iris with MakeUp; verify shader compilation, transparency, shadows, hand and target restoration.
+3. Enable Distant Horizons; compare near terrain, LOD transitions and horizon composition.
+4. Exercise Create contraptions, moving entities and Aeronautics scenes; check both static blocks and moving/instanced visuals.
+5. Verify FancyMenu and JEI screens, overlays, focus, search and input after world/menu transitions.
+
+Do not infer compatibility from successful compilation. These integrations require the real 1.21.1 modpack and GPU.
