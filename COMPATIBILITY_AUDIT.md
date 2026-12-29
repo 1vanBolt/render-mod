@@ -350,7 +350,6 @@ Native DX12/Vulkan work may be incrementally implemented, but PBO readback, full
 | Medium | Shutdown/context teardown | close hooks execute before render shutdown resources are known to be context-valid | Close crashes or leaked GPU resources | Runtime test world unload, renderer reload and client exit |
 | Medium | JEI/FancyMenu custom GUI/input | GUI native in source architecture, but both custom input paths exist | Mouse/keyboard/focus regressions may appear despite native target separation | Run exact input/resize/focus test matrix |
 | Medium | Distant Horizons and Iris blend | Iris source contains DH compat; DH source unavailable | LOD/normal terrain depth blend, fog and temporal history | Obtain exact DH source/build and test normal/LOD/depth boundaries |
-| Low | ScalableLux direct target interaction | Lighting/light-update source found, no direct FBO usage in the sampled sources | Low direct framebuffer risk | Keep in compatibility matrix; no code change is justified from source |
 
 ## 10. References
 
@@ -422,7 +421,6 @@ Native DX12/Vulkan work may be incrementally implemented, but PBO readback, full
 
 - JEI: https://github.com/mezz/JustEnoughItems
 - FancyMenu: https://github.com/Keksuccino/FancyMenu
-- ScalableLux: https://github.com/RelativityMC/ScalableLux
 
 ### Unresolved official sources
 
