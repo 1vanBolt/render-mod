@@ -39,17 +39,17 @@ public final class GlslSourceToolsSmokeTest {
                 "main function range must include its signature");
         require(main.body(source).contains("if (position.x > 0.0)"),
                 "main body range must handle nested braces");
-        String prefixed = GlslSourceTools.prependToMainBody(source, "    flw_init();\\n").orElseThrow();
+        String prefixed = GlslSourceTools.prependToMainBody(source, "    flw_init();\n").orElseThrow();
         require(GlslSourceTools.findMainFunction(prefixed).orElseThrow().body(prefixed).startsWith("    flw_init();"),
                 "main-body prefix must be inserted inside main");
-        String declarations = GlslSourceTools.insertBeforeMain(source, "vec3 flw_position;\\n").orElseThrow();
+        String declarations = GlslSourceTools.insertBeforeMain(source, "vec3 flw_position;\n").orElseThrow();
         require(declarations.indexOf("vec3 flw_position;") < declarations.indexOf("void main()"),
                 "declarations must be inserted before main");
         require(GlslSourceTools.removeMainFunction(source).orElseThrow().contains("const charText"),
                 "main function removal must preserve surrounding source");
         require(!GlslSourceTools.removeMainFunction(source).orElseThrow().contains("vec4 position = gl_Vertex"),
                 "main function removal must remove its body");
-        String versioned = "#version 400 compatibility\\n#extension GL_ARB_gpu_shader5 : enable\\nvoid main() {}";
+        String versioned = "#version 400 compatibility\n#extension GL_ARB_gpu_shader5 : enable\nvoid main() {}";
         String noVersion = GlslSourceTools.stripVersionDirective(versioned);
         require(!noVersion.contains("#version") && noVersion.contains("#extension"),
                 "version stripping must preserve extension directives");
