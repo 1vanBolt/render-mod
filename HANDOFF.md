@@ -364,8 +364,9 @@ HBM is now a first-class renderer compatibility target, not a generic smoke-test
 
 | Stack | Source/config version inspected | Key rendering path |
 |---|---|---|
-| NTM: Decentralized Edition + NTM DE: Space | DE 1.0.0-beta.16; Space 0.1.0-beta.6-hotfix, declared against DE beta.16 | 1.21.1 immediate BlockEntityRenderer bridge + custom HBM RenderType/shader pipelines; Space custom sky/planet renderer |
-| NTM - Continuum + NTM: Continuum Space | Continuum source root currently declares 1.0.10; Continuum Space root declares 1.0.7; both have 1.21.1 NeoForge nodes | Golem Core CompatBER / GemBER, GemRender OBJ machine rendering, custom door renderers, Space custom sky and machine renderers |
+| **IN SCOPE: NTM: Decentralized Edition + NTM DE: Space** | DE 1.0.0-beta.16; Space 0.1.0-beta.6-hotfix, declared against DE beta.16 | 1.21.1 immediate BlockEntityRenderer bridge + custom HBM RenderType/shader pipelines; Space custom sky/planet renderer |
+
+**Scope clarification (2026-12-29):** The user confirmed that their target HBM stack is Decentralized Edition + its DE Space addon only. NTM Continuum, Continuum Space, Golem Core and GemRender are out of scope. Any Continuum/Golem Core notes below are archival research only and must not drive RenderCore implementation or runtime testing.
 
 ### NTM: Decentralized Edition
 
@@ -382,29 +383,25 @@ HBM is now a first-class renderer compatibility target, not a generic smoke-test
 - SkyDraws.GlState captures depth-test enable/function/write mask, blend enable/factors and culling. Its restore path sets color mask to all-true rather than restoring the previous color mask; this is a source-level state-boundary risk if a caller enters with a non-default mask. SpaceSkies.render() also deliberately restores a vanilla-like baseline after its sky pass (white shader color, blend off, depth/cull on, depth writes on). This is not yet a confirmed RenderCore conflict; verify under Iris and any shadow/alternate render pass before considering a compatibility shim.
 - Space has its own SpaceShaders programs and SkyPipelines, plus custom planet atmosphere, black-hole, rings, lights, weather and cloud rendering. CloudLayer owns a cached VertexBuffer and draws through vanilla cloud RenderTypes. The DE Space project documents known Sodium limitations for extra cloud layers and shader-pack planet fog; keep those as addon limitations, not automatically RenderCore regressions.
 
-### NTM - Continuum + NTM: Continuum Space
+### NTM - Continuum + NTM: Continuum Space — HISTORICAL / OUT OF SCOPE
 
-- Inspected Warfactory-Official/NTM-Continuum 1.21.1 source and versions/1.21.1-neoforge/gradle.properties. The 1.21.1 node targets NeoForge 21.1.248, Sodium 0.8.12, GemRender CurseForge file 10498807 (comment identifies GemRender 0.2.1), Iris 1.8.14-beta.1, Sable 2.0.6, Create 6.0.10 and Aeronautics 1.3.2. The current source root declares Continuum 1.0.10; do not assume that is the user's installed/released jar without checking its metadata.
-- HbmBlockEntityRenderers registers a large set of GemBER machine renderers, including RBMK columns and animated machines. MachineObjRenderer builds Gem parts with cutout/cutout-no-cull/cutout-cull surfaces and enables off-screen rendering with a 256-block view distance. This is a separate renderer path from ordinary vanilla block models and from the DE immediate-submit bridge. Test GemRender enabled and disabled, then repeat with Iris/MakeUp and Sable sub-levels.
-- Continuum doors use CompatBER custom geometry: RenderDoorGeneric selects cutout or translucent render types; RenderBlastDoor uses entityCutoutNoCull. Keep door variants and machine OBJ models as distinct test groups.
-- Continuum Space is a separate addon (mod.id=ntmspace, root source version 1.0.7) and its 1.21.1 NeoForge node uses the same GemRender build as Continuum. It has its own sky pipelines, cloud layers and Space machine/entity renderers. Test it as a matched Continuum + Continuum Space stack, not with DE Space.
+The user confirmed that Continuum is not used. These source notes are retained only for historical reference; do not treat Continuum, Continuum Space, Golem Core or GemRender as target dependencies or compatibility requirements.
 
 ### Required HBM runtime matrix
 
 1. DE beta.16 alone; then DE beta.16 + DE Space beta.6-hotfix. Repeat without RenderCore, with RenderCore spatial scaling, and with temporal reconstruction only after the capture path is stable.
-2. Continuum 1.21.1 alone; then Continuum + Continuum Space 1.21.1. GemRender on/off is a required comparison because the machine renderer path changes.
-3. For each matched stack: OpenGL without shaders; Iris 1.8.14 beta + MakeUp; and the relevant Flywheel/GemRender shader-pack backend. Keep the user's newer NeoForge/Sodium/Sable builds in the final test pass.
-4. Door suite: generic/vault/airlock/sliding/blast doors, closed/opening/open/closing, every skin/texture family, cutout vs blended parts, and both sides of the model. Record whether ordinary blocks remain visible.
+2. Test the matched DE stack on OpenGL without shaders, then Iris 1.8.14 beta + MakeUp. Keep the user's newer NeoForge/Sodium/Sable builds in the final test pass.
+3. Door suite: generic/vault/airlock/sliding/blast doors, closed/opening/open/closing, every skin/texture family, cutout vs blended parts, and both sides of the model. Record whether ordinary blocks remain visible.
 5. Machine suite: RBMK rods/control rods, turbines, chemical/assembly machines, multiblock OBJ bodies, beams, particles, explosions and dynamic lights. Repeat stationary and on Sable/Aeronautics moving sub-levels; specifically check non-physical visual elements such as wheels/cart separately from normal blocks.
 6. Space suite: sky disc, stars, sun, planets, atmospheres, rings, city lights, black holes, weather/cloud layers, rockets/stations, Space machine renderers, oxygen/effect HUD, dimension transitions and resource reload. Check depth writes and color mask before/after sky rendering.
 
 ### Current conclusion
 
-- Source inspection confirms HBM uses several nontrivial render paths that RenderCore must explicitly support. It does not yet prove a RenderCore/HBM incompatibility or fix the user's transparent doors / invisible moving visuals.
-- No HBM-specific production code change has been made. The findings above are test requirements and source-level risk notes. Do not remove HBM, GemRender, Flywheel, Create, Aeronautics or Space addons to work around a renderer bug.
-- Relevant inspected source repositories: SecretAgent12/NTM-Decentralized-Edition, SecretAgent12/NTM-DE-Space-Addon, Warfactory-Official/NTM-Continuum, and Warfactory-Official/NTM-Continuum-Space.
+- Source inspection confirms NTM DE and its Space addon use several nontrivial render paths that RenderCore must explicitly support. It does not yet prove a RenderCore/HBM incompatibility or fix the user's transparent doors / invisible moving visuals.
+- No HBM-specific production code change has been made. The findings above are test requirements and source-level risk notes. Do not remove HBM DE, its Space addon, Flywheel, Create or Aeronautics to work around a renderer bug.
+- In-scope source repositories: SecretAgent12/NTM-Decentralized-Edition and SecretAgent12/NTM-DE-Space-Addon.
 
-## 21. GemRender / Golem Core / Sable integration audit (2026-12-29)
+## 21. GemRender / Golem Core / Sable integration audit — HISTORICAL / OUT OF SCOPE (2026-12-29)
 
 Inspected the current public Warfactory-Official/Golem-Core source, including Visuals, GemBER, GemRender, GemVisual, SubLevels and the NeoForge Sable entry point. This is directly relevant to the Continuum + GemRender stack and gives reusable regression scenarios.
 
@@ -434,7 +431,7 @@ Inspected the current public Warfactory-Official/Golem-Core source, including Vi
 
 Conclusion: the upstream architecture has explicit fallback and Sable integration, but these paths are complex enough to require dedicated runtime comparisons. No RenderCore production code change has been made from this audit.
 
-## 22. Continuum Space / Golem Core sky hook audit (2026-12-29)
+## 22. Continuum Space / Golem Core sky hook audit — HISTORICAL / OUT OF SCOPE (2026-12-29)
 
 - Inspected NTM-Continuum-Space source classes OrbitSky, WarSky, SpaceSkies, SpaceClouds and SpaceClient, plus Golem Core Sky, Skyboxes, MixinSkyRender, Passes and SkyShaders.
 - Continuum Space does not use the DE Space addon's SpaceSkies/SkyDraws implementation. It registers skyboxes through Golem Core's Skyboxes.SKYBOXES and world modifiers through Skies.MODIFIERS. OrbitSky and WarSky implement Skyboxes.Skybox; they draw through Golem Core's Sky API.
@@ -446,6 +443,8 @@ Conclusion: the upstream architecture has explicit fallback and Sable integratio
 - Conclusion: the Continuum Space sky path is source-level inside the normal world render wrapper and appears compatible with the target-swap architecture; no direct RenderCore defect is proven. Its custom sky shaders, cloud hooks, fog modifiers and machine renderers remain runtime test requirements.
 
 ## 23. NTM DE upstream compatibility notes relevant to the user's modpack (2026-12-29)
+
+**Active target:** NTM Decentralized Edition + NTM DE: Space only. Continuum, Continuum Space, Golem Core and GemRender are explicitly excluded.
 
 Inspected NTM-Decentralized-Edition docs/compatibility.md at the same public source snapshot as section 20.
 
