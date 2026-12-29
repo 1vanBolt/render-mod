@@ -104,6 +104,9 @@ public final class TemporalReconstruction {
                 initialize();
                 disableConflictingState();
                 glBindFramebuffer(GL_DRAW_FRAMEBUFFER, output.frameBufferId);
+                // RenderTarget draw-buffer selection is persistent FBO state. Preserve
+                // the output FBO's own selection as well as the previously bound FBO.
+                ignored.captureDrawBufferForCurrentFramebuffer();
                 glDrawBuffer(GL_COLOR_ATTACHMENT0);
                 int outputStatus = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER);
                 if (outputStatus != GL_FRAMEBUFFER_COMPLETE) {
@@ -353,9 +356,11 @@ public final class TemporalReconstruction {
         private final int previousProgram = glGetInteger(GL_CURRENT_PROGRAM);
         private final int previousVertexArray = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         private final int previousDrawFramebuffer = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
-        // Draw-buffer selection belongs to the framebuffer object. The resolve
-        // binds the game's output FBO and changes its selection, so restore both.
+        // Draw-buffer selection belongs to the framebuffer object. Preserve the
+        // original binding's selection and the output FBO's selection independently.
         private final int previousDrawBuffer = glGetInteger(GL_DRAW_BUFFER);
+        private int outputFramebuffer = -1;
+        private int outputDrawBuffer;
         private final int previousActiveTexture = glGetInteger(GL_ACTIVE_TEXTURE);
         private final boolean previousDepthMask = glGetBoolean(GL_DEPTH_WRITEMASK);
         private final int[] previousViewport = new int[4];
@@ -381,10 +386,21 @@ public final class TemporalReconstruction {
             glActiveTexture(previousActiveTexture);
         }
 
+        private void captureDrawBufferForCurrentFramebuffer() {
+            outputFramebuffer = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
+            outputDrawBuffer = glGetInteger(GL_DRAW_BUFFER);
+        }
+
         @Override
         public void close() {
             glUseProgram(previousProgram);
             glBindVertexArray(previousVertexArray);
+            // Restore the output FBO before switching back: otherwise its
+            // GL_DRAW_BUFFER mutation would leak into later mod/render passes.
+            if (outputFramebuffer >= 0 && outputFramebuffer != previousDrawFramebuffer) {
+                glBindFramebuffer(GL_DRAW_FRAMEBUFFER, outputFramebuffer);
+                glDrawBuffer(outputDrawBuffer);
+            }
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
             glDrawBuffer(previousDrawBuffer);
             for (int i = 0; i < TEXTURE_UNITS.length; i++) {
