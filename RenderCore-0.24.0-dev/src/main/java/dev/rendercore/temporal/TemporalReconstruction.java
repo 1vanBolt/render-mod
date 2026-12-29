@@ -321,23 +321,36 @@ public final class TemporalReconstruction {
     }
 
     public static void close() {
-        if (program == 0 && vertexArray == 0 && colorSampler == 0 && depthSampler == 0) {
+        RuntimeException failure = null;
+        if (program != 0 || vertexArray != 0 || colorSampler != 0 || depthSampler != 0) {
+            try {
+                RenderSystem.assertOnRenderThread();
+                closeGlResources();
+            } catch (RuntimeException exception) {
+                failure = exception;
+            }
+        } else {
             initialized = false;
             failed = false;
             lastStatus = "waiting for first temporal frame";
-            CameraMotionVectorPass.close();
-            OpticalFlowPass.close();
-            LOGGED_ACTIVE.clear();
-            return;
         }
-        RenderSystem.assertOnRenderThread();
-        closeGlResources();
-        CameraMotionVectorPass.close();
-        OpticalFlowPass.close();
+        try {
+            CameraMotionVectorPass.close();
+        } catch (RuntimeException exception) {
+            if (failure == null) failure = exception;
+            else if (failure != exception) failure.addSuppressed(exception);
+        }
+        try {
+            OpticalFlowPass.close();
+        } catch (RuntimeException exception) {
+            if (failure == null) failure = exception;
+            else if (failure != exception) failure.addSuppressed(exception);
+        }
         initialized = false;
         failed = false;
         lastStatus = "waiting for first temporal frame";
         LOGGED_ACTIVE.clear();
+        if (failure != null) throw failure;
     }
 
     private static void closeGlResources() {
