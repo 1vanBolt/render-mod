@@ -57,7 +57,12 @@ public final class GlslSourceTools {
                 continue;
             }
             if (current == '/' && index + 1 < length && source.charAt(index + 1) == '*') {
+                int commentStart = index;
                 index = skipBlockComment(source, index + 2);
+                if (source.substring(commentStart, index).indexOf('\n') >= 0
+                        || source.substring(commentStart, index).indexOf('\r') >= 0) {
+                    lineHasNonWhitespace = false;
+                }
                 continue;
             }
             if (current == '#' && !lineHasNonWhitespace) {
@@ -160,6 +165,7 @@ public final class GlslSourceTools {
             }
             Token close = tokens.get(i + 2);
             if (name.start() < cursor) continue;
+            if (i > 0 && isTypeName(tokens.get(i - 1).text())) continue;
             output.append(source, cursor, name.start());
             output.append(replacement);
             cursor = close.end();
@@ -170,6 +176,16 @@ public final class GlslSourceTools {
         if (!changed) return source;
         output.append(source, cursor, source.length());
         return output.toString();
+    }
+
+    private static boolean isTypeName(String token) {
+        return switch (token) {
+            case "void", "bool", "int", "uint", "float", "double",
+                    "vec2", "vec3", "vec4", "ivec2", "ivec3", "ivec4",
+                    "uvec2", "uvec3", "uvec4", "bvec2", "bvec3", "bvec4",
+                    "mat2", "mat3", "mat4", "dvec2", "dvec3", "dvec4" -> true;
+            default -> false;
+        };
     }
 
     private static int findMatching(List<Token> tokens, int openIndex, String open, String close) {
