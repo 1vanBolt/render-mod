@@ -70,9 +70,9 @@ public final class DepthAttachmentUpscaler {
             disableConflictingState();
             glEnable(GL_DEPTH_TEST);
             glDepthFunc(GL_ALWAYS);
+            org.lwjgl.opengl.GL11.glDepthRange(0.0, 1.0);
             glDepthMask(true);
             glColorMask(false, false, false, false);
-            glDrawBuffer(GL_COLOR_ATTACHMENT0);
             glViewport(0, 0, output.width, output.height);
 
             glBindVertexArray(vertexArray);
@@ -197,11 +197,11 @@ public final class DepthAttachmentUpscaler {
         private final int previousProgram = glGetInteger(GL_CURRENT_PROGRAM);
         private final int previousVertexArray = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         private final int previousDrawFramebuffer = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
-        private final int previousDrawBuffer = glGetInteger(GL_DRAW_BUFFER);
         private final int previousActiveTexture = glGetInteger(GL_ACTIVE_TEXTURE);
         private final int previousTexture0;
         private final int previousSampler0;
         private final int previousDepthFunction = glGetInteger(GL_DEPTH_FUNC);
+        private final double[] previousDepthRange = new double[2];
         private final boolean previousDepthMask = glGetBoolean(GL_DEPTH_WRITEMASK);
         private final int[] previousViewport = new int[4];
         private final boolean[] previousColorMask = new boolean[4];
@@ -215,6 +215,10 @@ public final class DepthAttachmentUpscaler {
                 IntBuffer viewport = stack.mallocInt(4);
                 glGetIntegerv(GL_VIEWPORT, viewport);
                 viewport.get(previousViewport);
+                var depthRange = stack.mallocDouble(2);
+                org.lwjgl.opengl.GL11.glGetDoublev(GL_DEPTH_RANGE, depthRange);
+                previousDepthRange[0] = depthRange.get(0);
+                previousDepthRange[1] = depthRange.get(1);
                 ByteBuffer colorMask = stack.malloc(4);
                 glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
                 for (int i = 0; i < 4; i++) previousColorMask[i] = colorMask.get(i) != 0;
@@ -226,12 +230,12 @@ public final class DepthAttachmentUpscaler {
             glUseProgram(previousProgram);
             glBindVertexArray(previousVertexArray);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
-            glDrawBuffer(previousDrawBuffer);
             glBindTexture(GL_TEXTURE_2D, previousTexture0);
             glBindSampler(0, previousSampler0);
             glActiveTexture(previousActiveTexture);
             glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
             glDepthFunc(previousDepthFunction);
+            org.lwjgl.opengl.GL11.glDepthRange(previousDepthRange[0], previousDepthRange[1]);
             glDepthMask(previousDepthMask);
             glColorMask(previousColorMask[0], previousColorMask[1], previousColorMask[2], previousColorMask[3]);
             for (int i = 0; i < CAPABILITIES.length; i++) {
