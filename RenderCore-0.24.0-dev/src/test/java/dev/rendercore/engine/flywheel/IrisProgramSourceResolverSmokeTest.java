@@ -1,26 +1,38 @@
 package dev.rendercore.engine.flywheel;
 
-/** Verifies Flywheel draw roles select the matching Iris world program family. */
+/** Verifies Flywheel draw roles select the matching Iris source and derived program families. */
 public final class IrisProgramSourceResolverSmokeTest {
     private IrisProgramSourceResolverSmokeTest() {
     }
 
     public static void main(String[] args) {
-        require(FlywheelIrisProgramMapping.select(FlywheelProgramRole.BLOCK, false)
+        require(FlywheelIrisProgramMapping.sourceProgram(FlywheelProgramRole.BLOCK, false)
                         == FlywheelIrisProgramMapping.Program.BLOCK,
-                "ordinary Flywheel geometry must use Iris Block");
-        require(FlywheelIrisProgramMapping.select(FlywheelProgramRole.EMBEDDED, false)
+                "ordinary Flywheel geometry must source Iris Block");
+        require(FlywheelIrisProgramMapping.shaderProgram(FlywheelProgramRole.BLOCK, false)
+                        == FlywheelIrisProgramMapping.Program.BLOCK,
+                "ordinary Flywheel geometry must compile as Iris Block");
+
+        require(FlywheelIrisProgramMapping.sourceProgram(FlywheelProgramRole.EMBEDDED, false)
+                        == FlywheelIrisProgramMapping.Program.BLOCK,
+                "embedded Flywheel geometry must inherit the Iris Block source");
+        require(FlywheelIrisProgramMapping.shaderProgram(FlywheelProgramRole.EMBEDDED, false)
                         == FlywheelIrisProgramMapping.Program.TERRAIN,
-                "embedded Flywheel geometry must use Iris Terrain");
-        require(FlywheelIrisProgramMapping.select(FlywheelProgramRole.CRUMBLING, false)
+                "embedded Flywheel geometry must compile as Iris Terrain");
+
+        require(FlywheelIrisProgramMapping.sourceProgram(FlywheelProgramRole.CRUMBLING, false)
                         == FlywheelIrisProgramMapping.Program.DAMAGED_BLOCK,
-                "crumbling geometry must use Iris DamagedBlock");
-        require(FlywheelIrisProgramMapping.select(FlywheelProgramRole.BLOCK, true)
+                "crumbling geometry must source Iris DamagedBlock");
+        require(FlywheelIrisProgramMapping.shaderProgram(FlywheelProgramRole.CRUMBLING, false)
+                        == FlywheelIrisProgramMapping.Program.DAMAGED_BLOCK,
+                "crumbling geometry must compile as Iris DamagedBlock");
+
+        require(FlywheelIrisProgramMapping.sourceProgram(FlywheelProgramRole.EMBEDDED, true)
                         == FlywheelIrisProgramMapping.Program.SHADOW,
-                "shadow rendering must use Iris Shadow");
-        require(FlywheelIrisProgramMapping.select(FlywheelProgramRole.CRUMBLING, true)
+                "shadow source must take precedence over embedded context");
+        require(FlywheelIrisProgramMapping.shaderProgram(FlywheelProgramRole.CRUMBLING, true)
                         == FlywheelIrisProgramMapping.Program.SHADOW,
-                "shadow program must take precedence over crumbling role");
+                "shadow shader must take precedence over crumbling context");
 
         System.out.println("IrisProgramSourceResolverSmokeTest: PASS");
     }
