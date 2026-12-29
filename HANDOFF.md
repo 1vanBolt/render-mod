@@ -340,3 +340,11 @@ Exact source target inspected: FoundryMC/Veil branch `1.21`, whose `gradle.prope
 - Veil's preferred `GlStateManagerFboState` tracker is updated by a Mixin on `GlStateManager._glBindFramebuffer()`; it does not observe arbitrary raw LWJGL `glBindFramebuffer()` calls. Its fallback tracker queries raw GL state, but is used only if the GlStateManager tracker is unavailable.
 - This initially looked like a possible stale-state interaction with RenderCore's raw GL compositor helpers. The relevant ordering narrows that risk: RenderCore binds its scaled world target through the Minecraft RenderTarget/GlStateManager path before entering the original `renderLevel()`; Veil's push/pop boundary is inside that original method; RenderCore's temporal/spatial compositor and depth/stencil copy run only after the original method returns and Veil's local stack has already popped.
 - Therefore the inspected call order does not currently show RenderCore raw FBO binds occurring between Veil's stack push and pop. Treat tracker desynchronization as a future regression risk if a new RenderCore raw-FBO operation is ever moved inside the wrapped vanilla world-render interval, not as a current confirmed defect.
+
+
+## 18. Depth-copy warning limiter follow-up (2026-12-29)
+
+- A follow-up audit found that `warnedDepthCopyFailure` was reset inside `beginWorldPass()`, once per frame. That defeated the intended once-per-session warning limit: a persistent depth/stencil blit failure could still emit a warning every frame.
+- Moved the reset to `WorldRenderScaler.close()`, alongside the other per-renderer-session diagnostic flags. The warning now remains rate-limited until renderer teardown.
+- Commit: `4e7b0e87e0a0a35cd6e77caaf4f1841b26b0062b` (`fix(logging): keep depth-copy warning rate limit per session`).
+- This is a confirmed logging/diagnostic bug, not evidence that depth copying itself fails or that the user's rendering issue is fixed. Build status must be checked separately; no Minecraft runtime test has been performed.
