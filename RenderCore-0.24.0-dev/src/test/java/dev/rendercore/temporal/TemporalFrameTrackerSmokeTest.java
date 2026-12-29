@@ -26,7 +26,27 @@ public final class TemporalFrameTrackerSmokeTest {
 
         tracker.record(frameWithProjection(1_050_000_001L, 1280, 720, "minecraft:overworld", 0.3, 64, 0, 3, 0, 0x33L));
         require(tracker.snapshot().resetReason().contains("projection"),
-                "projection/FOV changes must invalidate temporal history without a resize");
+                "structural projection changes must invalidate temporal history without a resize");
+
+        float[] baseProjection = perspective(1.6f, 2.4f);
+        float[] smoothFovProjection = perspective(1.632f, 2.448f);
+        TemporalFrameTracker fovTracker = new TemporalFrameTracker();
+        fovTracker.record(frameWithMatrix(2_100_000_000L, baseProjection));
+        fovTracker.record(frameWithMatrix(2_116_666_667L, smoothFovProjection));
+        require(fovTracker.snapshot().metadataHistoryValid(),
+                "smooth proportional FOV changes must preserve reprojection history");
+        require(fovTracker.snapshot().previous().projectionMatrix()[0] == baseProjection[0]
+                        && fovTracker.snapshot().current().projectionMatrix()[0] == smoothFovProjection[0],
+                "both projection matrices must remain available for FOV-aware reprojection");
+
+        float[] abruptFovProjection = perspective(1.8f, 2.7f);
+        fovTracker.record(frameWithMatrix(2_133_333_334L, abruptFovProjection));
+        require(fovTracker.snapshot().resetReason().contains("projection"),
+                "abrupt FOV changes must still invalidate temporal history");
+
+        float[] mismatchedScale = perspective(1.65f, 2.448f);
+        require(!TemporalFrameTracker.isSmoothFovTransition(baseProjection, mismatchedScale),
+                "non-proportional X/Y focal changes must not be treated as ordinary FOV animation");
 
         tracker.record(frame(1_066_666_668L, 1280, 720, "minecraft:the_nether", 0.4, 64, 0, 4, 0));
         require(tracker.snapshot().resetReason().contains("dimension"), "dimension change must invalidate history");
@@ -70,6 +90,22 @@ public final class TemporalFrameTrackerSmokeTest {
         return new TemporalFrameTracker.FrameSample(nanos, width, height, dimension,
                 x, y, z, yaw, pitch, 11, 12, 1, 0x11L, 0x22L,
                 new float[16], new float[16]);
+    }
+
+    private static TemporalFrameTracker.FrameSample frameWithMatrix(long nanos, float[] projection) {
+        return new TemporalFrameTracker.FrameSample(nanos, 1280, 720, "minecraft:overworld",
+                0, 64, 0, 0, 0, 11, 12, 1, 0x11L,
+                TemporalFrameTracker.matrixHash(projection), new float[16], projection);
+    }
+
+    private static float[] perspective(float xScale, float yScale) {
+        float[] matrix = new float[16];
+        matrix[0] = xScale;
+        matrix[5] = yScale;
+        matrix[10] = -1.002f;
+        matrix[11] = -1.0f;
+        matrix[14] = -0.2002f;
+        return matrix;
     }
 
     private static TemporalFrameTracker.FrameSample frameWithProjection(long nanos, int width, int height, String dimension,
