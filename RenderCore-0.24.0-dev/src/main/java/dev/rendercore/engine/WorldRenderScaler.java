@@ -58,6 +58,13 @@ public final class WorldRenderScaler {
         RenderCoreConfig config = RenderCoreConfig.get();
         int scale = config.getRenderScale();
 
+        // Recovery must run before native/disabled-mode early returns too: a prior
+        // failed compositor may have left the scaled target installed as main.
+        if (!recoverPendingMainTarget(minecraft)) {
+            GpuPassTimer.updatePipeline("INACTIVE / NATIVE TARGET RECOVERY FAILED");
+            return;
+        }
+
         if (!config.isEnabled() || minecraft.level == null || scale >= 100
                 || (config.getUpscalerMode() == UpscalerMode.NATIVE && !config.isTemporalReconstructionEnabled())) {
             GpuPassTimer.updatePipeline("NATIVE / UPSCALER INACTIVE");
@@ -91,23 +98,6 @@ public final class WorldRenderScaler {
 
         RenderTarget output = minecraft.getMainRenderTarget();
         if (output == null || output.width < 1 || output.height < 1) return;
-
-        // If a previous callback was interrupted, first put Minecraft back on its native target.
-        if (!active && frameOutputTarget != null) {
-            if (output == worldTarget) {
-                // A previous frame escaped without completing its compositor. Do not
-                // reuse camera/depth history across this recovery boundary.
-                TemporalInputMonitor.invalidateHistory("recovered an interrupted world-target swap");
-                restoreMainTarget(minecraft, frameOutputTarget);
-                output = frameOutputTarget;
-                active = false;
-            }
-            // If Minecraft already points elsewhere, its main-target reference was
-            // restored (or replaced) successfully; discard the stale recovery handle.
-            if (minecraft.getMainRenderTarget() != worldTarget) {
-                frameOutputTarget = null;
-            }
-        }
 
         // Vanilla Fabulous transparency owns a PostChain that captures the main
         // RenderTarget in its passes. A per-frame main-target swap cannot redirect
@@ -172,6 +162,29 @@ public final class WorldRenderScaler {
 
         } catch (RuntimeException exception) {
             failAndRestore(minecraft, output, "Could not prepare the scaled world target", exception);
+        }
+    }
+
+    private static boolean recoverPendingMainTarget(Minecraft minecraft) {
+        if (active || frameOutputTarget == null) return true;
+        RenderTarget current = minecraft.getMainRenderTarget();
+        try {
+            if (current == worldTarget) {
+                TemporalInputMonitor.invalidateHistory("recovered an interrupted world-target swap");
+                restoreMainTarget(minecraft, frameOutputTarget);
+                current = frameOutputTarget;
+            }
+            if (current == frameOutputTarget) {
+                frameOutputTarget.bindWrite(true);
+            }
+            // Minecraft already references a native/replacement target and it is
+            // bound successfully (or the old handle is no longer its main target).
+            frameOutputTarget = null;
+            return true;
+        } catch (RuntimeException exception) {
+            failedClosed = true;
+            RenderCoreLog.error("Could not recover Minecraft's native main target before entering the next render pass.", exception);
+            return false;
         }
     }
 
