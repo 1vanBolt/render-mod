@@ -685,3 +685,13 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - Each handler now catches cleanup failures and attaches them as suppressed to the original render exception. Temporal reconstruction independently attempts cleanup of its own resources and both child passes, so one child's teardown failure cannot prevent the other child from being closed.
 - Fail-closed flags/status are still set before cleanup and are not reset by these runtime-failure paths.
 - Commits: `0ed1721` (spatial), `a6a9e72` (temporal and child passes), `67a71c3` (camera motion), `9b91139` (optical flow).
+
+
+
+## 39. Isolate temporal feature-toggle shutdown cleanup (2026-12-29)
+
+- Source review found that `TemporalInputMonitor.tick()` closed temporal color history and temporal reconstruction sequentially when their config features were disabled.
+- Both close paths intentionally aggregate and rethrow GL deletion failures after clearing their owned resource IDs. If color-history teardown threw, reconstruction teardown was skipped and the per-session transition flags were not updated; the render-frame event could also receive the cleanup exception.
+- The transition now submits both independent close operations to `GlResourceCleanup`, reports the aggregated failure once after both attempts, and continues updating the feature-transition state. A failed GL deletion therefore cannot prevent the other temporal owner from closing or trigger repeated per-frame teardown attempts.
+- This is exception-path hardening discovered by source inspection. It does not imply a reproduced driver failure or in-game verification.
+- Commit: `804d686`. CI and runtime validation pending.
