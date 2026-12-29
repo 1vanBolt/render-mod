@@ -768,6 +768,7 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - Source review found that `IrisDepthAttachmentCompat.isShaderPackInUse()` performed `Class.forName`, `getMethod` and `IrisApi.getInstance()` on every eligibility query. The query can run on the render path, so repeated class/method resolution was unnecessary overhead.
 - Cached the resolved Iris API instance and `isShaderPackInUse` method after first successful lookup. Subsequent checks invoke the cached method; failures remain fail-closed and are cached as unavailable.
 - Commit: `3c09963c2ac3dbbb7a1470a625c68c7e91993592`.
-- CI for this commit has not yet been observed. The last completed CI run (#52454025471) validated the preceding docs-only commit, not this source change. Trigger/verify a fresh build before treating it as validated.
+- CI run #224 (`52544217463`) for this exact source commit completed successfully: Java 21 Gradle build and artifact upload both passed. Artifact ID `18152624232` (SHA-256 `136558fc77982a1389a16be744f485900222d11228851716c6dfd356310ec741`). The follow-up documentation head `a0c7a5c` also passed CI run #225 (`52544287373`), artifact ID `18152774218`.
+- CI proves compilation/build and artifact packaging only; it does not prove runtime performance or compatibility.
 - Iris 1.8.14 / Minecraft 1.21.1 has a separately documented depth-attachment issue with DH and replaced render targets; use the 1.21.1 NeoForge Window Resize Fix 1.3.1 as an external behavioral reference, not as proof that RenderCore's implementation is equivalent or runtime-correct.
 - Runtime validation with the actual modpack remains outstanding. PR #13 remains Draft and unmerged.
