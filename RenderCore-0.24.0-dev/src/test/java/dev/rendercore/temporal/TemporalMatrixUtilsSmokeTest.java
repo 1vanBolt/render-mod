@@ -31,6 +31,7 @@ public final class TemporalMatrixUtilsSmokeTest {
         verifyCameraReprojection(matrices, currentViewProjection, projection);
         verifyRotatedCameraReprojection(projection);
         verifyTemporalShaderRejectsNonFiniteSamples();
+        verifyOpticalFlowShaderRejectsNonFiniteSamples();
 
         tracker.record(sample(1_033_333_334L, 40.0, identity, projection));
         require(!tracker.snapshot().metadataHistoryValid(), "teleport must invalidate temporal history");
@@ -71,6 +72,25 @@ public final class TemporalMatrixUtilsSmokeTest {
                     "invalid optical-flow vectors must not be selected");
         } catch (IOException exception) {
             throw new AssertionError("Could not read temporal shader resource", exception);
+        }
+    }
+
+    /** Optical-flow matching must discard invalid camera vectors and color costs. */
+    private static void verifyOpticalFlowShaderRejectsNonFiniteSamples() {
+        String resource = "assets/rendercore/shaders/upscale/optical_flow_blockmatch.fsh";
+        try (InputStream stream = TemporalMatrixUtilsSmokeTest.class.getClassLoader().getResourceAsStream(resource)) {
+            require(stream != null, "optical-flow shader resource must be packaged");
+            String shader = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+            require(shader.contains("isnan(value)") && shader.contains("isinf(value)"),
+                    "optical-flow shader must define finite-value guards");
+            require(shader.contains("!finiteVec4(cameraMotion)"),
+                    "invalid camera seed vectors must not enter block matching");
+            require(shader.contains("!finiteFloat(c0)") && shader.contains("!finiteFloat(c4)"),
+                    "invalid current patch luminance must be rejected");
+            require(shader.contains("!finiteFloat(cost)") && shader.contains("!finiteFloat(reverseCost)"),
+                    "invalid forward/reverse match costs must be rejected");
+        } catch (IOException exception) {
+            throw new AssertionError("Could not read optical-flow shader resource", exception);
         }
     }
 
