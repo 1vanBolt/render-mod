@@ -103,6 +103,12 @@ The report describes a mismatch between Iris' cached level-zero depth texture in
 
 This is strong reproduction evidence for the reported attachment decision and its immediate effect, but it does **not** establish which allocation, texture lifetime, or cache invalidation event first made `TextureInfoCache` stale. The reporter explicitly leaves that root cause unresolved. A local call-site mixin using the driver-reported format fixed the attachment decision in a follow-up, but is a workaround, not an upstream cache-lifecycle fix.
 
+### Distinction from RenderCore PR #12
+
+RenderCore's existing Iris depth-attachment adapter work in [PR #12](https://github.com/1vanBolt/render-mod/pull/12) addresses a different condition: RenderCore can switch the active main depth target to a different texture whose per-target version equals Iris' cached version, causing Iris to skip its normal reattachment loop. The adapter forces Iris' existing reattachment path when texture identity changes without a version bump.
+
+That mechanism does **not** establish or repair the TextureInfoCache format mismatch reported here. PR #12 compares texture identity/version in Iris' `RenderTargets.resizeIfNeeded()`; Iris #3543 concerns cached internal-format metadata used later when choosing depth versus depth-stencil attachment in `GlFramebuffer.addDepthAttachment`. These are separate cache/attachment decisions and must have separate regression tests. Do not treat PR #12 as a fix for Iris #3543.
+
 ### RenderCore relevance
 
 This is directly relevant to RenderCore's depth/stencil correctness and Iris shadow-pass qualification. It is not evidence that RenderCore caused the problem, nor proof that the same mismatch occurs on the user's exact stack.
