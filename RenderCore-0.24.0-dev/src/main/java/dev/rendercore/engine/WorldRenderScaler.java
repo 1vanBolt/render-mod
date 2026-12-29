@@ -314,6 +314,13 @@ public final class WorldRenderScaler {
             frameOutputTarget = null;
         }
         try {
+            // Temporal-only pipelines can allocate timer queries without ever initializing SpatialUpscaler.
+            // Release the query pools here rather than relying on SpatialUpscaler.close() to own them.
+            GpuPassTimer.close();
+        } catch (RuntimeException exception) {
+            RenderCoreLog.error("Failed to release GPU pass timer queries cleanly.", exception);
+        }
+        try {
             TemporalColorHistory.close();
             TemporalReconstruction.close();
         } catch (RuntimeException exception) {
