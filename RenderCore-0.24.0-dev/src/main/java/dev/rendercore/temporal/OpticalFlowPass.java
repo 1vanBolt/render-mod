@@ -68,6 +68,8 @@ public final class OpticalFlowPass {
             int nextWidth = Math.max(1, (inputWidth + BLOCK_SCALE - 1) / BLOCK_SCALE);
             int nextHeight = Math.max(1, (inputHeight + BLOCK_SCALE - 1) / BLOCK_SCALE);
             if (!allocate(nextWidth, nextHeight, inputWidth, inputHeight)) {
+                failed = true;
+                closeGlResources();
                 return reject("optical-flow target allocation failed; camera vectors remain active");
             }
 
