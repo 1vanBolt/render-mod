@@ -49,7 +49,8 @@ The separate `LevelRendererMixin` also overwrites `isSectionCompiled(BlockPos)` 
 4. Sable's culling and section compilation are driven from Sodium's `setupTerrain` lifecycle. RenderCore must not block, re-enter, or move these calls to a different thread.
 5. Sable uses Sodium's newer Config API for chunk build queue selection and `LevelRendererExtension.sodium$getWorldRenderer()`. Do not reintroduce pre-0.8 assumptions such as `SodiumGameOptions.performance` or old unprefixed Sodium-added members.
 6. This is an especially useful test path for Create contraptions and Sable wheels/cart: test ordinary world blocks separately from sub-level render sources, then test both under Iris + MakeUp.
-7. No evidence here identifies the root cause of any transparency or visibility issue. The audit only identifies the exact rendering boundary and state contract that should be instrumented.
+7. RenderCore's world upscaling must happen only after the complete world geometry path has finished, including Sable's post-Sodium sub-level layers. An early upscale or target swap before Sable's `drawChunkLayer` tail could make moving geometry render at a different scale or into a different target from ordinary chunks. Verify this at both 100% and reduced render scales.
+8. No evidence here identifies the root cause of any transparency or visibility issue. The audit only identifies the exact rendering boundary and state contract that should be instrumented.
 
 ## Required RenderCore regression tests
 
@@ -58,6 +59,7 @@ The separate `LevelRendererMixin` also overwrites `isSectionCompiled(BlockPos)` 
 - Create contraptions and Sable moving geometry: static-to-moving transition, camera movement, sub-level culling boundaries, and all render layers.
 - Veil `RenderTypeWrapper` and `LayeredRenderType` paths: verify all wrapped layers render and restore state.
 - Rebuild queue modes: nearby/immediate/deferred section rebuilds must not be delayed or starved by RenderCore.
+- Render scale at 100%, 75%, 50%, and 35%: verify Sable geometry shares the same world target and upscale boundary as ordinary terrain.
 - Resource reload, shader-pack reload, dimension change, world unload and shutdown: no stale shader, GL target, callback or section data.
 - Verify the Sable Sodium mixin path is selected when Sodium is present; verify the Vanilla path remains unaffected when Sodium is absent.
 
