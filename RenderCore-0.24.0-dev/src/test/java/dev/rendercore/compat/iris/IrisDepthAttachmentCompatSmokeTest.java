@@ -1,6 +1,6 @@
 package dev.rendercore.compat.iris;
 
-/** Dependency-light checks for Iris depth texture identity/version transitions. */
+/** Dependency-light checks for Iris and Distant Horizons attachment transitions. */
 public final class IrisDepthAttachmentCompatSmokeTest {
     private IrisDepthAttachmentCompatSmokeTest() {
     }
@@ -15,16 +15,22 @@ public final class IrisDepthAttachmentCompatSmokeTest {
         require(IrisDepthAttachmentCompat.requiresVersionBump(0, 9, 0, 0),
                 "a zero-initialized target must still detect a different texture identity");
 
-        require(IrisDepthAttachmentCompat.shouldSkipForState(null, true, false),
+        require(IrisDepthAttachmentCompat.shouldSkipForState(null, true, false, false, false, false),
                 "an unknown Iris shader-pack state must fail closed");
-        require(!IrisDepthAttachmentCompat.shouldSkipForState(false, false, false),
+        require(!IrisDepthAttachmentCompat.shouldSkipForState(false, false, false, true, false, false),
                 "Iris without an active shader pack must not block scaling");
-        require(IrisDepthAttachmentCompat.shouldSkipForState(true, false, false),
-                "an active shader pack must wait for the adapter's first verified target");
-        require(!IrisDepthAttachmentCompat.shouldSkipForState(true, true, false),
-                "a verified adapter may allow scaling with an active shader pack");
-        require(IrisDepthAttachmentCompat.shouldSkipForState(true, true, true),
-                "an unavailable adapter must block scaling even after a prior successful hook");
+        require(IrisDepthAttachmentCompat.shouldSkipForState(true, false, false, false, false, false),
+                "an active shader pack must wait for the Iris target hook");
+        require(!IrisDepthAttachmentCompat.shouldSkipForState(true, true, false, false, false, false),
+                "a verified Iris adapter may allow scaling without DH");
+        require(IrisDepthAttachmentCompat.shouldSkipForState(true, true, true, false, true, false),
+                "an unavailable Iris adapter must block scaling");
+        require(IrisDepthAttachmentCompat.shouldSkipForState(true, true, false, true, false, false),
+                "DH integration must be verified before scaling");
+        require(IrisDepthAttachmentCompat.shouldSkipForState(true, true, false, true, true, true),
+                "a pending DH depth restoration must block the next scaled pass");
+        require(!IrisDepthAttachmentCompat.shouldSkipForState(true, true, false, true, true, false),
+                "verified Iris and DH hooks may allow scaling");
 
         System.out.println("IrisDepthAttachmentCompatSmokeTest: PASS");
     }
