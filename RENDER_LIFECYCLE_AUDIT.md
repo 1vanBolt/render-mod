@@ -16,13 +16,13 @@ This report reviews source structure only. It does not claim that shutdown, worl
 
 The changes improve cleanup coverage and fault isolation: diagnostic targets and telemetry receive an explicit shutdown path; timer-query ownership is centralized; and individual GPU resource groups are closed in separate try/catch blocks so one failure does not automatically skip every later cleanup step.
 
-**Verdict: PARTIAL / NOT RUNTIME-VERIFIED.** One important target-lifetime hazard remains in the reviewed `WorldRenderScaler.close()` implementation and should be fixed before adopting that implementation.
+**Verdict: SOURCE-LEVEL HAZARD CONFIRMED IN THE AGENT BRANCH; GUARD PRESENT IN CURRENT DEV.** The original lifecycle-agent implementation contained a target-lifetime hazard. The current `rendercore-0.25.0-dev` implementation has since added a `mainTargetReleased` check before destroying `worldTarget`. Runtime lifecycle validation is still pending.
 
 ## Findings
 
 ### L1 — Main-target restoration failure can be followed by destruction of the still-referenced world target
 
-**Severity: High — confirmed source-level hazard.**
+**Severity: High — confirmed in the original agent-branch implementation; guarded in current dev.**
 
 In `WorldRenderScaler.close()`, restoring `frameOutputTarget` is attempted inside a try/catch. Regardless of whether restoration succeeds, the method later attempts `worldTarget.destroyBuffers()` and finally clears `worldTarget` and `frameOutputTarget`.
 
@@ -30,7 +30,7 @@ If `restoreMainTarget(...)` fails while Minecraft still references `worldTarget`
 
 **Required behavior:** only destroy the world target after confirming Minecraft no longer references it. If restoration fails, preserve the target/reference in a safe fail-closed state and log the failure; do not destroy a potentially active main target.
 
-This finding is why the lifecycle cleanup changes must not be copied wholesale into the development branch.
+This finding explains why the lifecycle-agent changes were not copied wholesale. **Follow-up against current dev:** `WorldRenderScaler.close()` now computes `mainTargetReleased = minecraft.getMainRenderTarget() != worldTarget` after attempting restoration and only calls `destroyBuffers()` when that condition is true. If Minecraft still references `worldTarget`, it deliberately retains the GL buffers for context teardown. This addresses the identified destruction hazard at source level; the shutdown behavior still needs runtime testing.
 
 ### L2 — Independent cleanup guards improve failure isolation
 
@@ -70,9 +70,7 @@ The source does not prove that the OpenGL context is valid at this exact injecti
 
 **Severity: Medium.**
 
-The revised method resets `worldTarget`, `frameOutputTarget`, `active`, `failedClosed`, warning/log flags, and cached target dimensions after cleanup attempts.
-
-Resetting state is useful, but clearing ownership references must not happen when the underlying resource may still be attached to Minecraft's active main-target field (see L1). Ownership state should reflect whether release actually succeeded.
+The revised method resets `worldTarget`, `frameOutputTarget`, `active`, `failedClosed`, warning/log flags, and cached target dimensions after cleanup attempts. In current dev, if Minecraft still references the target, its buffers are not explicitly destroyed; the Java static references are then cleared as renderer shutdown proceeds. This relies on Minecraft/context teardown to reclaim the still-referenced GL objects and must be checked in a real client.
 
 ## Required runtime verification matrix
 
@@ -88,6 +86,6 @@ Resetting state is useful, but clearing ownership references must not happen whe
 
 ## Recommendation
 
-Keep lifecycle auditing separate from implementation. Port only the independently verified ownership improvements after resolving L1 and checking the current development-branch implementation. Do not treat successful compilation or smoke tests as proof of GL-context validity or safe Minecraft shutdown.
+Keep lifecycle auditing separate from implementation. The current dev source already contains the key L1 guard. Do not reapply the old agent patch; retain the dev implementation and validate its shutdown behavior at runtime. Do not treat successful compilation or smoke tests as proof of GL-context validity or safe Minecraft shutdown.
 
 **Overall status:** source audit completed; runtime lifecycle validation pending.
