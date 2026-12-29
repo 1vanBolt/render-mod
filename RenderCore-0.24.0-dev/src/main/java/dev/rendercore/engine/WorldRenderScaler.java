@@ -48,6 +48,7 @@ public final class WorldRenderScaler {
     private static int targetWidth = -1;
     private static int targetHeight = -1;
     private static int targetScale = -1;
+    private static long renderFrameIndex;
 
     private WorldRenderScaler() {
     }
@@ -150,6 +151,9 @@ public final class WorldRenderScaler {
             worldTarget.setFilterMode(GL11.GL_LINEAR);
             worldTarget.bindWrite(true);
             active = true;
+            renderFrameIndex++;
+            RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.WORLD_PASS_BEGIN,
+                    hookContext(output, worldTarget, scale, renderFrameIndex));
 
             if (!loggedFirstFrame) {
                 loggedFirstFrame = true;
@@ -214,6 +218,9 @@ public final class WorldRenderScaler {
             TemporalInputMonitor.invalidateHistory("world pass lost its output target");
             RenderCoreLog.error("World scaling lost its output target; disabling scaling for this session.", null);
             frameOutputTarget = null;
+            RenderTarget nativeTarget = minecraft.getMainRenderTarget();
+            RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.WORLD_PASS_ABORT,
+                    hookContext(nativeTarget, worldTarget, targetScale, renderFrameIndex));
             return;
         }
 
@@ -225,6 +232,8 @@ public final class WorldRenderScaler {
             restoreMainTarget(minecraft, output);
             output.bindWrite(true);
             nativeTargetRestored = true;
+            RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.BEFORE_COMPOSITE,
+                    hookContext(output, worldTarget, targetScale, renderFrameIndex));
             RenderCoreConfig config = RenderCoreConfig.get();
             boolean composited = false;
             if (config.isTemporalReconstructionEnabled()) {
@@ -252,6 +261,8 @@ public final class WorldRenderScaler {
                 // Every compositor, including the direct-blit fallback, writes color
                 // independently from depth. Keep depth handling in one validated path.
                 copyDepthStencilAttachments(worldTarget, output);
+                RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.AFTER_COMPOSITE,
+                        hookContext(output, worldTarget, targetScale, renderFrameIndex));
             }
         } catch (RuntimeException exception) {
             failedClosed = true;
@@ -266,6 +277,8 @@ public final class WorldRenderScaler {
             } catch (RuntimeException restoreException) {
                 RenderCoreLog.error("Failed to restore Minecraft's original render target after a composite error.", restoreException);
             }
+            RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.WORLD_PASS_ABORT,
+                    hookContext(output, worldTarget, targetScale, renderFrameIndex));
         } finally {
             // Retain the native target handle if restoration failed so the next
             // frame or renderer shutdown can retry instead of destroying a target
@@ -320,8 +333,21 @@ public final class WorldRenderScaler {
         // or the native framebuffer bind failed; close()/the next frame can retry.
         frameOutputTarget = nativeTargetRestored ? null : output;
         if (wasActive) {
+            RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.WORLD_PASS_ABORT,
+                    hookContext(nativeTarget, worldTarget, targetScale, renderFrameIndex));
             RenderCoreLog.warn("Minecraft world rendering exited exceptionally; RenderCore restored native rendering and disabled scaling for this session.");
         }
+    }
+
+    private static RenderCoreRenderContext hookContext(RenderTarget nativeTarget, RenderTarget scaledTarget,
+                                                         int scale, long frameIndex) {
+        return new RenderCoreRenderContext(frameIndex,
+                nativeTarget, scaledTarget,
+                nativeTarget == null ? 0 : nativeTarget.width,
+                nativeTarget == null ? 0 : nativeTarget.height,
+                scaledTarget == null ? 0 : scaledTarget.width,
+                scaledTarget == null ? 0 : scaledTarget.height,
+                Math.max(0, Math.min(100, scale)));
     }
 
     /**
@@ -631,6 +657,7 @@ public final class WorldRenderScaler {
     }
 
     private static void failAndRestore(Minecraft minecraft, RenderTarget output, String reason, RuntimeException exception) {
+        boolean wasActive = active;
         failedClosed = true;
         active = false;
         TemporalInputMonitor.invalidateHistory("scaled world target setup failed");
@@ -649,6 +676,11 @@ public final class WorldRenderScaler {
         // Keep the output handle if any restoration step failed; shutdown or the
         // next render invocation can retry before worldTarget is destroyed.
         frameOutputTarget = nativeTargetRestored ? null : output;
+        if (wasActive) {
+            RenderTarget nativeTarget = output != null ? output : minecraft.getMainRenderTarget();
+            RenderCoreRenderHooks.dispatch(RenderCoreRenderPhase.WORLD_PASS_ABORT,
+                    hookContext(nativeTarget, worldTarget, targetScale, renderFrameIndex));
+        }
         RenderCore.LOGGER.error("{}; native rendering remains selected.", reason, exception);
         RenderCoreLog.error(reason + "; scaling disabled for this session and native render target restored where possible.", exception);
     }

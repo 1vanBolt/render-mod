@@ -16,6 +16,8 @@ repositories {
     mavenCentral()
     maven { url = 'https://maven.neoforged.net/releases' }
     maven { url = 'https://maven.caffeinemc.net/releases' }
+    maven { url = 'https://maven.createmod.net' }
+    maven { url = 'https://api.modrinth.com/maven' }
 }
 
 neoForge {
@@ -39,6 +41,13 @@ neoForge {
 dependencies {
     // Sodium Config API is compile-only: Sodium itself is supplied by the user's modpack.
     compileOnly "net.caffeinemc:sodium-neoforge-api:${project.sodium_api_version}"
+
+    // Compile against the exact Flywheel runtime ABI used by the target 1.21.1 stack.
+    // compileOnly keeps Flywheel external: Create/NTM continue to supply the runtime jar.
+    compileOnly "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:${project.flywheel_target_version}"
+
+    // Compile-only Iris target; the user modpack supplies the actual Iris runtime.
+    compileOnly "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
 }
 
 sourceSets.main.resources {
@@ -156,4 +165,34 @@ tasks.register('glStateRestoreSmokeTest', JavaExec) {
 
 tasks.named('check') {
     dependsOn tasks.named('glStateRestoreSmokeTest')
+}
+
+tasks.register('renderCoreRenderHooksSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.RenderCoreRenderHooksSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('renderCoreRenderHooksSmokeTest')
+}
+
+tasks.register('flywheelIrisBridgeLifecycleSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelIrisBridgeLifecycleSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelIrisBridgeLifecycleSmokeTest')
+}
+
+tasks.register('flywheelIrisProgramCacheSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelIrisProgramCacheSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelIrisProgramCacheSmokeTest')
 }

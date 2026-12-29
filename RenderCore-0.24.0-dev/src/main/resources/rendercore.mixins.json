@@ -7,7 +7,9 @@
   "client": [
     "MinecraftMainRenderTargetAccessor",
     "LevelRendererPostChainAccessor",
-    "GameRendererMixin"
+    "GameRendererMixin",
+    "FlywheelFlwProgramsMixin",
+    "FlywheelPipelineCompilerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
