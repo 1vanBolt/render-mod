@@ -635,3 +635,13 @@ The world color compositor scales a lower-resolution world target into the nativ
 - The runtime failure-disable path also attempts every pool cleanup and attaches cleanup failures to the original timing failure instead of replacing it or aborting the remaining pools.
 - This is part of the same teardown-hardening batch; it does not change rendering output or enable GPU timing by default.
 - Commit: `350e350`.
+
+
+### 35b. Preserve fail-closed state during failure cleanup
+
+- Review of the new shared teardown path caught an important distinction: the same private GL-resource cleanup routines are used both by explicit renderer shutdown and by runtime failure handlers.
+- Resetting the feature's `failed` flag inside the shared cleanup routine would accidentally re-enable retries after a shader/allocation failure. That would defeat the existing fail-closed behavior and could cause repeated work/logging every frame.
+- Moved session-state resets to the explicit `close()` entry points. Failure-path cleanup now releases/forgets GL object IDs while preserving the original failure status; explicit close resets the state in `finally`.
+- Applied to depth attachment, spatial, temporal reconstruction, camera-motion and optical-flow passes.
+- This is a source-review correction made before accepting the cleanup batch; it is not an in-game observed regression.
+- Commits: `30e54d2`, `9386ba3`, `8fb8bac`, `0834ddc`, `3cf95b0`, `f27b69c`, `e63940d`.
