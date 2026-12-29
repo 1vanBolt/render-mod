@@ -44,6 +44,11 @@ public final class RenderCoreRenderHooks {
             try {
                 entry.hook.onRenderPhase(phase, context);
             } catch (Throwable failure) {
+                // Do not turn fatal VM conditions or an explicit thread stop into
+                // an apparently recoverable adapter failure.
+                if (failure instanceof VirtualMachineError fatal) throw fatal;
+                if (failure instanceof ThreadDeath death) throw death;
+
                 entry.enabled = false;
                 HOOKS.remove(entry);
                 IDS.remove(entry.id);
