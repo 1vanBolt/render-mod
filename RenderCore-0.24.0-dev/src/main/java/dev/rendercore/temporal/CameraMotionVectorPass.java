@@ -100,7 +100,11 @@ public final class CameraMotionVectorPass {
             lastStatus = "camera motion-vector pass failed";
             RenderCore.LOGGER.error("RenderCore camera motion-vector pass failed.", exception);
             RenderCoreLog.error("Camera motion-vector pass failed; temporal reconstruction will use spatial fallback.", exception);
-            closeGlResources();
+            try {
+                closeGlResources();
+            } catch (RuntimeException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
             return false;
         }
     }
