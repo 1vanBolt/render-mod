@@ -20,11 +20,15 @@ public final class FlywheelIrisProgramCacheSmokeTest {
         require(cache.size() == 1 && compiled.get() == 1, "first program is cached once");
 
         FlywheelIrisBridgeLifecycle.onProgramsReloaded();
+        require(disposed.get() == 1 && cache.size() == 0,
+                "shader reload must immediately release all cached programs");
         FakeProgram afterReload = cache.get("terrain", () -> new FakeProgram(compiled.incrementAndGet()));
         require(afterReload != first, "shader reload must replace cached program");
         require(disposed.get() == 1 && compiled.get() == 2, "reload must dispose then recompile");
 
         FlywheelIrisBridgeLifecycle.onCompilerInvalidated();
+        require(disposed.get() == 2 && cache.size() == 0,
+                "compiler invalidation must immediately release all cached programs");
         FakeProgram afterInvalidation = cache.get("terrain", () -> new FakeProgram(compiled.incrementAndGet()));
         require(afterInvalidation != afterReload, "compiler invalidation must replace cached program");
         require(disposed.get() == 2 && compiled.get() == 3, "invalidation must dispose then recompile");
