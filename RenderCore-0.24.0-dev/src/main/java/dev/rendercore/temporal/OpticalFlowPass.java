@@ -119,7 +119,11 @@ public final class OpticalFlowPass {
             lastStatus = "failed";
             RenderCore.LOGGER.error("RenderCore optical-flow pass failed; continuing with camera vectors.", exception);
             RenderCoreLog.error("Optical-flow pass failed; camera-only temporal reprojection remains available.", exception);
-            closeGlResources();
+            try {
+                closeGlResources();
+            } catch (RuntimeException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
             return false;
         }
     }
