@@ -71,7 +71,7 @@ public final class FlywheelEmitterAbiProbe {
             return inspectClass(emitter, EXPECTED_SUPERCLASS, END_PARAMETER);
         } catch (ClassNotFoundException exception) {
             return unavailable(State.NOT_PRESENT, "Flywheel NeoForge emitter class was not found");
-        } catch (LinkageError | SecurityException exception) {
+        } catch (LinkageError | RuntimeException exception) {
             return unavailable(State.UNKNOWN,
                     "Flywheel emitter metadata could not be inspected: " + exception.getClass().getSimpleName());
         }
