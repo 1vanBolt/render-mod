@@ -33,4 +33,4 @@ Iris 1.8.14 NeoForge bundles `glsl-transformer 3.0.0-pre3` and `jcpp 1.4.14` as 
 
 `FlywheelVertexBuiltinRewriterSmokeTest` checks the two reference substitutions, confirms the old executable reference is gone, and verifies fail-closed behavior for missing version and empty mappings. Gradle `check` runs this test.
 
-CI compilation and runtime validation are still required. No shaderpack runtime test has been performed.
+CI compilation and runtime validation are still required. The compile-only AST version is pinned to Iris 1.8.14's bundled 3.0.0-pre3 dependency. No shaderpack runtime test has been performed.
