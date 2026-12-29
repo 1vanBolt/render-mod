@@ -66,17 +66,22 @@ public final class RenderCoreClientEvents {
 
         long now = System.nanoTime();
         if (previousFrameStartNanos != 0L) {
-            LEDGER.recordFrameNanos(now - previousFrameStartNanos);
+            long frameGapNanos = now - previousFrameStartNanos;
+            LEDGER.recordFrameNanos(frameGapNanos);
+            if (frameGapNanos >= 250_000_000L) {
+                logFrameLoopGap(minecraft, frameGapNanos);
+            }
         }
         previousFrameStartNanos = now;
 
         if (CONFIG.isFrameLedger() && (nextLogNanos == 0L || now >= nextLogNanos)) {
             FrameLedger.Snapshot snapshot = LEDGER.snapshot();
             if (snapshot.samples() >= 30) {
-                RenderCore.LOGGER.info(
-                        "FrameLedger | avg {:.1f} FPS ({:.2f} ms) | p95 {:.2f} ms | p99 {:.2f} ms | 1% low {:.1f} FPS | max {:.2f} ms | n={}",
+                String frameLedgerSummary = String.format(Locale.ROOT,
+                        "FrameLedger | avg %.1f FPS (%.2f ms) | p95 %.2f ms | p99 %.2f ms | 1%% low %.1f FPS | max %.2f ms | n=%d",
                         snapshot.averageFps(), snapshot.averageMs(), snapshot.p95Ms(),
                         snapshot.p99Ms(), snapshot.onePercentLowFps(), snapshot.maxMs(), snapshot.samples());
+                RenderCore.LOGGER.info("{}", frameLedgerSummary);
                 RenderCoreLog.info(String.format(Locale.ROOT,
                         "FrameLedger | now %.1f FPS (%.2f ms) | recent60 avg %.1f FPS (p95 %.2f ms) | rolling avg %.1f FPS (%.2f ms) | p95 %.2f ms | p99 %.2f ms | 1%% low %.1f FPS | max %.2f ms | samples=%d | window=%.1fs",
                         snapshot.currentFps(), snapshot.currentMs(), snapshot.recentFps(), snapshot.recentP95Ms(),
@@ -88,6 +93,25 @@ public final class RenderCoreClientEvents {
             }
             nextLogNanos = now + LOG_INTERVAL_NANOS;
         }
+    }
+
+    /** Logs unusually long gaps between consecutive RenderFrameEvent.Pre callbacks. */
+    private static void logFrameLoopGap(Minecraft minecraft, long gapNanos) {
+        String level = minecraft.level == null
+                ? "none"
+                : minecraft.level.dimension().location().toString();
+        String screen = minecraft.screen == null
+                ? "none"
+                : minecraft.screen.getClass().getName();
+        String playerPosition = minecraft.player == null
+                ? "none"
+                : minecraft.player.blockPosition().toShortString();
+        String message = String.format(Locale.ROOT,
+                "FrameLoopGap | gap=%.2fms | level=%s | screen=%s | player=%s | renderScale=%d%% | temporal=%s",
+                gapNanos / 1_000_000.0, level, screen, playerPosition,
+                CONFIG.getRenderScale(), CONFIG.isTemporalReconstructionEnabled());
+        RenderCore.LOGGER.warn("{}", message);
+        RenderCoreLog.warn(message);
     }
 
     /** Captures camera, matrix and render-target handles at the end of the world render. */
