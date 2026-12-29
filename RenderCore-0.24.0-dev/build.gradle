@@ -176,3 +176,13 @@ tasks.register('renderCoreRenderHooksSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('renderCoreRenderHooksSmokeTest')
 }
+
+tasks.register('flywheelIrisBridgeLifecycleSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelIrisBridgeLifecycleSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelIrisBridgeLifecycleSmokeTest')
+}
