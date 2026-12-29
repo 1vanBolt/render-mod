@@ -117,9 +117,13 @@ public final class IrisDepthAttachmentCompat {
      * A HEAD hook alone is not proof that Iris completed its reattachment work.
      */
     public static void afterRenderTargetsResize() {
-        if (!unavailable) {
+        if (shouldConfirmReadyAfterResize(unavailable)) {
             ready = true;
         }
+    }
+
+    static boolean shouldConfirmReadyAfterResize(boolean adapterUnavailable) {
+        return !adapterUnavailable;
     }
 
     /**
