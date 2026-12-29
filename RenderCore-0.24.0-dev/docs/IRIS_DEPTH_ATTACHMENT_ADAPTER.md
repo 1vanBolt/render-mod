@@ -1,39 +1,50 @@
 # Iris depth attachment adapter
 
-Status: prototype implementation for Iris 1.21.1. Source-level behavior and the decision helper are covered by CI smoke tests; Minecraft runtime behavior has not been validated.
+Status: source-audited prototype for Iris 1.21.1. CI covers compilation and dependency-light decision tests; live Mixin application, GL state, shader packs and Minecraft runtime behavior remain unverified.
 
-## Why this adapter exists
+## Root cause
 
-Iris 1.21.1 caches the main depth texture ID and a per-RenderTarget depth-buffer version in `RenderTargets`. Its `resizeIfNeeded()` path reattaches Iris-owned framebuffers when the version changes, but a different texture ID with the same version is not enough to trigger that path.
+Iris 1.21.1 `RenderTargets.resizeIfNeeded()` caches `currentDepthTexture` and `cachedDepthBufferVersion`. Its reattachment branch is entered when the version changes, not merely when the active main depth texture ID changes. RenderCore can switch Minecraft's main target to a different target whose per-target version is equal to the cached version.
 
-RenderCore can temporarily switch Minecraft's main target between the native target and its scaled world target. Those distinct targets can carry equal initial version values. A cached Iris pipeline can therefore retain framebuffer attachments to the previous target.
+The method signature and private fields were checked against IrisShaders/Iris branch `1.21.1`. The method updates the current texture/version and reattaches Iris-owned framebuffers when its version comparison detects a change.
 
-## Implementation
+## Iris adapter
 
-- `IrisRenderTargetsMixin` is an optional `@Pseudo` mixin targeting Iris' private `RenderTargets.resizeIfNeeded()` method. It adds no compile-time dependency on Iris.
-- `IrisDepthAttachmentCompat` reads Iris' private `currentDepthTexture` and `cachedDepthBufferVersion` fields reflectively. If the texture ID changed while the version stayed equal, it makes the cached version differ for the duration of Iris' existing method call.
-- Iris then follows its own version-mismatch path, stores the real version and reattaches its own framebuffer depth attachments. RenderCore does not take ownership of Iris framebuffers.
-- The adapter is fail-closed. While an Iris shader pack is active, RenderCore keeps world scaling native until the mixin has successfully observed the target layout. If the Iris API cannot be queried, the mixin never runs, or the expected fields are inaccessible, scaling remains disabled.
-- With Iris installed but no shader pack active, this guard does not block RenderCore scaling.
+- An optional `@Pseudo` mixin observes `RenderTargets.resizeIfNeeded()` before Iris executes its own logic.
+- The bridge compares the incoming depth texture ID and version with Iris' cached fields.
+- If the texture identity changed but the version did not, it changes the cached version for this call so Iris follows its own reattachment path.
+- If the version already changed, Iris' normal path is used.
+- Active shader packs keep RenderCore scaling native until the hook has successfully verified the expected target layout. Unknown API state and reflective failures fail closed.
+
+## Distant Horizons attachment restoration
+
+Iris 1.21.1's `DHCompatInternal.reconnectDHTextures(int)` only reattaches DH's depth texture when `storedDepthTex != depthTex`. However, Iris' `RenderTargets.resizeIfNeeded()` iterates all owned framebuffers and may replace the depth attachment on DH-owned framebuffers too. If the DH texture ID did not change, DH can skip restoring its attachment.
+
+RenderCore therefore tracks every Iris reattachment transition (both version changes and target-identity changes). A second optional mixin observes Iris' `DHCompatInternal.reconnectDHTextures` call and invalidates `storedDepthTex` once when a restoration is pending. Iris' existing DH method then reattaches the current DH texture. If the DH hook has not been observed or a restoration remains pending, RenderCore keeps world scaling native.
+
+This is a narrow compatibility bridge, not a general DH renderer rewrite. It must still be validated with the exact installed Iris/DH versions and shader pack.
 
 ## Validation
 
-The smoke test covers the identity/version decision:
+Smoke tests cover:
+- unchanged texture/version;
+- texture identity change with unchanged version;
+- version change using Iris' normal reattachment path;
+- unknown/unavailable Iris state;
+- DH hook not yet verified;
+- pending DH attachment restoration.
 
-- same texture + same version: no forced reattachment;
-- different texture + different version: Iris' normal reattachment path is sufficient;
-- different texture + same version: force Iris' existing reattachment path.
-
-CI compilation and this smoke test do not validate Mixin application, reflective access under a live modpack, GL framebuffer state, shader packs, or runtime transitions.
+CI does not validate mixin application, private-field access in the running client, framebuffer completeness, shader-pack behavior, or transitions between native/scaled targets.
 
 ## Runtime test matrix
 
 1. Iris installed, shader pack disabled: RenderCore scaling should remain available.
-2. Enable a shader pack while in a world: first frame remains native until the adapter observes Iris' target; later frames may scale.
-3. Toggle RenderCore scaling between native and scaled while the shader pack stays enabled.
-4. Change render scale and window size.
-5. Reload the shader pack and change dimensions.
-6. Change dimensions/worlds and close the client.
-7. Confirm Iris' depth textures and all owned framebuffer attachments follow the currently installed main target.
+2. Iris shader pack active without DH: first frame remains native until Iris hook verification; later frames may scale.
+3. Iris + DH + shader pack: first frame remains native until both hooks are observed.
+4. Toggle RenderCore scaling between native and scaled while the shader pack remains active.
+5. Change render scale and window size.
+6. Reload the shader pack, change dimensions/worlds, and close the client.
+7. Verify DH terrain, water and generic framebuffer depth attachments still reference the DH depth texture after every Iris target reattachment.
+8. Verify Iris-owned framebuffers reference the currently active Minecraft main depth texture.
 
-If the adapter cannot establish its expected target layout, native rendering is the intended fallback.
+Any missing hook or failed reflective check must preserve native rendering.
