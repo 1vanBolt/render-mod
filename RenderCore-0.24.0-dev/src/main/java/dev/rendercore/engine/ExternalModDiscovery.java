@@ -62,7 +62,9 @@ public final class ExternalModDiscovery {
 
                 IModFile file = fileInfo.getFile();
                 String fileName = file == null ? "unknown" : safe(file.getFileName());
-                String fileId = file == null ? "unknown" : safe(file.getId());
+                // In the 1.21.1 SPI, the owning file ID is represented by its first declared mod ID.
+                String fileId = file == null || file.getModInfos().isEmpty()
+                        ? "unknown" : safe(file.getModInfos().get(0).getModId());
                 result.add(new RuntimeModInfo(id, version, fileName, fileId));
             } catch (RuntimeException | LinkageError ignored) {
                 // A broken optional metadata entry must not prevent client startup.
