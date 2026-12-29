@@ -1,6 +1,7 @@
 package dev.rendercore.temporal;
 
 import dev.rendercore.engine.GlResourceCleanup;
+import dev.rendercore.engine.GlStateRestore;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.rendercore.engine.GpuPassTimer;
@@ -172,13 +173,20 @@ public final class TemporalColorHistory {
                     + " | depth-format=0x" + Integer.toHexString(sourceDepthFormat)
                     + " | size=" + frameWidth + "x" + frameHeight;
         } finally {
-            if (timerStarted) GpuPassTimer.end();
-            restoreFramebufferState(oldReadFramebuffer, oldDrawFramebuffer, oldReadBuffer, oldDrawBuffer);
-            if (oldScissorEnabled) GL11.glEnable(GL11.GL_SCISSOR_TEST);
-            else GL11.glDisable(GL11.GL_SCISSOR_TEST);
-            if (oldFramebufferSrgbEnabled) GL11.glEnable(GL30.GL_FRAMEBUFFER_SRGB);
-            else GL11.glDisable(GL30.GL_FRAMEBUFFER_SRGB);
-            TemporalGlErrors.logAndClearPending("temporal history state restore");
+            GlStateRestore restore = new GlStateRestore();
+            if (timerStarted) restore.attempt(GpuPassTimer::end);
+            restore.attempt(() -> restoreFramebufferState(
+                    oldReadFramebuffer, oldDrawFramebuffer, oldReadBuffer, oldDrawBuffer));
+            restore.attempt(() -> {
+                if (oldScissorEnabled) GL11.glEnable(GL11.GL_SCISSOR_TEST);
+                else GL11.glDisable(GL11.GL_SCISSOR_TEST);
+            });
+            restore.attempt(() -> {
+                if (oldFramebufferSrgbEnabled) GL11.glEnable(GL30.GL_FRAMEBUFFER_SRGB);
+                else GL11.glDisable(GL30.GL_FRAMEBUFFER_SRGB);
+            });
+            restore.attempt(() -> TemporalGlErrors.logAndClearPending("temporal history state restore"));
+            restore.finish();
         }
 
         if (copyFailure != null) {
@@ -219,16 +227,23 @@ public final class TemporalColorHistory {
 
     private static int queryTextureInternalFormat(int textureId) {
         int oldActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        int oldTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int[] oldTexture = {0};
+        boolean[] textureBindingCaptured = {false};
         try {
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            oldTexture[0] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            textureBindingCaptured[0] = true;
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, textureId);
             return GL11.glGetTexLevelParameteri(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_INTERNAL_FORMAT);
         } catch (RuntimeException ignored) {
             return 0;
         } finally {
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture);
-            GL13.glActiveTexture(oldActiveTexture);
+            GlStateRestore restore = new GlStateRestore();
+            if (textureBindingCaptured[0]) {
+                restore.attempt(() -> GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture[0]));
+            }
+            restore.attempt(() -> GL13.glActiveTexture(oldActiveTexture));
+            restore.finish();
         }
     }
 
@@ -251,9 +266,12 @@ public final class TemporalColorHistory {
         destroyResources(false);
         allocationLogged = hadAllocation;
         int oldActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
-        GL13.glActiveTexture(GL13.GL_TEXTURE0);
-        int oldTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+        int[] oldTexture = {0};
+        boolean[] textureBindingCaptured = {false};
         try {
+            GL13.glActiveTexture(GL13.GL_TEXTURE0);
+            oldTexture[0] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
+            textureBindingCaptured[0] = true;
             sourceFramebuffer = GL30.glGenFramebuffers();
             if (sourceFramebuffer == 0) throw new IllegalStateException("Could not allocate source framebuffer");
             for (int i = 0; i < BUFFER_COUNT; i++) {
@@ -322,11 +340,15 @@ public final class TemporalColorHistory {
             destroyResources(false);
             return false;
         } finally {
-            GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture);
-            GL13.glActiveTexture(oldActiveTexture);
-            restoreFramebufferBindings(restoreReadDefault ? 0 : oldReadFramebuffer,
-                    restoreDrawDefault ? 0 : oldDrawFramebuffer);
-            TemporalGlErrors.logAndClearPending("temporal history allocation state restore");
+            GlStateRestore restore = new GlStateRestore();
+            if (textureBindingCaptured[0]) {
+                restore.attempt(() -> GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture[0]));
+            }
+            restore.attempt(() -> GL13.glActiveTexture(oldActiveTexture));
+            restore.attempt(() -> restoreFramebufferBindings(restoreReadDefault ? 0 : oldReadFramebuffer,
+                    restoreDrawDefault ? 0 : oldDrawFramebuffer));
+            restore.attempt(() -> TemporalGlErrors.logAndClearPending("temporal history allocation state restore"));
+            restore.finish();
         }
     }
 
