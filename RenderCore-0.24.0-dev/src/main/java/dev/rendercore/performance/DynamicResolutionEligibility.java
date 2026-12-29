@@ -14,4 +14,14 @@ public final class DynamicResolutionEligibility {
                 && irisAttachmentsReady
                 && noVanillaTransparencyChain;
     }
+
+    /**
+     * A native-scale frame caused by Dynamic Resolution suspension is not an
+     * explicit request to clear the scaler's fail-closed state.
+     */
+    public static boolean shouldClearFailedClosed(boolean renderCoreEnabled,
+                                                  boolean dynamicResolutionEnabled,
+                                                  boolean nativePath) {
+        return !renderCoreEnabled || (!dynamicResolutionEnabled && nativePath);
+    }
 }

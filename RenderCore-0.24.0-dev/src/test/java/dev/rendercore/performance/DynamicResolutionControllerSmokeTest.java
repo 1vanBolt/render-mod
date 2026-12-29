@@ -9,6 +9,7 @@ public final class DynamicResolutionControllerSmokeTest {
         clampsAndInvalidConfig();
         disabledAndReset();
         eligibilityGuards();
+        failedClosedResetGuards();
         System.out.println("DynamicResolutionControllerSmokeTest passed");
     }
 
@@ -95,6 +96,17 @@ public final class DynamicResolutionControllerSmokeTest {
                 "unverified Iris/DH attachments block dynamic resolution");
         require(!DynamicResolutionEligibility.isAvailable(true, true, true, false),
                 "vanilla transparency chain blocks dynamic resolution");
+    }
+
+    private static void failedClosedResetGuards() {
+        require(DynamicResolutionEligibility.shouldClearFailedClosed(false, true, false),
+                "disabling RenderCore explicitly permits a later retry");
+        require(DynamicResolutionEligibility.shouldClearFailedClosed(true, false, true),
+                "disabling Dynamic Resolution and selecting native rendering permits a retry");
+        require(!DynamicResolutionEligibility.shouldClearFailedClosed(true, true, true),
+                "Dynamic Resolution's temporary 100% reset must preserve fail-closed state");
+        require(!DynamicResolutionEligibility.shouldClearFailedClosed(true, false, false),
+                "an active scaled path must not clear fail-closed state");
     }
 
     private static DynamicResolutionController newController() {
