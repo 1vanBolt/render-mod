@@ -88,6 +88,12 @@ tasks.register('frameLedgerSmokeTest', JavaExec) {
     mainClass = 'dev.rendercore.telemetry.FrameLedgerSmokeTest'
 }
 
+tasks.register('dynamicResolutionSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.performance.DynamicResolutionControllerSmokeTest'
+}
+
 tasks.register('overlayLayoutSmokeTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
@@ -120,6 +126,7 @@ tasks.register('renderCoreLogSessionSmokeTest', JavaExec) {
 
 tasks.named('check') {
     dependsOn tasks.named('frameGenerationSmokeTest')
+    dependsOn tasks.named('dynamicResolutionSmokeTest')
     dependsOn tasks.named('frameLedgerSmokeTest')
     dependsOn tasks.named('overlayLayoutSmokeTest')
     dependsOn tasks.named('temporalFrameTrackerSmokeTest')
