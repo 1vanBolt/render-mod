@@ -593,17 +593,21 @@ public final class WorldRenderScaler {
         failedClosed = true;
         active = false;
         TemporalInputMonitor.invalidateHistory("scaled world target setup failed");
+        boolean nativeTargetRestored = output == null && minecraft.getMainRenderTarget() != worldTarget;
         if (output != null) {
             try {
                 restoreMainTarget(minecraft, output);
                 output.bindWrite(true);
                 resizeEntityOutlineTarget(minecraft, output.width, output.height);
                 output.bindWrite(true);
+                nativeTargetRestored = true;
             } catch (RuntimeException restoreException) {
                 exception.addSuppressed(restoreException);
             }
         }
-        frameOutputTarget = null;
+        // Keep the output handle if any restoration step failed; shutdown or the
+        // next render invocation can retry before worldTarget is destroyed.
+        frameOutputTarget = nativeTargetRestored ? null : output;
         RenderCore.LOGGER.error("{}; native rendering remains selected.", reason, exception);
         RenderCoreLog.error(reason + "; scaling disabled for this session and native render target restored where possible.", exception);
     }
