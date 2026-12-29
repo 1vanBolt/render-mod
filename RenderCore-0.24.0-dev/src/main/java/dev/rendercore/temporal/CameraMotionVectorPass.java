@@ -281,6 +281,9 @@ public final class CameraMotionVectorPass {
         private final int previousProgram = glGetInteger(GL_CURRENT_PROGRAM);
         private final int previousVertexArray = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         private final int previousDrawFramebuffer = glGetInteger(GL_DRAW_FRAMEBUFFER_BINDING);
+        // Draw-buffer selection belongs to the bound framebuffer and must not
+        // leak from the private motion-vector target into Minecraft's render target.
+        private final int previousDrawBuffer = glGetInteger(GL_DRAW_BUFFER);
         private final int previousActiveTexture = glGetInteger(GL_ACTIVE_TEXTURE);
         private final boolean previousDepthMask = glGetBoolean(GL_DEPTH_WRITEMASK);
         private final int[] previousViewport = new int[4];
@@ -309,6 +312,7 @@ public final class CameraMotionVectorPass {
             glUseProgram(previousProgram);
             glBindVertexArray(previousVertexArray);
             glBindFramebuffer(GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
+            glDrawBuffer(previousDrawBuffer);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, previousTexture0);
             glBindSampler(0, previousSampler0);
