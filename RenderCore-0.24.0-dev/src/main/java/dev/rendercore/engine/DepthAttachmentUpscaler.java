@@ -87,7 +87,13 @@ public final class DepthAttachmentUpscaler {
             return true;
         } catch (IOException | RuntimeException exception) {
             failed = true;
-            closeGlResources();
+            // Cleanup is best-effort here: a deletion failure must not replace the
+            // original render failure or prevent the caller from falling back safely.
+            try {
+                closeGlResources();
+            } catch (RuntimeException cleanupException) {
+                exception.addSuppressed(cleanupException);
+            }
             RenderCore.LOGGER.error("Scaled depth resolve failed; native output depth remains unavailable.", exception);
             RenderCoreLog.error("Scaled depth resolve failed; depth-dependent later passes may be degraded.", exception);
             return false;
