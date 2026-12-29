@@ -15,10 +15,9 @@ public final class IrisProgramSourceAdapter {
     public static Optional<ProgramSource> withFlywheelSources(
             IrisProgramSourceResolver.ResolvedProgram resolved,
             String derivedName,
-            String vertexSource,
-            String fragmentSource) {
+            String vertexSource) {
         if (resolved == null || derivedName == null || derivedName.isBlank()
-                || vertexSource == null || fragmentSource == null) {
+                || vertexSource == null) {
             return Optional.empty();
         }
 
@@ -26,6 +25,12 @@ public final class IrisProgramSourceAdapter {
         if (!(original instanceof IrisProgramSourceMetadataAccess metadata)) {
             return Optional.empty();
         }
+
+        if (original.getTessControlSource().isPresent() || original.getTessEvalSource().isPresent()) {
+            return Optional.empty();
+        }
+        String fragmentSource = original.getFragmentSource().orElse(null);
+        if (fragmentSource == null) return Optional.empty();
 
         var properties = metadata.rendercore$getShaderProperties();
         var blendMode = metadata.rendercore$getDefaultBlendModeOverride();
