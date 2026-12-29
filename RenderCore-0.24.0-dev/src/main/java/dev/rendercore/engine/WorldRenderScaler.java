@@ -502,14 +502,10 @@ public final class WorldRenderScaler {
             warnDepthCopyFailure("depth/stencil attachment copy failed: " + exception.getMessage());
         } finally {
             GlStateRestore restore = new GlStateRestore();
-            restore.attempt(() -> {
-                GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
-                GL11.glReadBuffer(oldReadBuffer);
-            });
-            restore.attempt(() -> {
-                GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
-                GL11.glDrawBuffer(oldDrawBuffer);
-            });
+            // This depth/stencil-only path never changes color read/draw buffer
+            // selection, so restoring the previous framebuffer bindings is enough.
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer));
+            restore.attempt(() -> GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer));
             restore.attempt(() -> {
                 if (oldScissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
                 else GL11.glDisable(GL11.GL_SCISSOR_TEST);
