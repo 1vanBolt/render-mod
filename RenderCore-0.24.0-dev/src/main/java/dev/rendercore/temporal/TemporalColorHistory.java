@@ -247,7 +247,8 @@ public final class TemporalColorHistory {
         } finally {
             GlStateRestore restore = new GlStateRestore();
             if (textureBindingCaptured[0]) {
-                restore.attempt(() -> GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTexture[0]));
+                restore.attempt(() -> GL11.glBindTexture(GL11.GL_TEXTURE_2D,
+                        restoreTextureDefault[0] ? 0 : oldTexture[0]));
             }
             restore.attempt(() -> GL13.glActiveTexture(oldActiveTexture));
             restore.finish();
@@ -270,15 +271,17 @@ public final class TemporalColorHistory {
         boolean restoreReadDefault = isOwnedFramebuffer(oldReadFramebuffer);
         boolean restoreDrawDefault = isOwnedFramebuffer(oldDrawFramebuffer);
         boolean hadAllocation = sourceFramebuffer != 0;
-        destroyResources(false);
-        allocationLogged = hadAllocation;
         int oldActiveTexture = GL11.glGetInteger(GL13.GL_ACTIVE_TEXTURE);
         int[] oldTexture = {0};
         boolean[] textureBindingCaptured = {false};
+        boolean[] restoreTextureDefault = {false};
         try {
             GL13.glActiveTexture(GL13.GL_TEXTURE0);
             oldTexture[0] = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
             textureBindingCaptured[0] = true;
+            restoreTextureDefault[0] = isOwnedTexture(oldTexture[0]);
+            destroyResources(false);
+            allocationLogged = hadAllocation;
             sourceFramebuffer = GL30.glGenFramebuffers();
             if (sourceFramebuffer == 0) throw new IllegalStateException("Could not allocate source framebuffer");
             for (int i = 0; i < BUFFER_COUNT; i++) {
@@ -368,14 +371,6 @@ public final class TemporalColorHistory {
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL12.GL_CLAMP_TO_EDGE);
     }
 
-    private static void restoreFramebufferState(int oldReadFramebuffer, int oldDrawFramebuffer,
-                                                int oldReadBuffer, int oldDrawBuffer) {
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
-        GL11.glReadBuffer(oldReadBuffer);
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
-        GL11.glDrawBuffer(oldDrawBuffer);
-    }
-
     private static boolean isOwnedFramebuffer(int framebuffer) {
         if (framebuffer == 0) return false;
         if (framebuffer == sourceFramebuffer) return true;
@@ -383,9 +378,12 @@ public final class TemporalColorHistory {
         return false;
     }
 
-    private static void restoreFramebufferBindings(int oldReadFramebuffer, int oldDrawFramebuffer) {
-        GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldReadFramebuffer);
-        GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, oldDrawFramebuffer);
+    private static boolean isOwnedTexture(int texture) {
+        if (texture == 0) return false;
+        for (int i = 0; i < BUFFER_COUNT; i++) {
+            if (texture == historyTextures[i] || texture == historyDepthTextures[i]) return true;
+        }
+        return false;
     }
 
     private static CaptureResult failClosedResult(String reason) {
