@@ -7,6 +7,7 @@ import dev.rendercore.engine.RenderCoreIntegration;
 import dev.rendercore.engine.RenderCoreProviderCatalog;
 import dev.rendercore.engine.ProviderDescriptor;
 import dev.rendercore.logging.RenderCoreLog;
+import dev.rendercore.telemetry.RenderThreadStallSampler;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.ModList;
@@ -32,6 +33,7 @@ public final class RenderCore {
         RenderCoreLog.initialize(VERSION);
         RenderCoreLog.info("Initializing unified rendering core and loading configuration.");
         RenderCoreConfig.get().load();
+        RenderThreadStallSampler.start();
 
         RenderCoreProviderCatalog catalog = providers();
         logProviders("Renderer backend", catalog.backends().all());
