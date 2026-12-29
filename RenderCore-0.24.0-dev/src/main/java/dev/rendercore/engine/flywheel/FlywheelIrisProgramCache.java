@@ -17,6 +17,7 @@ import java.util.function.Supplier;
 public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
     private final Map<K, V> entries = new HashMap<>();
     private final Consumer<? super V> disposer;
+    private final Runnable unregisterInvalidator;
     private long observedReloadGeneration;
     private long observedInvalidationGeneration;
     private boolean closed;
@@ -26,6 +27,7 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
         FlywheelIrisBridgeLifecycle.Snapshot snapshot = FlywheelIrisBridgeLifecycle.snapshot();
         observedReloadGeneration = snapshot.programReloadGeneration();
         observedInvalidationGeneration = snapshot.compilerInvalidationGeneration();
+        unregisterInvalidator = FlywheelIrisBridgeLifecycle.registerProgramInvalidator(this::invalidateFromLifecycle);
     }
 
     public V get(K key, Supplier<? extends V> compiler) {
@@ -66,6 +68,12 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
         observedInvalidationGeneration = snapshot.compilerInvalidationGeneration();
     }
 
+    private void invalidateFromLifecycle() {
+        if (closed) return;
+        clearEntries();
+        updateObservedGenerations();
+    }
+
     private void updateObservedGenerations() {
         FlywheelIrisBridgeLifecycle.Snapshot snapshot = FlywheelIrisBridgeLifecycle.snapshot();
         observedReloadGeneration = snapshot.programReloadGeneration();
@@ -99,6 +107,7 @@ public final class FlywheelIrisProgramCache<K, V> implements AutoCloseable {
     public void close() {
         if (closed) return;
         closed = true;
+        unregisterInvalidator.run();
         clearEntries();
     }
 }
