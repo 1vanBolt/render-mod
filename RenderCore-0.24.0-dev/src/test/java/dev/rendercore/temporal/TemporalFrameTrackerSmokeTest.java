@@ -48,6 +48,10 @@ public final class TemporalFrameTrackerSmokeTest {
         require(!TemporalFrameTracker.isSmoothFovTransition(baseProjection, mismatchedScale),
                 "non-proportional X/Y focal changes must not be treated as ordinary FOV animation");
 
+        float[] oppositeDirectionScale = perspective(1.632f, 2.352f);
+        require(!TemporalFrameTracker.isSmoothFovTransition(baseProjection, oppositeDirectionScale),
+                "opposite-direction X/Y focal changes must not be treated as ordinary FOV animation");
+
         tracker.record(frame(1_066_666_668L, 1280, 720, "minecraft:the_nether", 0.4, 64, 0, 4, 0));
         require(tracker.snapshot().resetReason().contains("dimension"), "dimension change must invalidate history");
 
