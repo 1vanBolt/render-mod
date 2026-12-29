@@ -1,5 +1,6 @@
 package dev.rendercore.temporal;
 
+import dev.rendercore.config.RenderCoreConfig;
 import dev.rendercore.logging.RenderCoreLog;
 import org.lwjgl.opengl.GL11C;
 
@@ -13,6 +14,9 @@ final class TemporalGlErrors {
     private TemporalGlErrors() { }
 
     static String drain() {
+        // glGetError consumes the context-wide error queue shared by every mod.
+        // Keep this intrusive diagnostic disabled during normal gameplay.
+        if (!RenderCoreConfig.get().isVerboseDiagnostics()) return "";
         StringBuilder errors = new StringBuilder();
         for (int i = 0; i < MAX_ERRORS_PER_DRAIN; i++) {
             int error = GL11C.glGetError();
@@ -45,6 +49,7 @@ final class TemporalGlErrors {
     }
 
     static void logAndClearPending(String stage) {
+        if (!RenderCoreConfig.get().isVerboseDiagnostics()) return;
         String errors = drain();
         if (!errors.isEmpty()) {
             RenderCoreLog.warn("Pre-existing OpenGL error(s) before " + stage + ": " + errors
