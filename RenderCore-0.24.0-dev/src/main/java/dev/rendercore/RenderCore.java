@@ -9,6 +9,7 @@ import dev.rendercore.engine.ProviderDescriptor;
 import dev.rendercore.logging.RenderCoreLog;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,7 +22,8 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod(value = RenderCore.MOD_ID, dist = Dist.CLIENT)
 public final class RenderCore {
     public static final String MOD_ID = "rendercore";
-    public static final String VERSION = "0.24.0-dev";
+    public static final String VERSION = ModList.get().getModContainerById(MOD_ID)
+            .map(container -> container.getModInfo().getVersion().toString()).orElse("unknown");
     public static final Logger LOGGER = LoggerFactory.getLogger("RenderCore");
     private static volatile RenderCoreProviderCatalog providerCatalog;
     private static final Set<String> registeredIntegrations = ConcurrentHashMap.newKeySet();

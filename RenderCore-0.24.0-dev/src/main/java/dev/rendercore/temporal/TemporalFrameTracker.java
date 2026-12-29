@@ -110,7 +110,8 @@ public final class TemporalFrameTracker {
         // Projection changes invalidate the reprojection mapping even when the
         // framebuffer dimensions stay identical (FOV, zoom, projection mode,
         // shader-pack camera changes, etc.). Never blend history across them.
-        if (old.projectionHash() != next.projectionHash()) {
+        if (old.projectionHash() != next.projectionHash()
+                && !isSmoothFovTransition(old.projectionMatrix(), next.projectionMatrix())) {
             return "projection changed | " + describeProjectionChange(
                     old.projectionMatrix(), next.projectionMatrix());
         }
@@ -123,6 +124,33 @@ public final class TemporalFrameTracker {
             return "camera cut / teleport";
         }
         return null;
+    }
+
+    /**
+     * Allows a small, smooth focal-scale change through the history tracker.
+     * The temporal resolver already uses both frames' projection matrices, so
+     * it can account for ordinary FOV animation without discarding valid history.
+     * Structural projection changes and abrupt zoom/FOV jumps still reset history.
+     */
+    static boolean isSmoothFovTransition(float[] previous, float[] current) {
+        if (previous == null || current == null || previous.length != 16 || current.length != 16) return false;
+        for (int i = 0; i < 16; i++) {
+            if (i == 0 || i == 5) continue;
+            if (Float.floatToIntBits(previous[i]) != Float.floatToIntBits(current[i])) return false;
+        }
+        float oldX = previous[0];
+        float oldY = previous[5];
+        float newX = current[0];
+        float newY = current[5];
+        if (!Float.isFinite(oldX) || !Float.isFinite(oldY) || !Float.isFinite(newX) || !Float.isFinite(newY)
+                || Math.abs(oldX) < 1.0e-6f || Math.abs(oldY) < 1.0e-6f
+                || Math.signum(oldX) != Math.signum(newX) || Math.signum(oldY) != Math.signum(newY)) {
+            return false;
+        }
+        float relativeX = (newX - oldX) / Math.abs(oldX);
+        float relativeY = (newY - oldY) / Math.abs(oldY);
+        return Math.abs(relativeX) <= 0.05f && Math.abs(relativeY) <= 0.05f
+                && Math.abs(relativeX - relativeY) <= 0.01f;
     }
 
     /** Reports the magnitude and positions of exact-bit projection changes without changing reset policy. */
