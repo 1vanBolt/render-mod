@@ -7,6 +7,7 @@ public final class DynamicResolutionControllerSmokeTest {
         recoveryAndHysteresis();
         cooldown();
         clampsAndInvalidConfig();
+        minimumScaleRoundsUp();
         disabledAndReset();
         eligibilityGuards();
         failedClosedResetGuards();
@@ -69,6 +70,26 @@ public final class DynamicResolutionControllerSmokeTest {
         for (int i = 0; i < 300; i++) controller.recordFrameNanos(30_000_000L);
         require(controller.getEffectiveScale() >= 70, "minimum scale clamp");
         require(controller.getEffectiveScale() <= 75, "base scale remains maximum");
+    }
+
+    private static void minimumScaleRoundsUp() {
+        require(DynamicResolutionController.normalizeMinimum(26, 100) == 30,
+                "minimum rounds upward to preserve the configured floor");
+        require(DynamicResolutionController.normalizeMinimum(27, 75) == 30,
+                "minimum rounds upward below a reduced base");
+        require(DynamicResolutionController.normalizeMinimum(99, 100) == 100,
+                "minimum rounds upward but never exceeds the base");
+        require(DynamicResolutionController.normalizeMinimum(26, 25) == 25,
+                "minimum remains bounded by the base");
+
+        DynamicResolutionController controller = new DynamicResolutionController();
+        controller.configure(true, 100, 26, 60);
+        require(controller.snapshot().minimumScale() == 30,
+                "controller snapshot exposes the normalized minimum");
+        warm(controller, 30_000_000L);
+        for (int i = 0; i < 600; i++) controller.recordFrameNanos(30_000_000L);
+        require(controller.getEffectiveScale() == 30,
+                "controller never downscales below the normalized minimum");
     }
 
     private static void disabledAndReset() {
