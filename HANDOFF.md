@@ -792,3 +792,13 @@ This is defensive GL-state hardening, not a claim that a runtime leak was reprod
 - Current PR branch head is documentation-only commit `388592e291ad63c3ab676f6917ac21ca31a262b1`, directly above the validated source/test head.
 - PR #13 description records this validation. PR remains Draft/open and unmerged.
 - CI validates build and dependency-free smoke tests only. Actual Minecraft 1.21.1 runtime validation with OpenGL, Iris + MakeUp, DH, Create/Flywheel, HBM/NTM, FancyMenu and JEI remains outstanding.
+
+
+## 46. Iris 1.21.1 / DH source cross-check (2026-12-29)
+
+- Re-read RenderCore's Iris target mixin, DH reconnect mixin, compatibility bridge, scaler world-pass lifecycle and smoke tests.
+- Cross-checked the assumptions against the upstream Iris `1.21.1` source branch: `RenderTargets.resizeIfNeeded(int,int,int,int,DepthBufferFormat,PackDirectives)` uses private `currentDepthTexture` / `cachedDepthBufferVersion` and only reattaches owned framebuffers when the version changes; `DHCompatInternal.reconnectDHTextures(int)` has private `storedDepthTex` and skips reattachment when the texture ID is unchanged.
+- The current RenderCore injection signatures and `storedDepthTex` shadow match those upstream declarations. The forced version transition and one-shot DH cache invalidation are consistent with the inspected upstream logic.
+- Updated `RenderCore-0.24.0-dev/docs/IRIS_DEPTH_ATTACHMENT_ADAPTER.md` with direct upstream source links and the scope of this verification.
+- No code bug was confirmed in this pass, so no speculative Java patch was made. CI cannot prove live Mixin application or GL behavior. Exact Iris 1.8.14 NeoForge + DH + MakeUp runtime testing remains required.
+- Documentation commit: `b81bae25eede954ee4d29aecd6cf6bb896b3edfd`. PR #13 remains Draft/open/unmerged.
