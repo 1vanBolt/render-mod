@@ -83,3 +83,11 @@ GitHub Actions build for baseline commit `e482d0162ed8499adb30244c28c8492af29397
 6. Only after a stable OpenGL baseline, evaluate alternate/native backends.
 
 Never describe CI success as a successful Minecraft runtime test.
+
+## Dynamic Resolution + Iris integration follow-up
+
+- Integration branch: `agent/dynamic-iris-integration`, Draft PR #13.
+- The integration must carry both `dev.rendercore.performance.DynamicResolutionController` and `DynamicResolutionRuntime`; the scaler and client event loop depend on them.
+- Keep `DynamicResolutionControllerSmokeTest` under `src/test/java` and register `dynamicResolutionSmokeTest` in Gradle `check`. A successful compile alone is not enough to validate the controller.
+- The frame-loop eligibility guard suspends dynamic scaling when the world scaler is failed closed, another scaler owns the target, or Iris/DH depth attachment readiness is not established.
+- CI and source checks do not replace runtime validation in the user's Minecraft 1.21.1 OpenGL modpack. Do not mark Iris/MakeUp, DH, Create, HBM/NTM or GUI compatibility as runtime-verified until tested in-game.
