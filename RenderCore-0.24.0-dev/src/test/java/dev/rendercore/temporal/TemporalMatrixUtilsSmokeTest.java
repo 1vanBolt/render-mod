@@ -34,6 +34,7 @@ public final class TemporalMatrixUtilsSmokeTest {
         verifyOpticalFlowShaderRejectsNonFiniteSamples();
         verifyCameraMotionShaderRejectsNonFiniteDepthAndProjection();
         verifyTemporalMotionThresholdsUseInputResolution();
+        verifyMotionPassesRestoreDrawBufferState();
 
         tracker.record(sample(1_033_333_334L, 40.0, identity, projection));
         require(!tracker.snapshot().metadataHistoryValid(), "teleport must invalidate temporal history");
@@ -125,6 +126,26 @@ public final class TemporalMatrixUtilsSmokeTest {
                     "motion rejection must use source-resolution pixel displacement");
         } catch (IOException exception) {
             throw new AssertionError("Could not read temporal reprojection shader resource", exception);
+        }
+    }
+
+    /** Both auxiliary GPU passes must restore the host framebuffer's draw-buffer selection. */
+    private static void verifyMotionPassesRestoreDrawBufferState() {
+        String[] resources = {
+                "dev/rendercore/temporal/CameraMotionVectorPass.java",
+                "dev/rendercore/temporal/OpticalFlowPass.java"
+        };
+        for (String resource : resources) {
+            try (InputStream stream = TemporalMatrixUtilsSmokeTest.class.getClassLoader().getResourceAsStream(resource)) {
+                require(stream != null, resource + " source must be available to smoke tests");
+                String source = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+                require(source.contains("glGetInteger(GL_DRAW_BUFFER)"),
+                        resource + " must snapshot the previous draw-buffer selection");
+                require(source.contains("glDrawBuffer(previousDrawBuffer)"),
+                        resource + " must restore the previous draw-buffer selection after rebinding the host FBO");
+            } catch (IOException exception) {
+                throw new AssertionError("Could not read motion-pass source " + resource, exception);
+            }
         }
     }
 
