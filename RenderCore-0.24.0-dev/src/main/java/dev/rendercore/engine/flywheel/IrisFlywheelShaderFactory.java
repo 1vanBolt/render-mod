@@ -25,16 +25,13 @@ public final class IrisFlywheelShaderFactory {
 
     public static Optional<ShaderInstance> create(
             IrisProgramSourceResolver.ResolvedProgram resolved,
-            boolean embedded,
             String derivedName,
             String flywheelVertexSource) throws IOException {
         if (resolved == null || !IrisFlywheelVertexSourcePreflight.inspect(flywheelVertexSource).accepted()) {
             return Optional.empty();
         }
-        if (!resolved.shadowPass()
-                && embedded != (resolved.programId() == net.irisshaders.iris.shaderpack.loading.ProgramId.Terrain)) {
-            return Optional.empty();
-        }
+        boolean embedded = !resolved.shadowPass()
+                && resolved.programId() == net.irisshaders.iris.shaderpack.loading.ProgramId.Terrain;
 
         try {
             if (!IrisApi.getInstance().isShaderPackInUse()) return Optional.empty();
