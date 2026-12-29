@@ -51,7 +51,8 @@ public final class FlywheelIrisBridgeLifecycle {
     }
 
     /**
-     * Register a render-thread callback that releases cached Iris-aware programs.
+     * Register a callback that marks cached Iris-aware programs stale.
+     * It must not perform GL work because resource reload callbacks may run off-thread.
      * The returned handle unregisters the callback and is safe to invoke repeatedly.
      */
     public static Runnable registerProgramInvalidator(Runnable invalidator) {
