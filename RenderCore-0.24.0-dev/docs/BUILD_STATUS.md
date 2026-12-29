@@ -1,34 +1,38 @@
-# RenderCore 0.24.0-dev Build Status
+# RenderCore 0.25.0-dev Build Status
 
-## Scope
+## Baseline
 
-Early native-renderer bootstrap for an APIRender-derived OpenGL-compatible DLL. The native backend is opt-in and disabled by default. This milestone does not bundle APIRender DLLs and does not claim that DX12/Vulkan GPU execution has been validated.
+- Branch: `rendercore-0.25.0-dev`
+- Commit: `e482d0162ed8499adb30244c28c8492af2939744`
+- GitHub Actions run: #167
+- Result: **SUCCESS**
+- Primary PR: #1, open and unmerged.
 
-## Verification
+## What CI verifies
 
-- Native backend enum, bootstrap and state classes compiled with JDK 21 (`javac --release 21`).
-- `NativeRendererBackendSmokeTest` passed.
-- Isolated bootstrap scenarios passed: disabled configuration -> `DISABLED`; enabled with missing DLL -> `FALLBACK_OPENGL`; enabled with a valid PE-signature test DLL on simulated Windows x64 -> `PREPARED`.
-- RenderCore config classes compiled against a minimal NeoForge `FMLPaths` stub.
-- Mixin plugin compiled against the expected Mixin interface signatures using minimal stubs.
-- `rendercore.mixins.json` parsed successfully.
-- Full Gradle build not run in this authoring environment: the project uses `build.ps1` to download Gradle 8.10.2 on Windows; that Windows build path is unavailable here.
-- No Minecraft runtime, LWJGL DLL-load, GPU execution, swapchain, shader-pack or mod compatibility test performed.
+The workflow performs the Gradle build and configured smoke checks, including:
 
-## Windows build
+- Java 21 compilation and test compilation
+- Frame-generation and capability smoke tests
+- Frame-ledger and overlay-layout smoke tests
+- Temporal frame-tracker and matrix utility smoke tests
+- RenderCore logging-session smoke test
+- Unified provider-catalog smoke test
+- Native renderer backend selection smoke test
+- GL state restore smoke test
+- Gradle `test`, `check` and `build`
 
-```powershell
-.\build.ps1 build --console=plain
-```
+## What CI does not verify
 
-Expected artifact: `build/libs/rendercore-0.24.0-dev.jar`.
+CI does not launch Minecraft or the user's modpack. It does not validate:
 
-## Current config
+- Actual OpenGL rendering or visual correctness
+- Iris/MakeUp shader behavior
+- Distant Horizons, Create/Flywheel/Aeronautics, HBM/NTM, Sable, Veil or Colorwheel runtime compatibility
+- FancyMenu/JEI input and GUI behavior
+- GPU timing accuracy on the user's GTX 1650
+- Renderer shutdown, context teardown, repeated world reload or resize behavior
 
-```properties
-nativeRendererEnabled=false
-nativeRendererBackend=opengl
-nativeLibraryPath=
-```
+## Runtime status
 
-Keep these defaults for the first launch. Do not enable a native backend until a compatible DLL and its runtime dependencies are available in the expected local layout.
+**NOT YET RUNTIME-VERIFIED.** A green CI run confirms the build and configured tests only. The next required milestone is a real Windows/Prism launch with OpenGL, followed by staged compatibility checks.
