@@ -35,6 +35,29 @@ public final class FlywheelEmitterAbiProbeSmokeTest {
         require(missing.state() == FlywheelEmitterAbiProbe.State.INCOMPATIBLE,
                 "Missing lifecycle methods must fail closed");
 
+        FlywheelEmitterAbiProbe.Report unexpectedParent = FlywheelEmitterAbiProbe.inspectClass(
+                FakeWrongParentEmitter.class,
+                FakeMeshEmitter.class.getName(),
+                FakeImmutableListBuilder.class.getName());
+        require(unexpectedParent.state() == FlywheelEmitterAbiProbe.State.INCOMPATIBLE,
+                "Methods inherited from an unexpected superclass must fail closed");
+        require(unexpectedParent.prepareForBlock().ownership()
+                        == FlywheelEmitterAbiProbe.MethodOwnership.INHERITED_FROM_OTHER_SUPERCLASS,
+                "Unexpected inherited ownership must be identified");
+
+        FlywheelEmitterAbiProbe.Report absent = FlywheelEmitterAbiProbe.inspect(
+                new ClassLoader(FlywheelEmitterAbiProbeSmokeTest.class.getClassLoader()) {
+                    @Override
+                    protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+                        if (FlywheelEmitterAbiProbe.EMITTER_CLASS.equals(name)) {
+                            throw new ClassNotFoundException(name);
+                        }
+                        return super.loadClass(name, resolve);
+                    }
+                });
+        require(absent.state() == FlywheelEmitterAbiProbe.State.NOT_PRESENT,
+                "Missing optional Flywheel classes must produce a diagnostic, not an exception");
+
         FakeNeoforgeMeshEmitter fixture = new FakeNeoforgeMeshEmitter();
         require(fixture != null, "Fixture must be constructible without optional mod classes");
     }
@@ -55,6 +78,17 @@ public final class FlywheelEmitterAbiProbeSmokeTest {
     }
 
     private static final class FakeNeoforgeMeshEmitter extends FakeMeshEmitter {
+    }
+
+    private static class FakeOtherMeshEmitter {
+        public void prepareForBlock() {
+        }
+
+        public void end(FakeImmutableListBuilder builder) {
+        }
+    }
+
+    private static final class FakeWrongParentEmitter extends FakeOtherMeshEmitter {
     }
 
     private static final class FakeDirectEmitter {
