@@ -347,7 +347,7 @@ Exact source target inspected: FoundryMC/Veil branch `1.21`, whose `gradle.prope
 - A follow-up audit found that `warnedDepthCopyFailure` was reset inside `beginWorldPass()`, once per frame. That defeated the intended once-per-session warning limit: a persistent depth/stencil blit failure could still emit a warning every frame.
 - Moved the reset to `WorldRenderScaler.close()`, alongside the other per-renderer-session diagnostic flags. The warning now remains rate-limited until renderer teardown.
 - Commit: `4e7b0e87e0a0a35cd6e77caaf4f1841b26b0062b` (`fix(logging): keep depth-copy warning rate limit per session`).
-- This is a confirmed logging/diagnostic bug, not evidence that depth copying itself fails or that the user's rendering issue is fixed. Build status must be checked separately; no Minecraft runtime test has been performed.
+- This is a confirmed logging/diagnostic bug, not evidence that depth copying itself fails or that the user's rendering issue is fixed. CI run #74 (`52426617769`) built commit `4e7b0e8` successfully and uploaded artifact `rendercore-0.25.0-dev` (ID `18105930609`, 304,474 bytes, SHA-256 `78e26139918d7216226ac809da169309af776532f07bfeb78e18caaa0a9554e5`, expires 2027-01-12). No Minecraft runtime test has been performed.
 
 
 ## 19. Compositor OpenGL error attribution audit (2026-12-29)
