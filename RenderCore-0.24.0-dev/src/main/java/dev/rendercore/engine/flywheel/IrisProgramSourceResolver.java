@@ -35,18 +35,28 @@ public final class IrisProgramSourceResolver {
                 return Optional.empty();
             }
 
-            ProgramId programId = selectProgramId(role, shadowPass);
+            ProgramId sourceProgramId = selectSourceProgramId(role, shadowPass);
+            ProgramId shaderProgramId = selectShaderProgramId(role, shadowPass);
             ProgramFallbackResolver resolver =
                     ((IrisRenderingPipelineAccessorMixin) irisPipeline).rendercore$getProgramResolver();
-            return resolver.resolve(programId)
-                    .map(source -> new ResolvedProgram(programId, source, irisPipeline, pipelineGeneration, shadowPass));
+            return resolver.resolve(sourceProgramId)
+                    .map(source -> new ResolvedProgram(sourceProgramId, shaderProgramId, source,
+                            irisPipeline, pipelineGeneration, shadowPass));
         } catch (LinkageError | RuntimeException exception) {
             return Optional.empty();
         }
     }
 
-    static ProgramId selectProgramId(FlywheelProgramRole role, boolean shadowPass) {
-        return switch (FlywheelIrisProgramMapping.select(role, shadowPass)) {
+    static ProgramId selectSourceProgramId(FlywheelProgramRole role, boolean shadowPass) {
+        return toProgramId(FlywheelIrisProgramMapping.sourceProgram(role, shadowPass));
+    }
+
+    static ProgramId selectShaderProgramId(FlywheelProgramRole role, boolean shadowPass) {
+        return toProgramId(FlywheelIrisProgramMapping.shaderProgram(role, shadowPass));
+    }
+
+    private static ProgramId toProgramId(FlywheelIrisProgramMapping.Program program) {
+        return switch (program) {
             case SHADOW -> ProgramId.Shadow;
             case BLOCK -> ProgramId.Block;
             case TERRAIN -> ProgramId.Terrain;
@@ -54,10 +64,11 @@ public final class IrisProgramSourceResolver {
         };
     }
 
-    public record ResolvedProgram(ProgramId programId, ProgramSource source, IrisRenderingPipeline pipeline,
-                                  long pipelineGeneration, boolean shadowPass) {
+    public record ResolvedProgram(ProgramId sourceProgramId, ProgramId programId, ProgramSource source,
+                                  IrisRenderingPipeline pipeline, long pipelineGeneration, boolean shadowPass) {
         public ResolvedProgram {
-            if (programId == null || source == null || pipeline == null || pipelineGeneration < 0) {
+            if (sourceProgramId == null || programId == null || source == null
+                    || pipeline == null || pipelineGeneration < 0) {
                 throw new IllegalArgumentException("Resolved Iris program requires an ID and source");
             }
         }
