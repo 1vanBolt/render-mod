@@ -9,7 +9,7 @@ public final class RenderThreadStallSamplerSmokeTest {
         String sample = RenderThreadStallSampler.formatSample(Thread.currentThread(), 1_250_000_000L, 3);
         require(sample.contains("RenderThreadStallSample"), "sample marker missing");
         require(sample.contains("stalled=1250.0ms"), "stall duration missing");
-        require(sample.contains("sample=3/8"), "sample index missing");
+        require(sample.contains("sample=3/24"), "sample index/cap missing");
         require(sample.contains("thread=main"), "thread name missing");
         require(sample.contains(" at "), "stack trace missing");
     }

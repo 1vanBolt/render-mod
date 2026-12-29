@@ -13,7 +13,8 @@ public final class RenderThreadStallSampler {
     private static final long POLL_INTERVAL_MILLIS = 100L;
     private static final long STALL_THRESHOLD_NANOS = 350_000_000L;
     private static final long SAMPLE_INTERVAL_NANOS = 500_000_000L;
-    private static final int MAX_SAMPLES_PER_STALL = 8;
+    // Cover a full ~12-second freeze, rather than stopping halfway through the gaps seen in runtime logs.
+    private static final int MAX_SAMPLES_PER_STALL = 24;
     private static final int MAX_STACK_FRAMES = 32;
 
     private static volatile Thread renderThread;
@@ -31,7 +32,7 @@ public final class RenderThreadStallSampler {
         watchdogThread = new Thread(RenderThreadStallSampler::watch, "RenderCore-StallWatchdog");
         watchdogThread.setDaemon(true);
         watchdogThread.start();
-        RenderCoreLog.info("Render-thread stall sampler started | threshold=350ms | interval=500ms | maxSamples=8");
+        RenderCoreLog.info("Render-thread stall sampler started | threshold=350ms | interval=500ms | maxSamples=24");
     }
 
     /** Called at the very beginning of each RenderFrameEvent.Pre callback. */
