@@ -21,6 +21,7 @@ public final class RenderThreadStallSampler {
     private static volatile long lastFrameStartNanos;
     private static volatile boolean running;
     private static Thread watchdogThread;
+    private static Thread shutdownHook;
 
     private RenderThreadStallSampler() {
     }
@@ -32,6 +33,15 @@ public final class RenderThreadStallSampler {
         watchdogThread = new Thread(RenderThreadStallSampler::watch, "RenderCore-StallWatchdog");
         watchdogThread.setDaemon(true);
         watchdogThread.start();
+        shutdownHook = new Thread(RenderThreadStallSampler::stopFromShutdown,
+                "RenderCore-StallSamplerShutdown");
+        try {
+            Runtime.getRuntime().addShutdownHook(shutdownHook);
+        } catch (IllegalStateException | SecurityException exception) {
+            shutdownHook = null;
+            RenderCoreLog.warn("Could not register render-thread stall sampler shutdown hook: "
+                    + exception.getClass().getSimpleName());
+        }
         RenderCoreLog.info("Render-thread stall sampler started | threshold=350ms | interval=500ms | maxSamples=24");
     }
 
@@ -41,13 +51,35 @@ public final class RenderThreadStallSampler {
         lastFrameStartNanos = nowNanos;
     }
 
-    /** Stops the daemon before Minecraft destroys the client renderer. */
+    /** Stops the daemon during an orderly client shutdown or an explicit lifecycle cleanup. */
     public static synchronized void stop() {
         running = false;
         if (watchdogThread != null) {
             watchdogThread.interrupt();
             watchdogThread = null;
         }
+        renderThread = null;
+        lastFrameStartNanos = 0L;
+
+        Thread hook = shutdownHook;
+        shutdownHook = null;
+        if (hook != null && hook != Thread.currentThread()) {
+            try {
+                Runtime.getRuntime().removeShutdownHook(hook);
+            } catch (IllegalStateException ignored) {
+                // JVM shutdown is already in progress; the hook will finish cleanup.
+            } catch (SecurityException exception) {
+                RenderCoreLog.warn("Could not remove render-thread stall sampler shutdown hook: "
+                        + exception.getClass().getSimpleName());
+            }
+        }
+    }
+
+    /** Shutdown-hook path avoids logger and client/OpenGL access while the JVM is terminating. */
+    private static void stopFromShutdown() {
+        running = false;
+        Thread thread = watchdogThread;
+        if (thread != null) thread.interrupt();
         renderThread = null;
         lastFrameStartNanos = 0L;
     }
