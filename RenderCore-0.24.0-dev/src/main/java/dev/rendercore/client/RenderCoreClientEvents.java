@@ -37,8 +37,10 @@ public final class RenderCoreClientEvents {
     public static void onFramePre(RenderFrameEvent.Pre event) {
         Minecraft minecraft = Minecraft.getInstance();
         boolean worldAvailable = minecraft.level != null && minecraft.screen == null;
-        DynamicResolutionRuntime.update(CONFIG,
-                worldAvailable && WorldRenderScaler.isDynamicResolutionAvailable());
+        boolean dynamicResolutionRequested = CONFIG.isEnabled() && CONFIG.isDynamicResolution();
+        boolean scalerAvailable = dynamicResolutionRequested && worldAvailable
+                && WorldRenderScaler.isDynamicResolutionAvailable();
+        DynamicResolutionRuntime.update(CONFIG, scalerAvailable);
         // The old capability probe is only useful while the live scaler is not owning the world target.
         boolean probeAllowed = CONFIG.isEnabled() && CONFIG.isRenderTargetProbe()
                 && !CONFIG.isTemporalReconstructionEnabled()

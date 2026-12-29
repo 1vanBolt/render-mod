@@ -63,18 +63,21 @@ public final class WorldRenderScaler {
      * or vanilla Fabulous transparency owns a captured main-target chain.
      */
     public static boolean isDynamicResolutionAvailable() {
+        // Avoid reflective Iris checks once a cheaper prerequisite already blocks scaling.
+        if (failedClosed || hasConflictingScaler()) return false;
+
         Minecraft minecraft = Minecraft.getInstance();
         RenderTarget output = minecraft.getMainRenderTarget();
         boolean mainTargetAvailable = output != null && output.width > 0 && output.height > 0;
         boolean transparencyChainActive = minecraft.level != null
                 && ((LevelRendererPostChainAccess) minecraft.levelRenderer)
                         .rendercore$getTransparencyChain() != null;
+        if (!mainTargetAvailable || transparencyChainActive) return false;
+
         return DynamicResolutionEligibility.isAvailable(
-                !failedClosed,
-                !hasConflictingScaler(),
+                true, true,
                 !IrisDepthAttachmentCompat.shouldSkipWorldScaling(),
-                !transparencyChainActive,
-                mainTargetAvailable);
+                true, true);
     }
 
     /** Called at GameRenderer.renderLevel HEAD. */
