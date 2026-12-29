@@ -202,3 +202,18 @@ This is a source/transformer-level finding, not a captured runtime trace from th
 - **Severity:** Medium (the intended terrain classification is not established by these hooks).
 - **Confidence:** High for Mixin 0.8.7 target-selection semantics and the inspected source method ownership; exact packaged Flywheel bytecode and runtime transformation remain unverified.
 - **Impact caveat:** the practical rendering consequence depends on how Colorwheel consumes colorwheel$isTerrain elsewhere; do not infer a specific visual artifact without tracing that consumer or running a targeted test.
+
+
+### 4.2 Trace of the terrain flag consumer and the separate manager mixin
+
+A follow-up trace confirms that the emitter-local terrain flag is not merely diagnostic state. In Colorwheel's NeoforgeMeshEmitterMixin, the field is passed to ColorwheelBufferBuilder.clrwlBeginBlock(..., colorwheel$isTerrain, ...). Colorwheel's BufferBuilderMixin stores that boolean and uses it when writing Iris MID_BLOCK_ELEMENT metadata: when the flag is true it writes the block's light-emission value; when false it writes -1.
+
+Sources:
+- [NeoforgeMeshEmitterMixin.java](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/neoforge/src/main/java/dev/djefrey/colorwheel/neoforge/mixin/flw/v10006/NeoforgeMeshEmitterMixin.java)
+- [BufferBuilderMixin.java](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/common/src/main/java/dev/djefrey/colorwheel/mixin/mc/BufferBuilderMixin.java)
+
+Colorwheel also has a distinct MeshEmitterManagerMixin targeting Flywheel's MeshEmitterManager. That class directly declares prepareForBlock() and end(), so those manager-level injections do have matching methods in the inspected Flywheel source. However, the mixin's boolean is stored on the manager and exposed through MeshEmitterManagerAccessor.colorwheel$isTerrain(). A repository-wide code search of the pinned Colorwheel tag found no call site of that accessor outside its declaration and implementation. It does not set the separate colorwheel$isTerrain field on NeoforgeMeshEmitterMixin.
+
+Therefore, the manager mixin does not repair the missing emitter-level lifecycle state in the inspected v10006 path. The likely functional consequence is that the emitter passes false to clrwlBeginBlock for terrain, so BufferBuilderMixin writes -1 instead of the block light-emission value into the mid-block element for those Flywheel vertices. This is a source-derived consequence; the visible shader/rendering symptom still requires a runtime test with an Iris shader that consumes the relevant mid-block data.
+
+This narrows the finding: the missing hooks are not proven to break all block metadata or all Flywheel rendering. They specifically appear to disable Colorwheel's terrain-specific mid-block emission value on this emitter path.
