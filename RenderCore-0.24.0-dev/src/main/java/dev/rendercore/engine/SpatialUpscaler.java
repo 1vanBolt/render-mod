@@ -343,17 +343,32 @@ public final class SpatialUpscaler {
     }
 
     private static void closeGlResources() {
-        if (spatialProgram != 0) glDeleteProgram(spatialProgram);
-        if (easuProgram != 0) glDeleteProgram(easuProgram);
-        if (rcasProgram != 0) glDeleteProgram(rcasProgram);
-        if (casProgram != 0) glDeleteProgram(casProgram);
-        if (vertexArray != 0) glDeleteVertexArrays(vertexArray);
-        if (sampler != 0) glDeleteSamplers(sampler);
-        if (intermediateFramebuffer != 0) glDeleteFramebuffers(intermediateFramebuffer);
-        if (intermediateTexture != 0) glDeleteTextures(intermediateTexture);
+        int oldSpatialProgram = spatialProgram;
+        int oldEasuProgram = easuProgram;
+        int oldRcasProgram = rcasProgram;
+        int oldCasProgram = casProgram;
+        int oldVertexArray = vertexArray;
+        int oldSampler = sampler;
+        int oldFramebuffer = intermediateFramebuffer;
+        int oldTexture = intermediateTexture;
         spatialProgram = easuProgram = rcasProgram = casProgram = 0;
         vertexArray = sampler = intermediateFramebuffer = intermediateTexture = 0;
         intermediateWidth = intermediateHeight = -1;
+        initialized = false;
+        failed = false;
+        LOGGED_UNSUPPORTED.clear();
+        LOGGED_ACTIVE.clear();
+
+        GlResourceCleanup cleanup = new GlResourceCleanup();
+        if (oldSpatialProgram != 0) cleanup.attempt(() -> glDeleteProgram(oldSpatialProgram));
+        if (oldEasuProgram != 0) cleanup.attempt(() -> glDeleteProgram(oldEasuProgram));
+        if (oldRcasProgram != 0) cleanup.attempt(() -> glDeleteProgram(oldRcasProgram));
+        if (oldCasProgram != 0) cleanup.attempt(() -> glDeleteProgram(oldCasProgram));
+        if (oldVertexArray != 0) cleanup.attempt(() -> glDeleteVertexArrays(oldVertexArray));
+        if (oldSampler != 0) cleanup.attempt(() -> glDeleteSamplers(oldSampler));
+        if (oldFramebuffer != 0) cleanup.attempt(() -> glDeleteFramebuffers(oldFramebuffer));
+        if (oldTexture != 0) cleanup.attempt(() -> glDeleteTextures(oldTexture));
+        cleanup.finish();
     }
 
     private static final class GlState implements AutoCloseable {
