@@ -221,3 +221,13 @@ tasks.register('glslSourceToolsSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('glslSourceToolsSmokeTest')
 }
+
+tasks.register('flywheelVertexBuiltinRewriterSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelVertexBuiltinRewriterSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelVertexBuiltinRewriterSmokeTest')
+}
