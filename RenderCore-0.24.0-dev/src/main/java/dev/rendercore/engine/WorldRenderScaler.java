@@ -509,12 +509,15 @@ public final class WorldRenderScaler {
             try {
                 if (active || minecraft.getMainRenderTarget() == worldTarget) {
                     restoreMainTarget(minecraft, frameOutputTarget);
-                    frameOutputTarget.bindWrite(true);
                 }
+                // Retry the native framebuffer bind even when its Java target
+                // reference was restored by an earlier partial recovery.
+                frameOutputTarget.bindWrite(true);
             } catch (RuntimeException exception) {
                 RenderCoreLog.error("Could not restore the native output target while closing the world scaler.", exception);
             }
         }
+        boolean mainTargetReleased = minecraft.getMainRenderTarget() != worldTarget;
 
         // Every owner is closed independently. A failure in one GL subsystem must not
         // prevent the remaining query pools, temporal passes, or render targets from
@@ -545,12 +548,16 @@ public final class WorldRenderScaler {
         } catch (RuntimeException exception) {
             RenderCoreLog.error("Failed to release spatial upscaler GPU resources cleanly.", exception);
         }
-        if (worldTarget != null) {
+        if (worldTarget != null && mainTargetReleased) {
             try {
                 worldTarget.destroyBuffers();
             } catch (RuntimeException exception) {
                 RenderCoreLog.error("Failed to release the scaled world target cleanly.", exception);
             }
+        } else if (worldTarget != null) {
+            // Never delete GL buffers while Minecraft still holds this target as
+            // its main render target. The context teardown will reclaim them.
+            RenderCoreLog.error("Scaled world target was retained because Minecraft still references it during renderer shutdown.", null);
         }
 
         worldTarget = null;
