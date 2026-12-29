@@ -37,7 +37,7 @@ public final class DynamicResolutionController {
     public synchronized void configure(boolean enabled, int baseScale, int minimumScale, int targetFps) {
         int previousBaseScale = this.baseScale;
         this.baseScale = quantize(clamp(baseScale, 25, 100));
-        this.minimumScale = quantize(clamp(minimumScale, 25, this.baseScale));
+        this.minimumScale = quantizeMinimum(minimumScale, this.baseScale);
         this.targetFps = clamp(targetFps, 20, 240);
         boolean wasEnabled = this.enabled;
         this.enabled = enabled;
@@ -172,8 +172,19 @@ public final class DynamicResolutionController {
     }
 
     public static int normalizeMinimum(int minimumScale, int baseScale) {
+        return quantizeMinimum(minimumScale, baseScale);
+    }
+
+    /**
+     * Minimum scale is a lower bound, so quantize it upward rather than to the
+     * nearest step. Rounding 27% down to 25% would violate the user's configured
+     * minimum and let the controller render below the requested quality floor.
+     */
+    private static int quantizeMinimum(int minimumScale, int baseScale) {
         int base = quantize(baseScale);
-        return quantize(clamp(minimumScale, 25, base));
+        int clamped = clamp(minimumScale, 25, base);
+        int roundedUp = ((clamped + 4) / 5) * 5;
+        return Math.min(base, roundedUp);
     }
 
     private static int clamp(int value, int minimum, int maximum) {
