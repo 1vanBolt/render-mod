@@ -98,6 +98,18 @@ Source: [Flywheel 1.0.7-48 SimpleMaterial](https://github.com/Engine-Room/Flywhe
 
 Consequently, a Tier 1 gate that checks only the material vertex/fragment identifiers is insufficient. It must also inspect fog, light, cutout, texture, overlay/light flags, cardinal-lighting mode, ambient occlusion, transparency and write mask. In particular, Iris fog/light must not be double-applied against Flywheel's non-neutral default callbacks. Either implement a proven translation for these exact defaults or reject them. This means Tier 1 may initially support fewer materials than Create's common builder defaults; correctness takes priority over coverage.
 
+The exact Flywheel 1.0.7-48 resource sources sharpen this further:
+
+- `material/default.frag` is an empty `flw_materialFragment()` (neutral callback).
+- `cutout/off.glsl` always returns `false` (neutral discard predicate).
+- `fog/linear.glsl` performs linear distance fog; it is not neutral and must not run on top of Iris shaderpack fog.
+- `light/smooth_when_embedded.glsl` is a no-op unless `FLW_EMBEDDED` is defined; in the embedded path it calls `flw_light(...)`, updates fragment light and can multiply color by ambient occlusion.
+- Independently of that light callback, Flywheel's common fragment path applies cardinal diffuse lighting according to `CardinalLightingMode.ENTITY`, and samples overlay/lightmap because the builder defaults enable both.
+
+Exact 1.0.7-48 sources: [default material fragment](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/lib/resources/assets/flywheel/flywheel/material/default.frag), [linear fog](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/lib/resources/assets/flywheel/flywheel/fog/linear.glsl), [smooth-when-embedded light](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/lib/resources/assets/flywheel/flywheel/light/smooth_when_embedded.glsl), and [cutout off](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/lib/resources/assets/flywheel/flywheel/cutout/off.glsl).
+
+Practical implication: the default fragment callback and cutout are easy to classify as neutral, but the default fog, embedded-light, cardinal-light, overlay and lightmap behavior are not automatically compatible with Iris. Tier 1 must explicitly bypass or translate those operations so the Iris fragment remains the only owner of shaderpack lighting/fog. A plain `StandardMaterialShaders.DEFAULT` check is nowhere near sufficient.
+
 ### Tier 2 — extended material support
 
 Requires a deliberate adapter for each custom material family:
