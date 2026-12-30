@@ -62,7 +62,7 @@ Colorwheel reads dedicated Colorwheel shaderpack programs during Iris ProgramSet
 
 Backend support is gated on whether an Iris pack is loaded and whether the selected program set is in Colorwheel fallback mode / accepted by configuration. Storage-buffer binding capacity is checked against Iris pack buffer-object bindings before the indirect backend is considered supported.
 
-This is not proof that arbitrary shaderpacks, including MakeUp, render correctly. Colorwheel's own documentation says shaderpacks need Colorwheel programs for native support; its Patcher can apply author-maintained patches, and fallback mode is an explicit compatibility path rather than a universal correctness guarantee.
+This is not proof that arbitrary shaderpacks render correctly. The current upstream Colorwheel listing's official shaderpack-support list does not include MakeUp. A third-party mirror claims MakeUp Ultra Fast was tested with Create, but that conflicts with the current official list and is not strong enough evidence to mark it supported. Treat MakeUp as unverified for this exact stack. Colorwheel's own documentation says shaderpacks need Colorwheel programs for native support; its Patcher can apply author-maintained patches, and fallback mode is an explicit compatibility path rather than a universal correctness guarantee.
 
 ## Target-version and environment caveats
 
@@ -101,5 +101,6 @@ Colorwheel's repository states that its code is LGPL-3.0 and that it uses glsl-t
 - Iris ProgramSet integration: https://github.com/djefrey/Colorwheel/blob/1.21.1/dev/common/src/main/java/dev/djefrey/colorwheel/mixin/iris/ProgramSetMixin.java
 - NeoForge dependency declarations: https://github.com/djefrey/Colorwheel/blob/1.21.1/dev/neoforge/build.gradle
 - Version declarations: https://github.com/djefrey/Colorwheel/blob/1.21.1/dev/gradle.properties
-- Colorwheel 1.3.3 NeoForge 1.21.1 release listing: https://modrinth.com/project/BzHgFoGz/version/jDPIQMH7
+- Colorwheel 1.3.3 NeoForge 1.21.1 release listing and official shaderpack list: https://www.curseforge.com/minecraft/mc-mods/colorwheel
+- Third-party MakeUp test claim (not treated as authoritative): https://www.piglixmcmods.dev/resource/1254143
 - Colorwheel architecture documentation: https://djefrey.github.io/colorwheel/whatis/colorwheel/
