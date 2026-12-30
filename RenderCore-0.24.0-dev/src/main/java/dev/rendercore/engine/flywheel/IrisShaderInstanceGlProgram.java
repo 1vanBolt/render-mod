@@ -1,8 +1,10 @@
 package dev.rendercore.engine.flywheel;
 
+import com.mojang.blaze3d.shaders.Uniform;
 import dev.engine_room.flywheel.api.material.Material;
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 import net.minecraft.client.renderer.ShaderInstance;
+import org.joml.Matrix4f;
 
 import java.util.Objects;
 
@@ -30,6 +32,10 @@ public final class IrisShaderInstanceGlProgram extends GlProgram {
     public IrisShaderInstanceGlProgram(ShaderInstance shaderInstance) {
         super(Objects.requireNonNull(shaderInstance, "shaderInstance").getId());
         this.shaderInstance = shaderInstance;
+        if (shaderInstance.MODEL_VIEW_MATRIX == null) {
+            shaderInstance.MODEL_VIEW_MATRIX = new Uniform("ModelViewMat", 10, 16, shaderInstance);
+            shaderInstance.MODEL_VIEW_MATRIX.set(new Matrix4f());
+        }
         this.drawUniforms = new IrisFlywheelDrawUniforms(shaderInstance.getId());
     }
 
@@ -59,6 +65,9 @@ public final class IrisShaderInstanceGlProgram extends GlProgram {
 
     @Override
     public void bind() {
+        if (isInvalid()) {
+            return;
+        }
         shaderInstance.apply();
         if (pendingMaterial != null) {
             drawUniforms.apply(pendingMaterial, pendingBaseVertex, pendingBaseInstance, pendingShadowPass);
@@ -67,11 +76,17 @@ public final class IrisShaderInstanceGlProgram extends GlProgram {
 
     /** Mirrors Minecraft's ShaderInstance.clear() without transferring ownership. */
     public void clear() {
-        shaderInstance.clear();
+        if (!isInvalid()) {
+            shaderInstance.clear();
+        }
         pendingMaterial = null;
         pendingBaseVertex = 0;
         pendingBaseInstance = 0;
         pendingShadowPass = false;
+    }
+
+    public boolean isAvailable() {
+        return !isInvalid();
     }
 
     public ShaderInstance shaderInstance() {

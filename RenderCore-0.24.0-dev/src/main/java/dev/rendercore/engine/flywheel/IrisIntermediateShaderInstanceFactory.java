@@ -8,6 +8,7 @@ import net.irisshaders.iris.shaderpack.preprocessor.JcppProcessor;
 
 import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Builds an Iris linker factory for one resolved Flywheel program role.
@@ -15,6 +16,8 @@ import java.util.Optional;
  * environment preprocessing before the AST source-composition pipeline.
  */
 public final class IrisIntermediateShaderInstanceFactory {
+    private static final AtomicBoolean SABLE_GATE_WARNING_REPORTED = new AtomicBoolean();
+
     private IrisIntermediateShaderInstanceFactory() {
     }
 
@@ -41,6 +44,17 @@ public final class IrisIntermediateShaderInstanceFactory {
             IrisIntermediateProgramLinker.IntermediateProgramSources flywheelSources) {
         if (flywheelSources == null || flywheelSources.vertexSource().isBlank()
                 || flywheelSources.fragmentSource().isBlank()) {
+            return Optional.empty();
+        }
+
+        // Sable requires a dedicated Flywheel vertex template and additional
+        // lighting-scene uniforms. The current RenderCore source pipeline does
+        // not implement that ABI, so do not create a partially compatible program.
+        if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
+            if (SABLE_GATE_WARNING_REPORTED.compareAndSet(false, true)) {
+                RenderCoreLog.warn("Iris/Flywheel shader creation is disabled while Sable is loaded; "
+                        + "the Sable lighting-scene and shader-template ABI is not implemented yet");
+            }
             return Optional.empty();
         }
 

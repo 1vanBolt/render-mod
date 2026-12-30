@@ -12,11 +12,12 @@ A future Iris-aware instanced DrawManager must use this order for each draw:
 
 1. Resolve the program for the instance type, context shader, material, OIT mode and explicit shadow-pass state.
 2. Skip `IrisUnavailableGlProgram.INSTANCE` before any bind or mesh submission.
-3. Call `setAdditionUniform(material, mesh.baseVertex(), baseInstance, shadowPass)`.
-4. Call `bind()`. This calls `ShaderInstance.apply()` first, then uploads the Iris/Flywheel bridge uniforms while the Iris program is current.
-5. Call the Flywheel environment's `setupDraw(program)` and material render-state setup.
-6. Bind the instance-buffer sampler and submit the draw.
-7. Call `clear()` in a `finally` block so the ShaderInstance is unbound and pending per-draw state is discarded.
+3. Reject an `IrisShaderInstanceGlProgram` when `isAvailable()` is false.
+4. Call `setAdditionUniform(material, mesh.baseVertex(), baseInstance, shadowPass)`.
+5. Call `bind()`. This calls `ShaderInstance.apply()` first, then uploads the Iris/Flywheel bridge uniforms while the Iris program is current.
+6. Call the Flywheel environment's `setupDraw(program)` and material render-state setup.
+7. Bind the instance-buffer sampler and submit the draw.
+8. Call `clear()` in a `finally` block so the ShaderInstance is unbound and pending per-draw state is discarded.
 
 The order matters: uniform uploads before `ShaderInstance.apply()` would target whichever GL program happened to be current. The explicit shadow flag matters because Flywheel's `PipelineProgramKey` does not identify shadow rendering.
 
@@ -38,11 +39,33 @@ Absent uniforms (location -1) are ignored, as required for shaderpack programs t
 
 The signed integer workaround is intentionally scoped to three Flywheel uniforms: base vertex, packed material, and `_flw_lightingSceneUniform` when Flywheel's environment setup uploads it through `GlProgram.setUInt`. It is selected when the Sable mod is loaded, matching the IrisFLW compatibility behavior for Veil's unsupported unsigned uniform path. Do not globalize this behavior to unrelated Iris or Flywheel uniforms.
 
-This does not yet implement Sable's embedded-light scene ID, scene matrix, render-origin, sky-light scale, or the boolean-return validation around Sable light fetch functions. Those belong to the embedded DrawManager/environment integration and remain unsupported here.
+This does not yet implement Sable's embedded-light scene ID, scene matrix, render-origin, sky-light scale, or the boolean-return validation around Sable light fetch functions. The parent intermediate shader factory now fails closed while Sable is loaded; the signed upload path is preparatory only.
+
+## ShaderInstance safety and wrapper lifecycle
+
+IrisFLW reports that Minecraft's `ShaderInstance.apply()` may dereference `MODEL_VIEW_MATRIX` even when the shaderpack optimized that uniform away. The wrapper installs the identity-matrix fallback when the field is null. RenderCore declares the required NeoForge access transformer in `src/main/resources/META-INF/accesstransformer.cfg` (`protected-f net.minecraft.client.renderer.ShaderInstance MODEL_VIEW_MATRIX`).
+
+The wrapper never closes the Iris ShaderInstance or deletes its GL program. Its `delete()` invalidates only the Flywheel-facing handle. `isAvailable()` exposes that state, and `bind()/clear()` fail closed after invalidation. The DrawManager must still invalidate wrappers before Iris destroys the owning pipeline.
 
 ## Atlas behavior
 
-For a `TextureAtlas`, the bridge reads the actual dimensions through Iris' `TextureAtlasAccessor`. Non-atlas textures use a 2048×2048 fallback, matching the existing IrisFLW reference behavior. This fallback is a compatibility default, not a general guarantee for arbitrary resource packs; a future DrawManager may want to make the non-atlas dimensions explicit.
+For a `TextureAtlas`, the bridge reads the actual dimensions through Iris' `TextureAtlasAccessor`. Non-atlas textures use a 2048×2048 fallback, matching the existing IrisFLW reference behavior. This fallback is a compatibility default, not a general guarantee for arbitrary resource packs; a future DrawManager may want to make non-atlas dimensions explicit.
+
+## DrawManager integration map
+
+The Flywheel 1.0.7 instancing manager is a useful control-flow reference, but it cannot be reused directly because its `InstancedDrawManager` fields are private and its stock program provider compiles standalone GL programs. A RenderCore manager should own the same lifecycle explicitly:
+
+| Flywheel phase | Required RenderCore behavior |
+| --- | --- |
+| `render(...)` preamble | Call `super.render`, update/delete empty instancers, sort draws, flush the mesh pool and light storage. |
+| frame binding | Bind `Uniforms`, the extended-format VAO, light/overlay textures and the instance light buffers. |
+| opaque submit | Resolve Iris program for instance/context/material/OIT-off/shadow role; skip sentinel or invalid wrapper; stage addition uniforms; `bind()`; `environment.setupDraw(program)`; material state; instance sampler; draw; clear in `finally`. |
+| OIT submit | Do not route through Flywheel's standalone OIT programs. Add Iris-owned depth-range/coefficient/evaluate/composite passes or keep this path disabled. |
+| crumbling | Preserve breaking texture selection and per-instance base index; bind `Samplers.CRUMBLING` and use the crumbling material/program role. |
+| delete | Release instancers, meshes, buffers and VAO; invalidate all Flywheel wrappers before Iris destroys the owning pipeline. |
+| fallback | Invalidate instancing programs and request a level renderer rebuild only when the fallback backend is known to be available. |
+
+A key blocker is the mesh pool: stock Flywheel emits its compact internal vertex layout, while Iris' extended TERRAIN layout is 52 bytes. The custom DrawManager must use a real extended vertex ingestion/repacker before submission; changing only the shader program wrapper is insufficient. Sable remains gated independently until its dedicated vertex template and embedded-light scene state are implemented.
 
 ## Explicit non-goals
 
