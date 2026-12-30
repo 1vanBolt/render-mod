@@ -1,7 +1,5 @@
 package dev.rendercore.engine.flywheel;
 
-import dev.engine_room.flywheel.api.material.Material;
-
 import java.util.Objects;
 
 /**
@@ -25,9 +23,9 @@ public final class IrisFlywheelDrawSubmission {
      * @return false when the wrapper is unavailable and the draw was skipped;
      *         true when the draw callback completed.
      */
-    public static boolean submit(
-            Program program,
-            Material material,
+    public static <M> boolean submit(
+            Program<M> program,
+            M material,
             int baseVertex,
             int baseInstance,
             boolean shadowPass,
@@ -68,10 +66,10 @@ public final class IrisFlywheelDrawSubmission {
     }
 
     /** Minimal Flywheel-facing surface needed for safe submission. */
-    public interface Program {
+    public interface Program<M> {
         boolean isAvailable();
 
-        void setAdditionUniform(Material material, int baseVertex, int baseInstance, boolean shadowPass);
+        void setAdditionUniform(M material, int baseVertex, int baseInstance, boolean shadowPass);
 
         void bind();
 
