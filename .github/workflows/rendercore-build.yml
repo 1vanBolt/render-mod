@@ -19,6 +19,7 @@ on:
       - agent/iris-flywheel-fragment-contract
       - agent/iris-flywheel-tier1-classifier-audit
       - agent/iris-flywheel-tier1-eligibility
+      - agent/iris-flywheel-tier1-source-attestor
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"

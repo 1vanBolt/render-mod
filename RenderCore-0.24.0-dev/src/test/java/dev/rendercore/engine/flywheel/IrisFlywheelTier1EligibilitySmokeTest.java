@@ -16,12 +16,22 @@ public final class IrisFlywheelTier1EligibilitySmokeTest {
                         "flywheel:instance/transformed.vert", "EMBEDDED",
                         "flywheel:light/smooth_when_embedded.glsl",
                         "flywheel:material/default.vert", "flywheel:material/default.frag",
-                        false, false, "OFF", true, true));
+                        false, false, "OFF", IrisFlywheelTier1SourceAttestorSmokeTest.attestedTransformed()));
         require(unsupportedProgram.failures().contains(
                         IrisFlywheelTier1Eligibility.ProgramFailure.UNSUPPORTED_CONTEXT),
                 "embedded context must be rejected");
         require(!IrisFlywheelTier1Eligibility.inspectProgram(null).eligible(),
                 "null program descriptor must fail closed");
+
+        var mismatchedAttestation = IrisFlywheelTier1Eligibility.inspectProgram(
+                new IrisFlywheelTier1Eligibility.ProgramDescriptor(
+                        "flywheel:instance/posed.vert", "DEFAULT",
+                        "flywheel:light/smooth_when_embedded.glsl",
+                        "flywheel:material/default.vert", "flywheel:material/default.frag",
+                        false, false, "OFF", IrisFlywheelTier1SourceAttestorSmokeTest.attestedTransformed()));
+        require(mismatchedAttestation.failures().contains(
+                        IrisFlywheelTier1Eligibility.ProgramFailure.INSTANCE_LAYOUT_NOT_ATTESTED),
+                "attestation for transformed layout must not authorize posed instance layout");
 
         var neutral = IrisFlywheelTier1Eligibility.inspectMaterial(program, materialDescriptor(true, true));
         require(neutral.eligible(), "fully bridged neutral material should be eligible");
@@ -65,7 +75,7 @@ public final class IrisFlywheelTier1EligibilitySmokeTest {
                         "flywheel:instance/transformed.vert", "DEFAULT",
                         "flywheel:light/smooth_when_embedded.glsl",
                         "flywheel:material/default.vert", "flywheel:material/default.frag",
-                        true, true, "EVALUATE", false, false));
+                        true, true, "EVALUATE", null));
         require(EnumSet.allOf(IrisFlywheelTier1Eligibility.ProgramFailure.class)
                         .containsAll(deniedProgram.failures()),
                 "program-level unsafe flags should produce typed rejection reasons");
@@ -79,7 +89,7 @@ public final class IrisFlywheelTier1EligibilitySmokeTest {
                 "flywheel:instance/transformed.vert", "DEFAULT",
                 "flywheel:light/smooth_when_embedded.glsl",
                 "flywheel:material/default.vert", "flywheel:material/default.frag",
-                false, false, "OFF", true, true);
+                false, false, "OFF", IrisFlywheelTier1SourceAttestorSmokeTest.attestedTransformed());
     }
 
     private static IrisFlywheelTier1Eligibility.MaterialDescriptor materialDescriptor(

@@ -35,8 +35,7 @@ public final class IrisFlywheelTier1Eligibility {
             boolean cutoutEnabled,
             boolean debugEnabled,
             String oitMode,
-            boolean releaseSourcesAttested,
-            boolean instanceLayoutAttested) {
+            IrisFlywheelTier1SourceAttestor.Result attestation) {
     }
 
     public record MaterialDescriptor(
@@ -136,10 +135,12 @@ public final class IrisFlywheelTier1Eligibility {
         if (descriptor.cutoutEnabled()) failures.add(ProgramFailure.CUTOUT_ENABLED);
         if (descriptor.debugEnabled()) failures.add(ProgramFailure.DEBUG_ENABLED);
         if (!"OFF".equals(descriptor.oitMode())) failures.add(ProgramFailure.OIT_ENABLED);
-        if (!descriptor.releaseSourcesAttested()) {
+        IrisFlywheelTier1SourceAttestor.Result attestation = descriptor.attestation();
+        if (attestation == null || !attestation.sourceAttested()) {
             failures.add(ProgramFailure.RELEASE_SOURCE_NOT_ATTESTED);
         }
-        if (!descriptor.instanceLayoutAttested()) {
+        if (attestation == null || !attestation.instanceLayoutAttested()
+                || !java.util.Objects.equals(descriptor.instanceVertexShader(), attestation.instanceVertexShader())) {
             failures.add(ProgramFailure.INSTANCE_LAYOUT_NOT_ATTESTED);
         }
         return new ProgramResult(failures);
