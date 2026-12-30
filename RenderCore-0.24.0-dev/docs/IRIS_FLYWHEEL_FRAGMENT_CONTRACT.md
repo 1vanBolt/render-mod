@@ -1,0 +1,173 @@
+# Iris/Flywheel fragment contract proposal
+
+## Status
+
+Design/audit only. This document does not enable the fragment gate, register a backend, or claim runtime compatibility. The current `IrisFlywheelFragmentStageGate` must remain closed.
+
+Target stack: Minecraft 1.21.1, NeoForge, Flywheel 1.0.7-48, Iris 1.8.14. The Flywheel behavior below is checked against the release-related source commit `dbc2c6318e7626298948e6d75734350a2cd99044`. Iris implementation details must be revalidated against the exact 1.8.14 artifact before code relies on internal APIs; the upstream source links below are architectural references, not a declaration that the current default branch equals 1.8.14.
+
+## Executive decision
+
+Do not try to concatenate the Flywheel fragment source after the Iris shaderpack fragment, and do not replace the Iris fragment with Flywheel's `main.frag`.
+
+The two fragment programs have different owners and different output contracts:
+
+- Iris owns the G-buffer program identity, shaderpack preprocessing/patching, render-target directives, alpha/blend policy, shaderpack uniforms/samplers, and the final writes into Iris render targets.
+- Flywheel owns per-instance decoding and its material fragment pipeline: material callback, light shader, cutout predicate, fog callback, crumbling, debug path, and optional OIT passes.
+- RenderCore must bridge the inputs and explicitly decide which Flywheel material operations are supported by the selected Iris program role. It must not silently run both pipelines or silently discard one.
+
+The first useful implementation should be a deliberately narrow Iris-native G-buffer path, not a general-purpose Flywheel fragment compiler. Custom Flywheel material fragments, custom light/fog shaders, Flywheel cutout, crumbling and Flywheel OIT remain unsupported until separately implemented and tested.
+
+## Why naive composition is wrong
+
+Flywheel 1.0.7-48's instancing fragment entry point:
+
+1. Includes `internal/common.frag` and the instancing light implementation.
+2. Unpacks `_flw_packedMaterial` into fog/cutout indices and material properties.
+3. Calls `_flw_main()`.
+
+The shared `_flw_main()` then samples the Flywheel diffuse texture, invokes `flw_materialFragment()`, applies crumbling, calls `flw_shaderLight()`, evaluates cutout, cardinal diffuse lighting, overlay/lightmap, debug output, fog, and one of the OIT output modes or `_flw_outputColor`.
+
+Sources:
+- [Flywheel 1.0.7-48 instancing fragment entry point](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/backend/resources/assets/flywheel/flywheel/internal/instancing/main.frag)
+- [Flywheel 1.0.7-48 shared fragment implementation](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/backend/resources/assets/flywheel/flywheel/internal/common.frag)
+- [Flywheel 1.0.7-48 PipelineCompiler](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/backend/java/dev/engine_room/flywheel/backend/compile/PipelineCompiler.java)
+
+The compiler assembles a fragment program from API implementation declarations, the selected material fragment, fragment components, fog, light, cutout and the pipeline's fragment entry point. OIT defines and fragment output bindings are part of that compilation contract, not optional decoration.
+
+Iris' shaderpack fragment is not a generic output function that can be appended to Flywheel's `main`. It may declare its own inputs, uniforms, alpha behavior, render-target directives and outputs, and Iris patches/preprocesses it as part of the selected G-buffer program. A second `main`, conflicting output declarations, or a guessed output mapping is not acceptable.
+
+Iris-Flywheel-Compat is useful architectural evidence, but not proof that fragment semantics are solved: its linker defaults `PATCH_FRAG=false` and selects the Iris fragment in that mode. Its optional patcher must not be treated as a complete Flywheel fragment-entry/output integration without tests for the actual generated shader and render targets.
+
+## Ownership contract
+
+| Concern | Owner | Rule for the first supported subset |
+| --- | --- | --- |
+| Shaderpack program role (terrain/block/shadow/damaged) | Iris resolver + RenderCore role mapper | Resolve against the active pipeline generation; no guessed fallback role. |
+| Shaderpack fragment source and preprocessing | Iris | Preserve Iris source as the final fragment program. Run the exact Iris preprocessing/patch path for the selected program. |
+| Flywheel instance fetch/decode | Flywheel vertex/pipeline ABI, adapted by RenderCore | Preserve instance attributes and base offsets; validate generated varyings against the selected Iris vertex/fragment pair. |
+| Terrain attributes (UV, light, overlay, normal, entity ID, Iris extensions) | RenderCore vertex adapter | Every consumed Iris input must have a proven source and matching type/location. |
+| Default material texture/color behavior | Iris G-buffer path, only after equivalence proof | Do not also sample/apply it in Flywheel if Iris already does so. |
+| Custom `MaterialShaders.fragmentSource()` | Flywheel | Reject until a documented adapter contract exists. |
+| Custom `LightShader` | Flywheel | Reject unless translated into Iris-compatible inputs/operations with parity tests. |
+| Flywheel fog callback | Flywheel | Do not apply on top of Iris shaderpack fog. Either prove a neutral/default callback or reject. |
+| Cutout predicate | Flywheel material | Do not silently drop. First subset must prove it is neutral/default or map it to Iris alpha-test semantics without changing shaderpack directives. |
+| Iris alpha test, blend and render-target directives | Iris | Never overwrite with Flywheel's standalone output or blend assumptions. |
+| Flywheel overlay/lightmap sampling | Flywheel material pipeline | Map required coordinates/flags into Iris inputs and let the Iris fragment consume them; no duplicate sampling. |
+| Crumbling | Flywheel + Minecraft breaking pass | Reject for initial subset until texture, UV, alpha and render-state path are implemented. |
+| Flywheel OIT | Flywheel | Disable/reject. Iris shaderpack transparency and its targets remain owned by Iris. No Flywheel OIT output may be bound to Iris attachments by assumption. |
+| Shadow program | Iris shadow pipeline + RenderCore role mapper | Separate program role and shadow lifecycle; do not infer shadow from a generic material flag. |
+| Samplers/uniforms | Iris owns pack bindings; RenderCore supplies only documented Flywheel bridge uniforms | Detect unit collisions and absent uniforms; never stomp Iris-owned sampler assignments. |
+
+## Proposed capability tiers
+
+### Tier 0 — current state
+
+- No Flywheel fragment source is accepted.
+- No Iris/Flywheel instanced program is made available.
+- The backend cannot register or submit geometry.
+- This is the current behavior and must remain the default.
+
+### Tier 1 — candidate for first implementation (not yet enabled)
+
+A candidate narrow path may be considered only when all checks below pass:
+
+- Iris active program role resolves unambiguously to the expected terrain/block/shadow shader.
+- Flywheel material uses the exact standard/default shader pair and default material behavior verified for the target Flywheel build.
+- No custom material fragment, custom light shader, custom fog callback or custom cutout behavior is present.
+- No crumbling pass.
+- No Flywheel OIT mode; only an Iris-owned G-buffer pass.
+- Required Iris terrain varyings are produced with correct type, interpolation qualifier, location and semantic mapping.
+- Iris fragment source remains the sole final fragment entry point and retains its own directives, outputs, alpha/blend behavior, samplers and shaderpack-specific effects.
+- A generated shader fixture proves that Flywheel's instance data reaches the Iris fragment without a duplicate texture/light/fog application.
+
+If Flywheel's standard material cannot be proven equivalent to the Iris terrain input contract, Tier 1 remains unavailable. Do not infer support merely because `StandardMaterialShaders.DEFAULT` is selected.
+
+### Tier 2 — extended material support
+
+Requires a deliberate adapter for each custom material family:
+
+- Material callback ABI and supported symbols.
+- Material texture and vertex-color semantics.
+- Light shader ABI and lightmap/overlay behavior.
+- Fog callback composition and ordering.
+- Cutout predicate/alpha-test mapping.
+- Output ownership and blend behavior.
+
+A material is supported only when its required operations are represented in the generated Iris-compatible shader and its output is validated. Unknown custom shader identifiers fail closed.
+
+### Tier 3 — separate rendering paths
+
+These are not incremental toggles on Tier 1:
+
+- Crumbling: dedicated role, breaking texture, UV and blend-state handling.
+- OIT: Iris-owned render targets and pass graph, or a fully separate Flywheel OIT implementation with explicit target ownership.
+- Shadow: separate shadow source/program mapping, shadow uniforms, lifecycle and state restoration.
+- Sable: dedicated shader template, scene uniforms and light-fetch semantics. Existing Sable gate remains independent.
+
+## Required validation before opening the gate
+
+### Source-level fixtures
+
+Create deterministic fixtures for:
+- Default Flywheel material + Iris terrain fragment.
+- Custom material fragment (must reject until Tier 2).
+- Custom light shader (must reject until implemented).
+- Non-default fog shader (must reject until implemented).
+- Non-default cutout (must reject or map explicitly).
+- Crumbling and all Flywheel OIT modes (must reject in Tier 1).
+- Shadow role versus normal terrain role.
+- Iris fragment with multiple render targets / explicit draw-buffer directives.
+- Shaderpack with absent/optimized-out optional uniforms.
+
+For every fixture, assert:
+- Exactly one fragment entry point.
+- No duplicate/conflicting output declarations.
+- Every Iris fragment input is produced by the selected vertex path with matching type and interpolation.
+- No Flywheel helper is referenced unless its implementation is included.
+- Iris directives and output locations are unchanged.
+- No duplicate diffuse, overlay, lightmap or fog operation is introduced.
+- Unsupported semantics produce a typed rejection reason, not a partially valid program.
+
+### Compiler validation
+
+- Run the exact Iris 1.8.14 preprocessing and shader transformation sequence.
+- Compile and link on the target OpenGL 3.3 NVIDIA path; do not rely solely on text-level AST checks.
+- Capture shader compile/link logs and the final preprocessed sources.
+- Verify actual fragment output attachment locations and active draw buffers.
+- Verify sampler-unit assignments after Iris binds its program.
+- Test shaderpack reload and pipeline replacement; stale wrappers must be invalidated before the old Iris program is destroyed.
+
+### Runtime matrix
+
+1. Iris with shaderpack disabled / vanilla fallback.
+2. Iris + MakeUp Ultra Fast.
+3. Create static instanced blocks.
+4. Create moving contraptions.
+5. Aeronautics moving assemblies.
+6. Opaque, cutout and translucent materials as separate cases.
+7. Shadow rendering.
+8. Shaderpack reload and world re-entry.
+9. Distant Horizons enabled as a separate compatibility axis.
+
+Do not claim MakeUp support from a generic Iris test. Do not claim Create/Aeronautics support from a static block fixture.
+
+## Implementation sequence
+
+1. Freeze Tier 1 as a written capability contract and enumerate the exact standard material, light, fog and cutout identifiers for Flywheel 1.0.7-48.
+2. Verify the Iris 1.8.14 fragment inputs, outputs, directives and transformation path from the exact runtime artifact/source revision.
+3. Implement a source adapter that produces one Iris-owned fragment program while explicitly bridging only the approved Flywheel semantics.
+4. Add fixtures and negative tests for every rejected semantic.
+5. Add an OpenGL compile/link probe with real Iris program creation.
+6. Only after these pass, allow the fragment gate to accept Tier 1.
+7. Implement DrawManager submission after fragment compilation is usable; OIT, crumbling and Sable remain separate gates.
+
+## Non-goals
+
+This proposal does not:
+- Flip `PATCH_FRAG` or copy Iris-Flywheel-Compat internals.
+- Claim all Flywheel materials can run in shaderpacks.
+- Replace Iris' fragment stage with Flywheel's standalone fragment stage.
+- Enable the current fragment gate.
+- Register or activate the Flywheel backend.
+- Change user configs, installed mods, or the user's Minecraft instance.
