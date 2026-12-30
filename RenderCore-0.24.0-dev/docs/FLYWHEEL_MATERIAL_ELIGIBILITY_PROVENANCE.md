@@ -89,3 +89,25 @@ Do not simply add fields to `PipelineProgramKey` without checking the consequenc
 ## Validation boundary
 
 This audit is based on the pinned Flywheel source/API and RenderCore's current intermediate linker shape. It does not claim that the current RenderCore branch has a complete material-aware hook, that the target Iris binary has been bytecode-attested, or that any shader compiles on the NVIDIA OpenGL driver. Runtime validation remains outstanding.
+
+
+## RenderCore's existing per-draw material handoff
+
+The audit also identified a useful existing hook: the current stacked draw-submission wrapper already carries the original Flywheel `Material` per draw.
+
+- `IrisFlywheelDrawSubmission.submit(..., material, ...)` receives the material before environment/material GL setup.
+- `IrisShaderInstanceGlProgram.setAdditionUniform(Material, ...)` receives it and stages it as `pendingMaterial`.
+- `IrisShaderInstanceGlProgram.bind()` calls `ShaderInstance.apply()`, then `IrisFlywheelDrawUniforms.apply(pendingMaterial, ...)`.
+- `IrisFlywheelDrawUniforms.apply` packs the actual material with `MaterialEncoder.packUberShader(material)` and `MaterialEncoder.packProperties(material)`, then uploads those values to `_flw_packedMaterial` when the uniform is active.
+
+The pinned `MaterialEncoder` source confirms that the packed property word includes overlay, light, cardinal-lighting, AO, transparency, write mask, depth test and raster-state flags; the other packed word carries the selected fog and cutout indices.
+
+References:
+- [RenderCore IrisFlywheelDrawSubmission](https://github.com/1vanBolt/render-mod/blob/agent/iris-flywheel-draw-submission-guard/RenderCore-0.24.0-dev/src/main/java/dev/rendercore/engine/flywheel/IrisFlywheelDrawSubmission.java)
+- [RenderCore IrisShaderInstanceGlProgram](https://github.com/1vanBolt/render-mod/blob/agent/iris-flywheel-draw-submission-guard/RenderCore-0.24.0-dev/src/main/java/dev/rendercore/engine/flywheel/IrisShaderInstanceGlProgram.java)
+- [RenderCore IrisFlywheelDrawUniforms](https://github.com/1vanBolt/render-mod/blob/agent/iris-flywheel-draw-submission-guard/RenderCore-0.24.0-dev/src/main/java/dev/rendercore/engine/flywheel/IrisFlywheelDrawUniforms.java)
+- [Flywheel MaterialEncoder.java](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/backend/java/dev/engine_room/flywheel/backend/engine/MaterialEncoder.java)
+
+This narrows the implementation plan: RenderCore does not need to invent a new route to recover `Material` for the draw-level check. The existing `setAdditionUniform` handoff is already before `bind()` and before the draw callbacks. A dedicated non-mutating `supportsMaterial(Material)` preflight on the program wrapper, invoked by `IrisFlywheelDrawSubmission.submit` before `setAdditionUniform`, is a viable place to reject unsupported material semantics. The exact OIT mode remains a program-compilation property and must be rejected/accepted by the program-capability gate using the generated stage defines; it must not be inferred from `Material`.
+
+Do not mistake this for an implemented gate: the current wrapper only packs and uploads the fields. It does not yet verify that the Iris-owned fragment program consumes them with Flywheel-equivalent semantics. Runtime GL validation is still required.
