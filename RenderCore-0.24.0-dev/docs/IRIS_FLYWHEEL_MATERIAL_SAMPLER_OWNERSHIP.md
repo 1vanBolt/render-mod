@@ -85,6 +85,10 @@ Iris:
 - [ExtendedShader.java](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/pipeline/programs/ExtendedShader.java)
 - [ProgramSamplers.java](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/gl/program/ProgramSamplers.java)
 
+## CI branch note
+
+The stacked sampler-bridge base branch is included in the RenderCore build workflow's pull-request base filter so this audit PR receives the same build validation as its parent.
+
 ## Decision
 
 Do not change T0-T2 bindings in the current sampler reservation PR based on unit-number overlap alone. The units are compatible at the OpenGL sampler-type level, but texture ownership/order and custom overrides must be handled together. Keep the current T4-T6 buffer reservations, and keep the fragment/material path fail-closed until the diffuse binding contract is implemented.
