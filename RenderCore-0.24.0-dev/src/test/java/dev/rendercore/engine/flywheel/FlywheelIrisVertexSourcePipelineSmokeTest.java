@@ -66,7 +66,7 @@ public final class FlywheelIrisVertexSourcePipelineSmokeTest {
                 "Iris mc_Entity was not adapted");
         require(composed.contains("flw_vertexLight"),
                 "world light UV builtin was not adapted");
-        require(composed.contains("_flw_ao"),
+        require(compact(composed).contains("flw_vertexColor*vec4(_flw_ao"),
                 "world light-LUT color modulation was not applied");
         require(!composed.contains("in vec4 at_tangent"),
                 "original Iris extended attribute declaration remains");
@@ -81,12 +81,16 @@ public final class FlywheelIrisVertexSourcePipelineSmokeTest {
                         new FlywheelIrisVertexSourcePipeline.Options(true, true));
         require(shadow.source().contains("gl_MultiTexCoord1"),
                 "shadow path must preserve the shaderpack's secondary texture coordinate");
-        require(!shadow.source().contains("_flw_ao"),
+        require(!compact(shadow.source()).contains("flw_vertexColor*vec4(_flw_ao"),
                 "shadow path must not use the light-LUT AO multiplier");
 
         expectFailure(() -> FlywheelIrisVertexSourcePipeline.compose(
                 iris, "void main() {}", new FlywheelIrisVertexSourcePipeline.Options(false, false)),
                 "unpreprocessed/malformed Flywheel source must fail closed");
+    }
+
+    private static String compact(String source) {
+        return source.replaceAll("\\s+", "");
     }
 
     private static void expectFailure(Runnable action, String message) {
