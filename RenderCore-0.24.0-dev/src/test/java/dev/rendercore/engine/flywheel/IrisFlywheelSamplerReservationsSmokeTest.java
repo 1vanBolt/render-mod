@@ -31,7 +31,7 @@ public final class IrisFlywheelSamplerReservationsSmokeTest {
 
     private static void reservesOnlyActiveInstancingSamplers() {
         var plan = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
-                Set.of("_flw_instances", "_flw_baseVertex", "_flw_packedMaterial",
+                Set.of("_flw_instances", "_flw_baseVertex", "_flw_baseInstance",
                         "colortex0", "shadowtex0", "dhDepthTex"));
         require(plan.flywheelInstancing() && !plan.rejected(),
                 "complete instancing signature must be accepted");
@@ -45,7 +45,7 @@ public final class IrisFlywheelSamplerReservationsSmokeTest {
 
     private static void reservesOptionalEmbeddedLightSamplersIndependently() {
         var plan = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
-                Set.of("_flw_instances", "_flw_baseVertex", "_flw_packedMaterial",
+                Set.of("_flw_instances", "_flw_baseVertex", "_flw_baseInstance",
                         "_flw_lightLut"));
         require(plan.reservedUnits().equals(Set.of(0, 1, 2, 4, 5, 6)),
                 "T4-T6 remain reserved even when only one light sampler is active");
@@ -53,7 +53,7 @@ public final class IrisFlywheelSamplerReservationsSmokeTest {
                 "active instance and light LUT samplers must be registered");
 
         var full = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
-                Set.of("_flw_instances", "_flw_baseVertex", "_flw_packedMaterial",
+                Set.of("_flw_instances", "_flw_baseVertex", "_flw_baseInstance",
                         "_flw_lightLut", "_flw_lightSections"));
         require(full.reservedUnits().equals(Set.of(0, 1, 2, 4, 5, 6)),
                 "full embedded-light ABI must reserve T4-T6");
@@ -63,16 +63,16 @@ public final class IrisFlywheelSamplerReservationsSmokeTest {
 
     private static void rejectsPartialFlywheelSignatures() {
         var missingBase = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
-                Set.of("_flw_instances", "_flw_packedMaterial"));
+                Set.of("_flw_instances", "_flw_baseInstance"));
         require(missingBase.rejected(), "partial Flywheel ABI must fail closed");
         var missingSampler = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
-                Set.of("_flw_baseVertex", "_flw_packedMaterial"));
+                Set.of("_flw_baseVertex", "_flw_baseInstance"));
         require(missingSampler.rejected(), "missing instance sampler must fail closed");
     }
 
     private static void doesNotMutateIrisReservedSet() {
         IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
-                Set.of("_flw_instances", "_flw_baseVertex", "_flw_packedMaterial"));
+                Set.of("_flw_instances", "_flw_baseVertex", "_flw_baseInstance"));
         require(IRIS_RESERVED.equals(Set.of(0, 1, 2)),
                 "Iris immutable reserved set must not be mutated");
     }
