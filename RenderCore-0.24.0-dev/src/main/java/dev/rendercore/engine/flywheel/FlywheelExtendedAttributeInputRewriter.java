@@ -54,12 +54,12 @@ public final class FlywheelExtendedAttributeInputRewriter {
         if (!matcher.find()) {
             throw new IllegalArgumentException("Flywheel template missing " + description);
         }
-        int start = matcher.start();
-        int end = matcher.end();
+        StringBuffer rewritten = new StringBuffer();
+        matcher.appendReplacement(rewritten, replacement);
         if (matcher.find()) {
             throw new IllegalArgumentException("Flywheel template contains multiple " + description + " matches");
         }
-        return source.substring(0, start) + matcher.replaceFirst(Matcher.quoteReplacement(replacement))
-                .substring(start, source.length() - (source.length() - end));
+        matcher.appendTail(rewritten);
+        return rewritten.toString();
     }
 }
