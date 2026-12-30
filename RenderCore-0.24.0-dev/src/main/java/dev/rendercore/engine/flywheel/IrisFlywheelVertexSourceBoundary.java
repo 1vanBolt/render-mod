@@ -40,6 +40,7 @@ public final class IrisFlywheelVertexSourceBoundary {
         }
 
         List<GlslSourceTools.Token> tokens = GlslSourceTools.tokenize(source);
+        if (tokens.isEmpty()) return new Result(Failure.EMPTY_SOURCE, null);
         for (GlslSourceTools.Token token : tokens) {
             if (token.kind() != GlslSourceTools.TokenKind.IDENTIFIER) continue;
             String name = token.text();
