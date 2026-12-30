@@ -40,6 +40,9 @@ public final class IrisFlywheelDrawUniforms {
     private final int baseInstanceLocation;
     private final int packedMaterialLocation;
     private final boolean signedFlywheelUniforms;
+    private final Matrix4f projectionMatrix = new Matrix4f();
+    private final Matrix4f modelViewMatrix = new Matrix4f();
+    private final Matrix3f normalMatrix = new Matrix3f();
 
     public IrisFlywheelDrawUniforms(int programHandle) {
         if (programHandle <= 0) {
@@ -65,24 +68,22 @@ public final class IrisFlywheelDrawUniforms {
             throw new IllegalArgumentException("Flywheel base offsets must be non-negative");
         }
 
-        Matrix4f projection = shadowPass
-                ? new Matrix4f(ShadowRenderer.PROJECTION)
-                : new Matrix4f((Matrix4f) CapturedRenderingState.INSTANCE.getGbufferProjection());
-        Matrix4f modelView = shadowPass
-                ? new Matrix4f(ShadowRenderer.MODELVIEW)
-                : new Matrix4f((Matrix4f) CapturedRenderingState.INSTANCE.getGbufferModelView());
+        if (shadowPass) {
+            projectionMatrix.set(ShadowRenderer.PROJECTION);
+            modelViewMatrix.set(ShadowRenderer.MODELVIEW);
+        } else {
+            projectionMatrix.set(CapturedRenderingState.INSTANCE.getGbufferProjection());
+            modelViewMatrix.set(CapturedRenderingState.INSTANCE.getGbufferModelView());
+        }
 
-        uploadMatrix4(projectionLocation, projection);
-        uploadMatrix4(modelViewLocation, modelView);
+        uploadMatrix4(projectionLocation, projectionMatrix);
+        uploadMatrix4(modelViewLocation, modelViewMatrix);
         if (normalLocation >= 0) {
-            Matrix3f normal = new Matrix3f(modelView).invert().transpose();
-            uploadMatrix3(normalLocation, normal);
+            normalMatrix.set(modelViewMatrix).invert().transpose();
+            uploadMatrix3(normalLocation, normalMatrix);
         }
 
-        int[] atlasSize = resolveAtlasSize(material);
-        if (atlasSizeLocation >= 0) {
-            GL20C.glUniform2i(atlasSizeLocation, atlasSize[0], atlasSize[1]);
-        }
+        uploadAtlasSize(material);
 
         if (baseVertexLocation >= 0) {
             if (signedFlywheelUniforms) {
@@ -110,13 +111,16 @@ public final class IrisFlywheelDrawUniforms {
         return signedFlywheelUniforms;
     }
 
-    private static int[] resolveAtlasSize(Material material) {
+    private void uploadAtlasSize(Material material) {
+        if (atlasSizeLocation < 0) return;
         var texture = Minecraft.getInstance().getTextureManager().getTexture(material.texture());
         if (texture instanceof TextureAtlas atlas) {
             TextureAtlasAccessor accessor = (TextureAtlasAccessor) (Object) atlas;
-            return new int[]{Math.max(1, accessor.callGetWidth()), Math.max(1, accessor.callGetHeight())};
+            GL20C.glUniform2i(atlasSizeLocation,
+                    Math.max(1, accessor.callGetWidth()), Math.max(1, accessor.callGetHeight()));
+        } else {
+            GL20C.glUniform2i(atlasSizeLocation, DEFAULT_ATLAS_SIZE, DEFAULT_ATLAS_SIZE);
         }
-        return new int[]{DEFAULT_ATLAS_SIZE, DEFAULT_ATLAS_SIZE};
     }
 
     private static void uploadMatrix4(int location, Matrix4f matrix) {
