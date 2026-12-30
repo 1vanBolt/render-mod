@@ -17,6 +17,8 @@ on:
       - agent/iris-flywheel-fragment-stage-gate
       - agent/iris-flywheel-draw-uniforms
       - agent/iris-flywheel-fragment-contract
+      - agent/flywheel-material-eligibility-provenance
+      - agent/flywheel-indirect-iris-activation-seam-audit
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
