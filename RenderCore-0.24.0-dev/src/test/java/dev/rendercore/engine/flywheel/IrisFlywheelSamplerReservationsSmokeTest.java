@@ -12,6 +12,7 @@ public final class IrisFlywheelSamplerReservationsSmokeTest {
     public static void main(String[] args) {
         ignoresOrdinaryIrisPrograms();
         reservesOnlyActiveInstancingSamplers();
+        aliasesFlywheelMaterialSamplersToIrisWorldUnits();
         reservesOptionalEmbeddedLightSamplersIndependently();
         rejectsPartialFlywheelSignatures();
         doesNotMutateIrisReservedSet();
@@ -46,6 +47,28 @@ public final class IrisFlywheelSamplerReservationsSmokeTest {
                         && plan.externalSamplers().get(0).unit() == 4
                         && plan.externalSamplers().get(0).uniformName().equals("_flw_instances"),
                 "instance texture buffer must be registered as external T4 sampler");
+    }
+
+    private static void aliasesFlywheelMaterialSamplersToIrisWorldUnits() {
+        var plan = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
+                Set.of("_flw_instances", "_flw_baseInstance",
+                        "flw_diffuseTex", "flw_overlayTex", "flw_lightTex"));
+        require(plan.flywheelInstancing(), "Flywheel instancing signature must be detected");
+        require(plan.reservedUnits().equals(Set.of(0, 1, 2, 4)),
+                "material sampler aliases must not consume extra Iris texture units");
+        require(plan.externalSamplers().size() == 4,
+                "three material samplers plus the instance buffer must be registered");
+        require(plan.externalSamplers().get(0).unit() == 0
+                        && plan.externalSamplers().get(0).uniformName().equals("flw_diffuseTex"),
+                "diffuse sampler must share Iris albedo T0");
+        require(plan.externalSamplers().get(1).unit() == 1
+                        && plan.externalSamplers().get(1).uniformName().equals("flw_overlayTex"),
+                "overlay sampler must share Iris overlay T1");
+        require(plan.externalSamplers().get(2).unit() == 2
+                        && plan.externalSamplers().get(2).uniformName().equals("flw_lightTex"),
+                "light sampler must share Iris lightmap T2");
+        require(plan.externalSamplers().get(3).unit() == 4,
+                "instance texture buffer must remain on T4");
     }
 
     private static void reservesOptionalEmbeddedLightSamplersIndependently() {
