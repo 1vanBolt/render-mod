@@ -20,6 +20,7 @@ on:
       - agent/iris-flywheel-tier1-classifier-audit
       - agent/iris-flywheel-vertex-interface-audit
       - agent/iris-flywheel-vertex-safety-guard
+      - agent/iris-flywheel-colormodulator-bridge
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
