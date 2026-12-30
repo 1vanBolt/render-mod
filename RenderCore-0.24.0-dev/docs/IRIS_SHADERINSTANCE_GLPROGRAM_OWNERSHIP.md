@@ -14,6 +14,6 @@ This follows the ownership rule already used by `IrisFlywheelShaderFactory`: sha
 
 ## Not yet integrated
 
-This wrapper is not yet returned by a custom `ProgramLinker`, and no Flywheel `CompilationHarness` or backend has been replaced. It does not provide the additional per-draw uniforms required by Flywheel's draw manager (base vertex/instance, material packing, atlas size, Iris projection/model-view/normal matrices), nor does it implement the shadow/OIT binding contract.
+This wrapper is not yet returned by a custom `ProgramLinker`, and no Flywheel `CompilationHarness` or backend has been replaced. It does not provide the additional per-draw uniforms required by Flywheel's draw manager (base vertex/instance, material packing, atlas size, Iris projection/model-view/normal matrices), nor does it implement the shadow/OIT binding contract. The wrapper's `delete()` invalidates its local handle so a stale Flywheel cache entry cannot continue using it, but intentionally leaves the GL program alive for Iris to destroy.
 
 Do not treat this class as a working renderer by itself. A future linker must also ensure that stale wrappers are removed on Flywheel compiler invalidation and Iris pipeline replacement, and that no wrapper is used after Iris destroys its owning pipeline.
