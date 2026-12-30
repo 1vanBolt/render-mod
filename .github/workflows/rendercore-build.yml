@@ -5,8 +5,12 @@ on:
     branches:
       - main
       - rendercore-0.25.0-dev
+      - agent/flywheel-iris-shader-pipeline
       - agent/flywheel-iris-ast-transformer
       - agent/flywheel-iris-contextual-builtins
+      - agent/flywheel-iris-mesh-layout-contract
+      - agent/flywheel-iris-extended-mesh-ingestion
+      - agent/flywheel-iris-shaderinstance-glprogram
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
