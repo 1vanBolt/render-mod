@@ -16,6 +16,7 @@ public final class IrisIntermediateGlShader extends GlShader {
     public IrisIntermediateGlShader(String source, ShaderType type, String name) {
         super(0, Objects.requireNonNull(type, "type"), Objects.requireNonNull(name, "name"));
         this.source = Objects.requireNonNull(source, "source");
+        this.name = name;
     }
 
     public String source() {
