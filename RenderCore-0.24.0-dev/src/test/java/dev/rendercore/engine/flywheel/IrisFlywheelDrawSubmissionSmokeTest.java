@@ -17,6 +17,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
                 (proxy, method, args) -> null);
         verifySuccessfulOrder(material);
         verifyUnavailableProgramIsSkipped(material);
+        verifyInvalidatedAfterBindIsSkipped(material);
         verifyClearRunsAfterCallbackFailure(material);
         verifyInvalidOffsetsAreRejected(material);
     }
@@ -49,6 +50,21 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
 
         require(!submitted, "unavailable program must be skipped");
         require(events.isEmpty(), "unavailable program must not touch GL-facing callbacks: " + events);
+    }
+
+    private static void verifyInvalidatedAfterBindIsSkipped(Material material) {
+        List<String> events = new ArrayList<>();
+        RecordingProgram program = new RecordingProgram(events, true, true);
+        boolean submitted = IrisFlywheelDrawSubmission.submit(
+                program, material, 4, 2, false,
+                () -> events.add("environment"),
+                () -> events.add("material"),
+                () -> events.add("sampler"),
+                () -> events.add("draw"));
+
+        require(!submitted, "program invalidated during bind must not submit");
+        require(events.equals(List.of("uniforms:4:2:false", "bind", "clear")),
+                "invalidated wrapper must skip all later callbacks and clear: " + events);
     }
 
     private static void verifyClearRunsAfterCallbackFailure(Material material) {
@@ -87,11 +103,17 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
 
     private static final class RecordingProgram implements IrisFlywheelDrawSubmission.Program {
         private final List<String> events;
-        private final boolean available;
+        private boolean available;
+        private final boolean invalidateOnBind;
 
         private RecordingProgram(List<String> events, boolean available) {
+            this(events, available, false);
+        }
+
+        private RecordingProgram(List<String> events, boolean available, boolean invalidateOnBind) {
             this.events = events;
             this.available = available;
+            this.invalidateOnBind = invalidateOnBind;
         }
 
         @Override
@@ -110,6 +132,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         @Override
         public void bind() {
             events.add("bind");
+            if (invalidateOnBind) available = false;
         }
 
         @Override
