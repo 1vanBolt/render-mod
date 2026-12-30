@@ -66,6 +66,20 @@ public final class IrisFlywheelStageInterfaceValidatorSmokeTest {
                 void main() {}
                 """);
 
+        expect(IrisFlywheelStageInterfaceValidator.Failure.LOCATION_OVERLAP,
+                """
+                #version 330
+                out vec2 first;
+                out vec2 second;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout(location = 0) in vec2 first;
+                layout(location = 0) in vec2 second;
+                void main() {}
+                """);
+
         expect(IrisFlywheelStageInterfaceValidator.Failure.MISSING_VERTEX_OUTPUT,
                 """
                 #version 330
