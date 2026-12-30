@@ -2,6 +2,7 @@ package dev.rendercore.mixin;
 
 import dev.rendercore.engine.flywheel.IrisFlywheelPostTransformColorAdapter;
 import dev.rendercore.engine.flywheel.IrisFlywheelPostTransformColorAdapter.Result;
+import dev.rendercore.engine.flywheel.IrisFlywheelStageInterfaceValidator;
 import net.irisshaders.iris.pipeline.transform.Patch;
 import net.irisshaders.iris.pipeline.transform.PatchShaderType;
 import net.irisshaders.iris.pipeline.transform.parameter.Parameters;
@@ -50,6 +51,21 @@ public abstract class IrisTransformPatcherFlywheelColorMixin {
         if (!adapted.accepted()) {
             throw new IllegalStateException("Iris/Flywheel ColorModulator bridge rejected "
                     + adapted.failure() + ": " + adapted.detail());
+        }
+
+        if (transformed.containsKey(PatchShaderType.GEOMETRY)
+                || transformed.containsKey(PatchShaderType.TESS_CONTROL)
+                || transformed.containsKey(PatchShaderType.TESS_EVAL)
+                || transformed.containsKey(PatchShaderType.COMPUTE)) {
+            throw new IllegalStateException("Iris/Flywheel Tier 1 does not support geometry, tessellation or compute stages");
+        }
+        String transformedFragment = transformed.get(PatchShaderType.FRAGMENT);
+        IrisFlywheelStageInterfaceValidator.Result interfaceResult =
+                IrisFlywheelStageInterfaceValidator.inspect(adapted.source(), transformedFragment);
+        if (!interfaceResult.accepted()) {
+            throw new IllegalStateException("Iris/Flywheel final stage interface rejected "
+                    + interfaceResult.failure() + " for " + interfaceResult.varying()
+                    + ": " + interfaceResult.detail());
         }
 
         EnumMap<PatchShaderType, String> updated = new EnumMap<>(PatchShaderType.class);
