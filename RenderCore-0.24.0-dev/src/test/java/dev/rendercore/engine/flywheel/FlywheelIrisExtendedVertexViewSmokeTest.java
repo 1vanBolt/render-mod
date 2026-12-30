@@ -1,5 +1,6 @@
 package dev.rendercore.engine.flywheel;
 
+import dev.engine_room.flywheel.lib.vertex.PosTexNormalVertexView;
 import org.lwjgl.system.MemoryUtil;
 
 /** Verifies safe extension defaults and full-record copying for Flywheel mesh uploads. */
@@ -10,6 +11,7 @@ public final class FlywheelIrisExtendedVertexViewSmokeTest {
     public static void main(String[] args) {
         long sourceMemory = MemoryUtil.nmemAlloc(FlywheelIrisVertexLayout.EXT_STRIDE * 2L);
         long destinationMemory = MemoryUtil.nmemAlloc(FlywheelIrisVertexLayout.EXT_STRIDE * 2L);
+        long vanillaMemory = MemoryUtil.nmemAlloc(PosTexNormalVertexView.STRIDE * 2L);
         try {
             MemoryUtil.memSet(sourceMemory, 0xCC, FlywheelIrisVertexLayout.EXT_STRIDE * 2L);
             MemoryUtil.memSet(destinationMemory, 0xEE, FlywheelIrisVertexLayout.EXT_STRIDE * 2L);
@@ -29,6 +31,24 @@ public final class FlywheelIrisExtendedVertexViewSmokeTest {
             assertLane(sourceMemory + FlywheelIrisVertexLayout.EXT_STRIDE, 40, 0x7F,
                     "second vertex tangent neutral");
 
+            // MeshTree creates PosTexNormalVertexView meshes, which write only
+            // Flywheel's common attributes and do not know Iris extension fields.
+            PosTexNormalVertexView vanillaMeshView = new PosTexNormalVertexView();
+            vanillaMeshView.ptr(vanillaMemory);
+            vanillaMeshView.vertexCount(2);
+            vanillaMeshView.x(0, 1.25f);
+            vanillaMeshView.y(0, -2.5f);
+            vanillaMeshView.z(0, 3.75f);
+            vanillaMeshView.u(0, 0.5f);
+            vanillaMeshView.v(0, 0.75f);
+            vanillaMeshView.normalX(0, 0.0f);
+            vanillaMeshView.normalY(0, 1.0f);
+            vanillaMeshView.normalZ(0, 0.0f);
+            vanillaMeshView.writeAll(source);
+            assertLane(sourceMemory, 40, 0x7F, "generic MeshTree mesh tangent remains neutral");
+            assertLane(sourceMemory, 44, 0x80, "generic MeshTree mesh midBlock remains neutral");
+            assertLane(sourceMemory, 48, 0x00, "generic MeshTree mesh mc_Entity remains neutral");
+
             // Model a mesh produced by MeshHelper: its same-class view copy
             // must overwrite all neutral extension bytes with the repacked data.
             for (int i = 32; i < FlywheelIrisVertexLayout.EXT_STRIDE; i++) {
@@ -47,6 +67,7 @@ public final class FlywheelIrisExtendedVertexViewSmokeTest {
         } finally {
             MemoryUtil.nmemFree(sourceMemory);
             MemoryUtil.nmemFree(destinationMemory);
+            MemoryUtil.nmemFree(vanillaMemory);
         }
     }
 
