@@ -301,7 +301,7 @@ public final class IrisFlywheelStageInterfaceValidator {
             return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, name,
                     "unsupported varying type " + type);
         }
-        if (location == null && component != 0) {
+        if (location == null && componentSpecified) {
             return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, name,
                     "component requires an explicit location");
         }
