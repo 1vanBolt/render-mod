@@ -27,7 +27,9 @@ A caller must provide a `ShaderInstanceFactory` tied to a specific active Iris p
 - Reject stale pipeline generations, unsupported tessellation and any source/layout preflight failure.
 - Return only an Iris-owned `ShaderInstance`; never compile or delete a separate GL program.
 
-The factory closure must not cache a resolved program across Iris pipeline replacement. It must resolve per compile or validate the captured generation.
+`IrisIntermediateShaderInstanceFactory.forResolvedProgram` now supplies the concrete bridge: it preprocesses both the resolved Iris vertex source and assembled Flywheel vertex source with Iris `StandardMacros` / `JcppProcessor`, then calls the existing AST composition and Iris ShaderInstance factory. It rejects missing stage sources and mismatched shadow role.
+
+The factory closure captures a resolved pipeline generation, but `IrisFlywheelShaderFactory.create` rechecks active pipeline identity and generation immediately before creation. It must still be rebuilt when the program role or active pipeline changes.
 
 ## Deliberate limitations
 
