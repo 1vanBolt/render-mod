@@ -278,3 +278,17 @@ The same Iris source snapshot's `ShadowRenderer.renderShadows()` establishes the
 Therefore a per-draw `ExtendedShader.clear()` during the entity/block-entity portion is out of phase with the pass-level cleanup: it can bind the main target and reset the viewport before `ShadowRenderer` reaches its own end-of-pass restore. The next `ExtendedShader.apply()` rebinds the shadow framebuffer, but its source path does not re-establish the shadow viewport. This makes later shadow draws vulnerable to using the wrong viewport even if their framebuffer is rebound correctly.
 
 The exact viewport side effect of Minecraft's `RenderTarget.bindWrite(false)` should still be confirmed against the target runtime, but the ordering hazard is sufficiently concrete that per-draw delegation to Iris `clear()` must not be accepted without a runtime assertion of both draw-FBO binding and viewport after each Flywheel draw.
+
+## Sampler-unit ownership hazard
+
+The release-aligned Iris source reserves world shader texture units `0`, `1`, and `2`:
+
+- `0`: albedo / `tex`
+- `1`: overlay / `iris_overlay`
+- `2`: lightmap / `lightmap`
+
+`ExtendedShader` constructs `ProgramSamplers` with `IrisSamplers.WORLD_RESERVED_TEXTURE_UNITS`. Iris then assigns any active shaderpack samplers dynamically, beginning at the first non-reserved unit. The active set can include render targets, custom textures, world depth, noise, shadow textures, and other pack-defined samplers. The allocator checks the hardware texture-unit limit and can fail when no units remain.
+
+Consequently, a Flywheel instance sampler must not hardcode unit `3` (or any other supposedly free unit), and must not overwrite an Iris-assigned unit after `ShaderInstance.apply()`. The current draw-submission callback named `instanceSamplerSetup` does not itself prove that the unit is reserved or collision-free.
+
+Before submission can be enabled, the bridge needs an explicit sampler allocation contract. Preferred options are to register the Flywheel sampler through Iris' sampler construction path before `ProgramSamplers.build()`, or to use a separately validated binding mechanism that cannot collide with Iris' sampler units. A fixed unit is acceptable only if the generated program's full active sampler set and the hardware limit are inspected and the allocation is guaranteed for that program—not guessed globally. Add fixtures with shaderpacks using multiple colortex, shadow, custom and DH samplers, including a near-limit texture-unit case.
