@@ -3,6 +3,8 @@ package dev.rendercore.engine.flywheel;
 import java.nio.ByteBuffer;
 import java.util.Objects;
 
+import org.lwjgl.system.MemoryUtil;
+
 /**
  * Repackages Iris 1.21.1 TERRAIN vertices into Flywheel's 52-byte extended layout.
  *
@@ -97,6 +99,33 @@ public final class FlywheelIrisVertexRepacker {
             // mc_Entity: two shorts, copied without changing bit representation.
             copy(source, src + IRIS_MC_ENTITY, destination, dst + FLW_MC_ENTITY, 4);
         }
+    }
+
+    /**
+     * Native-memory entry point for MeshHelper. The source buffer is sliced at
+     * its current position; the destination address must reference at least
+     * vertexCount * STRIDE writable bytes.
+     */
+    public static void repackNative(ByteBuffer source, long destinationAddress, int vertexCount) {
+        Objects.requireNonNull(source, "source");
+        if (!source.isDirect()) {
+            throw new IllegalArgumentException("source vertex buffer must be direct/native");
+        }
+        if (destinationAddress == 0L || vertexCount < 0) {
+            throw new IllegalArgumentException("destination address and vertex count must be valid");
+        }
+        final int byteCount;
+        try {
+            byteCount = Math.multiplyExact(vertexCount, STRIDE);
+        } catch (ArithmeticException overflow) {
+            throw new IllegalArgumentException("vertex byte count overflow", overflow);
+        }
+        ByteBuffer sourceSlice = source.slice();
+        if (sourceSlice.remaining() < byteCount) {
+            throw new IllegalArgumentException("source vertex range exceeds buffer remaining bytes");
+        }
+        ByteBuffer destination = MemoryUtil.memByteBuffer(destinationAddress, byteCount);
+        repack(sourceSlice, 0, destination, 0, vertexCount);
     }
 
     private static void copy(ByteBuffer source, int sourceOffset,
