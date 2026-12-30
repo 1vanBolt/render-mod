@@ -224,3 +224,36 @@ These values are a provenance/fingerprint record from the published version meta
 Iris issue [#3172](https://github.com/IrisShaders/Iris/issues/3172), opened June 23, 2026, reports block-entity shadows not rendering with Iris 1.8.14 on Minecraft 1.21.1 and Complementary Reimagined 5.8.1. The report is still open and contains no maintainer diagnosis or resolution in the inspected issue page. It is a single-user report on a different GPU, without logs, so it is a test warning rather than proof of a general Iris defect.
 
 Test consequence: keep shadow-role validation independent from the ordinary terrain/block G-buffer path. First establish a vanilla Iris + shaderpack shadow baseline for the exact target artifact and pack, then test Flywheel block entities/contraptions. A failure in the shaderpack baseline must not be misattributed to RenderCore's Flywheel bridge, and a passing opaque G-buffer fixture must not be presented as evidence that the shadow path works.
+
+## Best-matching upstream source snapshot (not binary attestation)
+
+The Iris 1.21.1 branch contains a strong release-aligned source candidate:
+
+- Commit: [`eb7afb99f747cc8ed5ee4072119539035d33cefd`](https://github.com/IrisShaders/Iris/commit/eb7afb99f747cc8ed5ee4072119539035d33cefd)
+- Commit time: 2026-06-13 15:38:07 UTC
+- Commit message: `Update to latest Sodium 1.21.1 beta`
+- The commit changes `MOD_VERSION` from `1.8.13` to `1.8.14` and the NeoForge Sodium dependency to `0.8.12-beta.1+mc1.21.1`.
+- Its successful push CI run is #5852 (run ID `27471189877`); this was the ordinary `./gradlew build` CI workflow, not the release-publishing workflow.
+- The Modrinth target artifact was published on the same date, shortly after this version-bump commit.
+
+This is the best-matching public source snapshot found for the target release and is suitable for a release-aligned source audit. It is **not** yet a cryptographic source-to-binary attestation: the published Modrinth JAR has not been downloaded and inspected, and the CI run above is not itself proof that its output is the published NeoForge artifact. Keep bytecode/member-descriptor verification pending.
+
+### Source findings at this commit
+
+1. `ProgramSource.withDirectiveOverride()` creates a new `ProgramSource` preserving the original name, vertex/geometry/tessellation/fragment source strings and parent `ProgramSet`, replacing only the `ProgramDirectives` object. This supports a vertex-only source adapter, but does not permit treating directives as incidental metadata.
+2. `ProgramDirectives` parses `DRAWBUFFERS` / `RENDERTARGETS` from the fragment source. If neither exists, it records `unknownDrawBuffers=true` and defaults the draw-buffer array to `[0]`. It also resolves shader-property viewport scale, alpha-test override, blend override, per-buffer blend information, explicit flips, and mipmap directives.
+3. `IrisRenderingPipeline.createShader()` creates separate before-translucent and after-translucent G-buffer framebuffers using the source's draw-buffer array. The shadow shader path is separate: it creates a shadow framebuffer and, when draw buffers are unknown, uses `[0, 1]` rather than the G-buffer default `[0]`.
+4. Both G-buffer and shadow paths call `ShaderCreator.create()`. That method passes the selected Iris vertex, geometry, tessellation and fragment sources through `TransformPatcher.patchVanilla()`; the transform receives the selected alpha test, line state, `ShaderAttributeInputs`, and Iris texture map. It then builds the Minecraft shader resource and returns an `ExtendedShader`.
+5. `ExtendedShader.apply()` owns program activation, Iris texture-unit binding, matrix/uniform/sampler/image updates, blend overrides, and framebuffer selection. `clear()` clears Iris uniform/sampler state and binds Minecraft's main render target. It is not a generic stateless GL program wrapper.
+6. `ExtendedShader.getUniform(name)` prefixes lookups with `iris_`; missing `OverlayUV` and `LightUV` lookups receive a fake uniform. A bridge must not assume vanilla unprefixed uniform names or that those two lookups prove a real shader input is active.
+7. `TransformPatcher` explicitly rejects unparsed preprocessor directives at this stage (except `#extension` and `#pragma`). Any bridge must enter at the correct Iris source-processing boundary; passing raw, unprocessed shaderpack text to the AST patcher is not equivalent to Iris' normal program creation path.
+
+Relevant source files at this commit: [ProgramSource](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/shaderpack/programs/ProgramSource.java), [ProgramDirectives](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/shaderpack/properties/ProgramDirectives.java), [IrisRenderingPipeline](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/pipeline/IrisRenderingPipeline.java), [ShaderCreator](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/pipeline/programs/ShaderCreator.java), [ExtendedShader](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/pipeline/programs/ExtendedShader.java), and [TransformPatcher](https://github.com/IrisShaders/Iris/blob/eb7afb99f747cc8ed5ee4072119539035d33cefd/common/src/main/java/net/irisshaders/iris/pipeline/transform/TransformPatcher.java).
+
+### Consequences for RenderCore
+
+- Preserve Iris' exact `ProgramSource` fragment and its `ProgramDirectives`; do not synthesize or replace draw-buffer, alpha, blend, flip, or viewport semantics.
+- Do not create a Flywheel-only framebuffer for an Iris G-buffer draw. The selected Iris shader instance must remain responsible for choosing the before/after-translucent or shadow target.
+- Keep shadow role resolution and validation separate. The unknown-draw-buffer fallback differs between G-buffer and shadow creation.
+- Upload bridge uniforms only after the Iris `ShaderInstance.apply()` path has activated the program and performed its sampler/uniform setup; then perform the Flywheel draw and invoke Iris/Flywheel cleanup in a defined order.
+- Test missing/optimized-out uniforms explicitly. Uniform-name prefixing and fake overlay/light lookups make name-only preflight insufficient.
