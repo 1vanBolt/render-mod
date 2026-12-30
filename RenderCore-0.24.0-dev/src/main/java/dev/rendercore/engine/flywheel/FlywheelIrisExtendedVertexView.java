@@ -18,6 +18,17 @@ public final class FlywheelIrisExtendedVertexView extends AbstractVertexView imp
         return STRIDE;
     }
 
+    /**
+     * Initialize the extension tail before Flywheel writes a mesh. Ordinary
+     * views populate only the vanilla prefix; Iris-repacked same-class views
+     * subsequently overwrite all 52 bytes through Flywheel's bulk-copy path.
+     */
+    @Override
+    public void vertexCount(int vertexCount) {
+        FlywheelIrisExtendedVertexDefaults.initialize(ptr, vertexCount);
+        super.vertexCount(vertexCount);
+    }
+
     @Override public float x(int i) { return MemoryUtil.memGetFloat(ptr + (long) i * STRIDE); }
     @Override public float y(int i) { return MemoryUtil.memGetFloat(ptr + (long) i * STRIDE + 4); }
     @Override public float z(int i) { return MemoryUtil.memGetFloat(ptr + (long) i * STRIDE + 8); }

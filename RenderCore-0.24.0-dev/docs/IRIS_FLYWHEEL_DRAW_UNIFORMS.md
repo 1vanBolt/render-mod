@@ -80,3 +80,18 @@ This bridge does not yet cover:
 - Shadow pass lifecycle capture and reset.
 
 The stock Flywheel DrawManager does not call this bridge. Do not install the intermediate compilation harness or enable a custom backend until a DrawManager owns all the paths above and skips the unavailable-program sentinel.
+
+
+## Mesh ingestion and pool contract (verified against Flywheel 1.0.7)
+
+The 52-byte mesh path is already implemented behind `FlywheelIrisMeshAbiGate`; it is not merely a planned stride change.
+
+- `FlywheelMeshHelperMixin` intercepts Flywheel's `MeshHelper.blockVerticesToMesh` only when the complete extended ABI gate is ready and the source format is exactly Iris `TERRAIN` with the expected 52-byte stride.
+- `FlywheelIrisVertexRepacker` converts Iris' native order (base 32 bytes, `mc_Entity` at 32, mid-UV at 36, tangent at 44, mid-block at 48) into RenderCore's Flywheel upload order (base 32 bytes, mid-UV at 32, packed tangent at 40, packed mid-block at 44, `mc_Entity` at 48).
+- `FlywheelMeshPoolMixin` swaps the pool's upload `VertexView`, changes `PooledMesh.byteSize()` to 52 bytes per vertex, and binds the matching VBO stride/attributes. It uses typed Mixin shadows rather than IrisFLW's reflective field lookup.
+- `FlywheelExtendedAttributeInputRewriter` changes the packed extension shader input to `vec4` and recovers tangent/mid-block with `floatBitsToInt`. This intentionally matches the float attribute pointer and avoids an integer/float vertex-input mismatch.
+- The custom view now initializes its 20-byte extension lane to neutral values before every MeshPool mesh write. This protects ordinary meshes that only populate Flywheel's vanilla 32-byte prefix; Iris-repacked same-class views then copy all 52 bytes over those defaults.
+
+This is still not an active backend. The shared gate remains false until an Iris-aware DrawManager explicitly enables the format before creating its MeshPool. Do not enable the flag manually or independently of backend lifecycle.
+
+The byte-level repacker smoke test validates field movement and quantization. The extended-view smoke test additionally validates neutral defaults and Flywheel's same-class full-record copy path. Neither replaces a runtime test with Create/Aeronautics meshes under Iris and MakeUp.
