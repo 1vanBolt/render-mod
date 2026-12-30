@@ -20,6 +20,23 @@ public final class IrisFlywheelTier1SourceAttestorSmokeTest {
         require("flywheel:instance/transformed.vert".equals(valid.instanceVertexShader()),
                 "attestation must be bound to the exact instance vertex shader");
 
+        Map<String, String> posedSources = commonSources();
+        posedSources.put("flywheel:instance/posed.vert", posedSource());
+        var posed = IrisFlywheelTier1SourceAttestor.inspect(posedSources,
+                "flywheel:instance/posed.vert",
+                "size=112;align=4;color:normalized_ubyte[4]@0+4/0|overlay:short[2]@4+4/0"
+                        + "|light:ushort[2]@8+4/0|pose:float_mat4@12+64/0|normal:float_mat3@76+36/0");
+        require(posed.verified(), "posed instance release source and byte layout should attest");
+
+        Map<String, String> orientedSources = commonSources();
+        orientedSources.put("flywheel:instance/oriented.vert", orientedSource());
+        var oriented = IrisFlywheelTier1SourceAttestor.inspect(orientedSources,
+                "flywheel:instance/oriented.vert",
+                "size=52;align=4;color:normalized_ubyte[4]@0+4/0|overlay:short[2]@4+4/0"
+                        + "|light:ushort[2]@8+4/0|position:float[3]@12+12/0"
+                        + "|pivot:float[3]@24+12/0|rotation:float[4]@36+16/0");
+        require(oriented.verified(), "oriented instance release source and byte layout should attest");
+
         Map<String, String> altered = commonSources();
         altered.put("flywheel:instance/transformed.vert", transformedSource());
         altered.put("flywheel:material/default.frag",
@@ -84,6 +101,34 @@ public final class IrisFlywheelTier1SourceAttestorSmokeTest {
         sources.put("flywheel:fog/none.glsl", "vec4 flw_fogFilter(vec4 color) {\n    return color;\n}\n");
         sources.put("flywheel:cutout/off.glsl", "bool flw_discardPredicate(vec4 color) {\n    return false;\n}\n");
         return sources;
+    }
+
+    static String posedSource() {
+        return """
+                void flw_instanceVertex(in FlwInstance i) {
+                    flw_vertexPos = i.pose * flw_vertexPos;
+                    flw_vertexNormal = i.normal * flw_vertexNormal;
+                    flw_vertexColor *= i.color;
+                    flw_vertexOverlay = i.overlay;
+                    // Some drivers have a bug where uint over float division is invalid, so use an explicit cast.
+                    flw_vertexLight = max(vec2(i.light) / 256.0, flw_vertexLight);
+                }
+                """;
+    }
+
+    static String orientedSource() {
+        return """
+                #include "flywheel:util/quaternion.glsl"
+
+                void flw_instanceVertex(in FlwInstance i) {
+                    flw_vertexPos = vec4(rotateByQuaternion(flw_vertexPos.xyz - i.pivot, i.rotation) + i.pivot + i.position, 1.0);
+                    flw_vertexNormal = rotateByQuaternion(flw_vertexNormal, i.rotation);
+                    flw_vertexColor *= i.color;
+                    flw_vertexOverlay = i.overlay;
+                    // Some drivers have a bug where uint over float division is invalid, so use an explicit cast.
+                    flw_vertexLight = max(vec2(i.light) / 256.0, flw_vertexLight);
+                }
+                """;
     }
 
     static String transformedSource() {
