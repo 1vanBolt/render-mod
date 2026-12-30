@@ -48,6 +48,11 @@ dependencies {
 
     // Compile-only Iris target; the user modpack supplies the actual Iris runtime.
     compileOnly "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
+
+    // Iris 1.8.14 bundles glsl-transformer 3.0.0-pre3; compile against that exact AST API.
+    // Tests include it directly so the transformer can be exercised without launching Minecraft.
+    compileOnly 'io.github.douira:glsl-transformer:3.0.0-pre3'
+    testImplementation 'io.github.douira:glsl-transformer:3.0.0-pre3'
 }
 
 sourceSets.main.resources {
@@ -215,4 +220,24 @@ tasks.register('glslSourceToolsSmokeTest', JavaExec) {
 
 tasks.named('check') {
     dependsOn tasks.named('glslSourceToolsSmokeTest')
+}
+
+tasks.register('flywheelVertexBuiltinRewriterSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelVertexBuiltinRewriterSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelVertexBuiltinRewriterSmokeTest')
+}
+
+tasks.register('flywheelVertexTemplateMergerSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelVertexTemplateMergerSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelVertexTemplateMergerSmokeTest')
 }
