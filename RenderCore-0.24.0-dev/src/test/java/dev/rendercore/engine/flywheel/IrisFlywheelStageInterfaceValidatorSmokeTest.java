@@ -24,6 +24,62 @@ public final class IrisFlywheelStageInterfaceValidatorSmokeTest {
         require(IrisFlywheelStageInterfaceValidator.inspect(vertex, fragment).accepted(),
                 "matching smooth, flat integer and explicit-location varyings should pass");
 
+        String disjointComponentsVertex = """
+                #version 330
+                layout(location = 0, component = 0) out vec2 low;
+                layout(location = 0, component = 2) out vec2 high;
+                void main() { gl_Position = vec4(0.0); }
+                """;
+        String disjointComponentsFragment = """
+                #version 330
+                layout(location = 0, component = 0) in vec2 low;
+                layout(location = 0, component = 2) in vec2 high;
+                void main() {}
+                """;
+        require(IrisFlywheelStageInterfaceValidator.inspect(
+                        disjointComponentsVertex, disjointComponentsFragment).accepted(),
+                "non-overlapping explicit component ranges in one location should pass");
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.LOCATION_OVERLAP,
+                """
+                #version 330
+                layout(location = 0, component = 0) out vec3 wide;
+                layout(location = 0, component = 2) out float overlap;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout(location = 0, component = 0) in vec3 wide;
+                layout(location = 0, component = 2) in float overlap;
+                void main() {}
+                """);
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.UNSUPPORTED_DECLARATION,
+                """
+                #version 330
+                layout(location = 0) out dvec3 wide;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout(location = 0) in dvec3 wide;
+                void main() {}
+                """);
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.LOCATION_OVERLAP,
+                """
+                #version 330
+                out vec2 first;
+                out vec2 second;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout(location = 0) in vec2 first;
+                layout(location = 0) in vec2 second;
+                void main() {}
+                """);
+
         expect(IrisFlywheelStageInterfaceValidator.Failure.MISSING_VERTEX_OUTPUT,
                 """
                 #version 330
