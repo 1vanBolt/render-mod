@@ -29,7 +29,6 @@ public final class FlywheelIrisBridgeLifecycle {
 
     /** Called at the tail of Flywheel's shader resource reload. */
     public static void onProgramsReloaded() {
-        extendedVertexFormatActive = false;
         long generation = programReloadGeneration.incrementAndGet();
         lastEvent = "PROGRAMS_RELOADED";
         invalidateProgramCaches("PROGRAMS_RELOADED");
@@ -97,8 +96,10 @@ public final class FlywheelIrisBridgeLifecycle {
 
     /**
      * Enables the extended 52-byte mesh ABI only after a future Iris-aware
-     * Flywheel backend has completed all capability and lifecycle gates.
-     * Defaults to false and is reset whenever either shader lifecycle invalidates.
+     * Flywheel backend has completed all capability gates and before it creates
+     * its MeshPools. Defaults to false. Disabling it is only safe after every
+     * extended MeshPool has been disposed; shader reload notifications do not
+     * toggle this flag because doing so could mismatch existing pool allocations.
      */
     public static void setExtendedVertexFormatActive(boolean active) {
         extendedVertexFormatActive = active;
