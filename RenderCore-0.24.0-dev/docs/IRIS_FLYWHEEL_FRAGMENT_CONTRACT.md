@@ -292,3 +292,20 @@ The release-aligned Iris source reserves world shader texture units `0`, `1`, an
 Consequently, a Flywheel instance sampler must not hardcode unit `3` (or any other supposedly free unit), and must not overwrite an Iris-assigned unit after `ShaderInstance.apply()`. The current draw-submission callback named `instanceSamplerSetup` does not itself prove that the unit is reserved or collision-free.
 
 Before submission can be enabled, the bridge needs an explicit sampler allocation contract. Preferred options are to register the Flywheel sampler through Iris' sampler construction path before `ProgramSamplers.build()`, or to use a separately validated binding mechanism that cannot collide with Iris' sampler units. A fixed unit is acceptable only if the generated program's full active sampler set and the hardware limit are inspected and the allocation is guaranteed for that program—not guessed globally. Add fixtures with shaderpacks using multiple colortex, shadow, custom and DH samplers, including a near-limit texture-unit case.
+
+### Flywheel 1.0.7-48 fixed sampler map refines the collision analysis
+
+Flywheel's exact `Samplers.java` at release commit `dbc2c6318e7626298948e6d75734350a2cd99044` defines fixed units:
+
+| Flywheel unit | Purpose | Tier 1 handling |
+| --- | --- | --- |
+| `T0` | `DIFFUSE` | Numerically aligns with Iris albedo unit 0; `MaterialRenderState.setupTexture()` must run after Iris apply so the material texture is the texture bound for Iris' `tex`. |
+| `T1` | `OVERLAY` | Numerically aligns with Iris overlay unit 1; verify the exact overlay texture/semantic. |
+| `T2` | `LIGHT` | Numerically aligns with Iris lightmap unit 2; verify the exact light texture/semantic. |
+| `T3` | `CRUMBLING` | Reserved for the separate crumbling path; reject in Tier 1. |
+| `T4` | `INSTANCE_BUFFER` | Required by the instanced path; Iris' dynamic sampler allocator must not allocate this unit to a shaderpack sampler. |
+| `T5` | `LIGHT_LUT` | May be required by embedded lighting; reserve when that material/context path is enabled. |
+| `T6` | `LIGHT_SECTIONS` | May be required by embedded lighting; reserve when that material/context path is enabled. |
+| `T7`-`T9` | OIT depth range, coefficients and noise | OIT-specific; reject in Tier 1 and reserve if a later OIT integration explicitly enables them. |
+
+The first three unit numbers line up with Iris' world reservations, which is promising but not sufficient proof of semantic parity. The critical collision is the remaining fixed Flywheel units versus Iris' dynamic allocator, which starts at unit 3 and only skips its own reserved set `{0,1,2}`. The Tier 1 design must explicitly reserve the Flywheel units it actually uses before Iris builds `ProgramSamplers`; otherwise an Iris shaderpack sampler can be assigned to T4/T5/T6 and later overwritten by Flywheel. Do not globally reserve all Flywheel units without checking the active material/context and hardware unit budget.
