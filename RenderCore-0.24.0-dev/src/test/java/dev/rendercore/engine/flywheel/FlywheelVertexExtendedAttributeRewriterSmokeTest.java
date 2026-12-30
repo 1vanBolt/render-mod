@@ -59,6 +59,17 @@ public final class FlywheelVertexExtendedAttributeRewriterSmokeTest {
 
         expectFailure(() -> FlywheelVertexExtendedAttributeRewriter.rewrite("void main() {}"),
                 "missing version must fail closed");
+        expectFailure(() -> FlywheelVertexExtendedAttributeRewriter.rewrite("""
+                #version 400 compatibility
+                in mat4 at_tangent;
+                void main() { gl_Position = vec4(0.0); }
+                """), "matrix extended attributes must fail closed");
+        expectFailure(() -> FlywheelVertexExtendedAttributeRewriter.rewrite("""
+                #version 400 compatibility
+                in vec4 at_tangent;
+                in vec3 at_tangent;
+                void main() { gl_Position = vec4(0.0); }
+                """), "duplicate extended attribute declarations must fail closed");
     }
 
     private static void expectFailure(Runnable action, String message) {
