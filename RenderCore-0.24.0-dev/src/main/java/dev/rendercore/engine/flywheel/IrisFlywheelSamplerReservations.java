@@ -48,8 +48,11 @@ public final class IrisFlywheelSamplerReservations {
         boolean baseVertex = uniforms.has(BASE_VERTEX);
         boolean baseInstance = uniforms.has(BASE_INSTANCE);
 
-        boolean hasAnySignature = instances || baseVertex || baseInstance;
-        if (!hasAnySignature) {
+        int signatureMarkers = (instances ? 1 : 0) + (baseVertex ? 1 : 0) + (baseInstance ? 1 : 0);
+        // A single coincidental shaderpack uniform name is not enough to claim
+        // Flywheel ownership. Two markers indicate a partial internal ABI and
+        // must fail closed; all three are required for instancing.
+        if (signatureMarkers < 2) {
             return Plan.notFlywheel(irisReservedUnits);
         }
 
