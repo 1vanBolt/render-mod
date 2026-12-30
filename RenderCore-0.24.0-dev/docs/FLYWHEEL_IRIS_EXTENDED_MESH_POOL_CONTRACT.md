@@ -72,17 +72,22 @@ The verified Iris 1.21.1 TERRAIN source record and IrisFLW extended destination 
 
 The first 32 bytes are copied as the common position/color/UV/light/normal prefix. The remaining fields are reordered and repacked.
 
-## Attribute pointer type audit
+## Attribute pointer type audit — unresolved driver trade-off
 
-The IrisFLW reference source contains a source-level type mismatch worth avoiding in a fresh implementation:
+The IrisFLW reference deliberately uses a non-spec-matching pair:
 
-- Its `IrisInternalVertex.EXT_LAYOUT` declares the packed `extend` vec4 using `FloatRepr.FLOAT`.
-- Its `vertex_ext_input.vert` declares the corresponding `_flw_aExtended` input as `ivec4`.
-- Flywheel `LayoutAttributes.attributes()` maps `FloatRepr` to `VertexAttribute.Float`; `GlVertexArrayGL3` binds that with `glVertexAttribPointer`.
-- An integer shader input must use an integer vertex attribute binding (`glVertexAttribIPointer`), represented by Flywheel's `VertexAttribute.Int`.
+- `IrisInternalVertex.EXT_LAYOUT` declares the packed `extend` vec4 with `FloatRepr.FLOAT`.
+- `vertex_ext_input.vert` declares `_flw_aExtended` as `ivec4`.
+- Flywheel maps `FloatRepr` to `VertexAttribute.Float`, and `GlVertexArrayGL3` binds it with `glVertexAttribPointer`.
+- The shader source explicitly comments that integer vertex attributes have caused driver/draw-call failures and that the float path is used to get a driver-side cast before interpreting the packed lane as integers.
 
-This is a static source-contract mismatch, not a claim that a particular runtime stack has been observed crashing. RenderCore must not copy this declaration unchanged. For the packed 4×32-bit extended lane, the compatible Flywheel layout representation is `IntegerRepr.INT` (producing `VertexAttribute.Int`), matching GLSL `ivec4`. The two `mc_Entity` shorts remain a floating-point-converted `vec2` if that is the shader input contract.
+OpenGL's documented contract distinguishes floating and integer shader inputs: integer shader inputs should be fed through `glVertexAttribIPointer`. Feeding an integer shader input from `glVertexAttribPointer` is not a portable, specification-guaranteed contract. However, IrisFLW's comment is direct evidence that the float-pointer path was selected as a compatibility workaround, not an accidental oversight.
 
+RenderCore's initial implementation uses `IntegerRepr.INT` with GLSL `ivec4`, which is the specification-matched pairing. This is a candidate, not a proven best choice for the user's NVIDIA OpenGL 3.3 path. It must not be enabled until tested against the exact driver and draw path.
+
+A better portable alternative to investigate is a specification-matched float path: retain `FloatRepr.FLOAT`, change the injected input to `vec4`, and use `floatBitsToInt` only for the packed tangent/mid-block components while keeping midpoint UV as float. This preserves a floating-point vertex attribute without relying on mismatched GLSL input types. It requires a corresponding shader-source rewrite and tests; it is not implemented by this audit.
+
+The two `mc_Entity` shorts remain a floating-point-converted `vec2` in either variant.
 ## Copy optimization and view identity
 
 Flywheel's `VertexView.write` uses a full-stride native `memCopy` only when source and destination view classes are identical. Otherwise it falls back to field-by-field `MutableVertexList` copying, which does not include Iris extended fields.
