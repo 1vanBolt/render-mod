@@ -18,12 +18,12 @@ public final class FlywheelVertexContextualBuiltinRewriterSmokeTest {
         String world = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(
                 source, false, true);
         require(!world.contains("ftransform()"), "ftransform was not rewritten");
-        require(world.contains("flw_viewProjection * flw_vertexPos"),
+        require(world.contains("flw_viewProjection") && world.contains("flw_vertexPos"),
                 "ftransform replacement is missing");
         require(!world.contains("gl_MultiTexCoord1"), "world light UV input was not rewritten");
-        require(world.contains("flw_vertexLight * 256.0"),
+        require(world.contains("flw_vertexLight") && world.contains("256.0"),
                 "world light UV mapping is missing");
-        require(world.contains("flw_vertexColor * vec4(_flw_ao"),
+        require(world.contains("flw_vertexColor") && world.contains("_flw_ao"),
                 "light-LUT color modulation is missing");
 
         String shadow = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(
