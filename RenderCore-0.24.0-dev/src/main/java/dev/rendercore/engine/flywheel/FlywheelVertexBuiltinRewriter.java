@@ -54,9 +54,9 @@ public final class FlywheelVertexBuiltinRewriter {
                 "inverse(gl_ProjectionMatrix * gl_ModelViewMatrix) * flw_viewProjection * flw_vertexPos");
         replacements.put("gl_MultiTexCoord0", "vec4(flw_vertexTexCoord, 0.0, 1.0)");
         replacements.put("gl_Normal", "flw_vertexNormal");
-        replacements.put("gl_Color", useLightLut && !shadowPass
-                ? "flw_vertexColor * vec4(_flw_ao, _flw_ao, _flw_ao, 1.0)"
-                : "flw_vertexColor");
+        // Keep gl_Color intact here. Iris' VanillaTransformer must first expand
+        // it to iris_Color * iris_ColorModulator; the post-transform adapter then
+        // rebinds only iris_Color to flw_vertexColor without losing modulation.
         if (!shadowPass) {
             replacements.put("gl_MultiTexCoord1", "vec4(flw_vertexLight * 256.0, 0.0, 1.0)");
             // Iris aliases gl_MultiTexCoord2 to gl_MultiTexCoord1. Rewrite both
