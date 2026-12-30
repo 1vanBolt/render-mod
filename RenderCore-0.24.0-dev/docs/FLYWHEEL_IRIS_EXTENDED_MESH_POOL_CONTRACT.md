@@ -85,7 +85,7 @@ OpenGL's documented contract distinguishes floating and integer shader inputs: i
 
 RenderCore's initial implementation uses `IntegerRepr.INT` with GLSL `ivec4`, which is the specification-matched pairing. This is a candidate, not a proven best choice for the user's NVIDIA OpenGL 3.3 path. It must not be enabled until tested against the exact driver and draw path.
 
-A better portable alternative to investigate is a specification-matched float path: retain `FloatRepr.FLOAT`, change the injected input to `vec4`, and use `floatBitsToInt` only for the packed tangent/mid-block components while keeping midpoint UV as float. This preserves a floating-point vertex attribute without relying on mismatched GLSL input types. It requires a corresponding shader-source rewrite and tests; it is not implemented by this audit.
+PR #50 now implements the proposed portable alternative: retain `FloatRepr.FLOAT`, change the known injected input to `vec4`, and use `floatBitsToInt` only for packed tangent/mid-block components while keeping midpoint UV as float. The rewrite is exact-match and fail-closed for unknown template revisions. CI and runtime driver validation are still required before activation.
 
 The two `mc_Entity` shorts remain a floating-point-converted `vec2` in either variant.
 ## Copy optimization and view identity
