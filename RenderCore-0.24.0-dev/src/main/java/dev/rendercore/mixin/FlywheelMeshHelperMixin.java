@@ -1,16 +1,15 @@
 package dev.rendercore.mixin;
 
+import dev.rendercore.engine.flywheel.FlywheelIrisMeshAbiGate;
+
 import com.mojang.blaze3d.vertex.MeshData;
 import dev.engine_room.flywheel.lib.memory.MemoryBlock;
 import dev.engine_room.flywheel.lib.model.SimpleQuadMesh;
-import dev.rendercore.engine.flywheel.FlywheelIrisBridgeLifecycle;
-import dev.rendercore.engine.flywheel.FlywheelIrisExtendedVertexLayout;
 import dev.rendercore.engine.flywheel.FlywheelIrisVertexLayout;
 import dev.rendercore.engine.flywheel.FlywheelIrisVertexRepacker;
 import dev.rendercore.engine.flywheel.FlywheelIrisExtendedVertexView;
 import dev.rendercore.engine.flywheel.IrisFlywheelExtendedVertexLayout;
 import dev.rendercore.logging.RenderCoreLog;
-import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.vertices.IrisVertexFormats;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -31,16 +30,10 @@ public abstract class FlywheelMeshHelperMixin {
             MeshData data,
             String meshDescriptor,
             CallbackInfoReturnable<SimpleQuadMesh> cir) {
-        if (!FlywheelIrisBridgeLifecycle.isExtendedVertexFormatActive()) return;
+        if (!FlywheelIrisMeshAbiGate.isReady()) return;
 
         MemoryBlock destination = null;
         try {
-            if (!IrisApi.getInstance().isShaderPackInUse()
-                    || IrisFlywheelExtendedVertexLayout.inspect()
-                    != dev.rendercore.engine.flywheel.FlywheelExtendedVertexLayoutContract.Failure.NONE) {
-                return;
-            }
-
             MeshData.DrawState drawState = data.drawState();
             if (drawState.format() != IrisVertexFormats.TERRAIN
                     || drawState.format().getVertexSize() != FlywheelIrisVertexRepacker.STRIDE) {
