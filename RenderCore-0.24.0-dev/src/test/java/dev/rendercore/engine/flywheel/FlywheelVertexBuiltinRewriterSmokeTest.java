@@ -51,12 +51,16 @@ public final class FlywheelVertexBuiltinRewriterSmokeTest {
                 "world light coordinate aliases must both be rewritten");
         require(world.contains("gl_Color"),
                 "gl_Color must remain for Iris ColorModulator transformation");
+        require(world.contains("rendercore_flywheel_light_lut_enabled"),
+                "world light-LUT mode must leave a post-transform marker");
 
         String shadow = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(contextual, true, true);
         require(shadow.contains("gl_MultiTexCoord1") && shadow.contains("gl_MultiTexCoord2"),
                 "shadow path must preserve both secondary coordinate aliases");
         require(shadow.contains("gl_Color"),
                 "shadow gl_Color must remain for Iris ColorModulator transformation");
+        require(!shadow.contains("rendercore_flywheel_light_lut_enabled"),
+                "shadow pass must not apply world light-LUT AO modulation");
     }
 
     private static void expectFailure(Runnable action, String message) {
