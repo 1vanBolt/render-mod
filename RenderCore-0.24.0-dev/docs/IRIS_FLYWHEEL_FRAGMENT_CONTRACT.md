@@ -336,3 +336,27 @@ The release source further identifies the actual shader interface, not just unit
 - `MaterialRenderState.setupTexture()` binds the per-material diffuse texture on T0.
 
 This confirms the intended T0-T2 semantic mapping and narrows the Tier 1 instance-data requirement: an Iris-backed instancing program must declare/bind `_flw_instances` as a buffer sampler and reserve T4. If embedded light behavior is enabled, T5/T6 and their uniforms/bindings must also be bridged and reserved. The alternative Flywheel indirect pipeline uses an SSBO instance component rather than `_flw_instances`, so the active pipeline path must be detected and treated as a separate ABI; do not assume one path's sampler contract covers both.
+
+## Concrete sampler bridge candidate: reserve only active Flywheel buffer samplers
+
+The source audit identifies a narrower route than globally reserving every Flywheel texture unit. Iris exposes the necessary hooks through its own sampler builder:
+
+- `ExtendedShader` constructs `ProgramSamplers.Builder` with `IrisSamplers.WORLD_RESERVED_TEXTURE_UNITS`, then calls the program's sampler-creator callback, and only afterwards calls `samplerBuilder.build()`.
+- `ProgramSamplers.Builder.addExternalSampler(unit, names...)` accepts a sampler only when that unit is in the builder's reserved set. It writes the sampler uniform's unit but does not create a `SamplerBinding` or bind a texture.
+- Flywheel's instancing backend already owns the texture-buffer bindings: `InstancedDrawManager` activates T4 before `draw.render(instanceTexture)`; `InstancedLight.bind()` activates T5/T6 and binds the light LUT and light-section texture buffers.
+- Iris' `TextureType` enum has no `TEXTURE_BUFFER` entry. That is not a blocker for this external-sampler route because `addExternalSampler` only assigns the uniform to a reserved unit; Flywheel continues to bind the `GL_TEXTURE_BUFFER` objects itself.
+
+A targeted Mixin implementation can therefore use two small interception points:
+
+1. At the `ProgramSamplers.builder(program, reservedUnits)` call inside `ExtendedShader`, inspect the already-linked GL program's active uniforms. If the Flywheel instancing signature is present (`_flw_instances`, `_flw_baseVertex`, and `_flw_packedMaterial`), copy the Iris reserved set and add T4. Add T5 and/or T6 only when `_flw_lightLut` / `_flw_lightSections` are active. Pass the expanded set to the builder.
+2. At `ProgramSamplers.Builder.build()`, call `addExternalSampler(4, "_flw_instances")` and the matching T5/T6 registrations for active uniforms. The builder now accepts those external bindings because the units were reserved before Iris allocated any shaderpack samplers.
+
+This keeps Iris' normal dynamic allocator intact and prevents collisions with shaderpack colortex/depth/shadow/custom/DH samplers. It also avoids consuming T4-T6 for non-Flywheel programs. The registration must occur before `build()`, not after the program has been applied.
+
+### ABI separation and constraints
+
+- The OpenGL 3.3 instancing path uses texture-buffer samplers: T4 for instances, T5/T6 for optional embedded-light buffers. This is the target path for the user's OpenGL-first setup.
+- The indirect path is a different ABI: `IndirectDrawManager` uses shader-storage buffers and `glBindBufferRange(GL_SHADER_STORAGE_BUFFER, ...)`; its `BufferBindings` are SSBO binding indices, not texture units. Do not apply the T4-T6 sampler reservation logic to that path.
+- T3 crumbling and T7-T9 OIT are separate paths and remain rejected by Tier 1. They need their own explicit ownership/registration rules if implemented later.
+- If the required Flywheel instancing signature is partial, if the program lacks one of the expected uniforms, if the active texture-unit limit cannot accommodate the required reserved slots, or if the Mixin target descriptors differ, fail closed. Never silently assign a fixed unit.
+- Runtime validation must inspect the linked program's sampler uniforms, confirm Iris dynamic samplers skip T4-T6 as applicable, and assert that Flywheel's actual texture-buffer bindings remain on those slots through multiple draws and shader reload.
