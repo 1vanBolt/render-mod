@@ -48,6 +48,16 @@ public final class IrisShaderInstanceGlProgram extends GlProgram {
     }
 
     @Override
+    public void setUInt(String glslName, int value) {
+        if (drawUniforms.usesSignedFlywheelUniforms()
+                && "_flw_lightingSceneUniform".equals(glslName)) {
+            setInt(glslName, value);
+            return;
+        }
+        super.setUInt(glslName, value);
+    }
+
+    @Override
     public void bind() {
         shaderInstance.apply();
         if (pendingMaterial != null) {
