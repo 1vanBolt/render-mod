@@ -12,9 +12,13 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
     public static void main(String[] args) {
         Object material = new Object();
         verifySuccessfulOrder(material);
+        verifyShaderpackStateRestoredAfterMaterialSetup(material);
+        verifyShaderpackStateRestoredWhenMaterialSetupFails(material);
         verifyUnavailableProgramIsSkipped(material);
         verifyInvalidatedAfterBindIsSkipped(material);
         verifyClearRunsAfterCallbackFailure(material);
+        verifyCleanupFailureIsSuppressedOnPrimaryFailure(material);
+        verifyCleanupFailurePropagatesWithoutPrimaryFailure(material);
         verifyInvalidOffsetsAreRejected(material);
     }
 
@@ -32,6 +36,54 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         require(events.equals(List.of("uniforms:17:3:true", "bind", "environment",
                 "material", "sampler", "draw", "clear")),
                 "unexpected draw order: " + events);
+    }
+
+    private static void verifyShaderpackStateRestoredAfterMaterialSetup(Object material) {
+        List<String> events = new ArrayList<>();
+        RecordingProgram program = new RecordingProgram(events, true);
+        boolean submitted = IrisFlywheelDrawSubmission.submit(
+                program, material, 5, 2, false,
+                () -> events.add("environment"),
+                () -> events.add("material"),
+                () -> events.add("restore-shaderpack-state"),
+                () -> events.add("sampler"),
+                () -> events.add("draw"));
+
+        require(submitted, "available program with state restore should submit");
+        require(events.equals(List.of("uniforms:5:2:false", "bind", "environment",
+                        "material", "restore-shaderpack-state", "sampler", "draw", "clear")),
+                "Iris-owned state must be restored between material and instance sampler setup: " + events);
+    }
+
+    private static void verifyShaderpackStateRestoredWhenMaterialSetupFails(Object material) {
+        List<String> events = new ArrayList<>();
+        RecordingProgram program = new RecordingProgram(events, true);
+        RuntimeException materialFailure = new IllegalStateException("synthetic material failure");
+        RuntimeException restoreFailure = new IllegalArgumentException("synthetic restore failure");
+        try {
+            IrisFlywheelDrawSubmission.submit(
+                    program, material, 1, 1, false,
+                    () -> events.add("environment"),
+                    () -> {
+                        events.add("material");
+                        throw materialFailure;
+                    },
+                    () -> {
+                        events.add("restore-shaderpack-state");
+                        throw restoreFailure;
+                    },
+                    () -> events.add("sampler"),
+                    () -> events.add("draw"));
+            throw new AssertionError("material setup failure must propagate");
+        } catch (IllegalStateException expected) {
+            require(expected == materialFailure, "primary material exception must be preserved");
+            require(expected.getSuppressed().length == 1
+                            && expected.getSuppressed()[0] == restoreFailure,
+                    "restore failure must be suppressed onto the primary material failure");
+        }
+        require(events.equals(List.of("uniforms:1:1:false", "bind", "environment",
+                        "material", "restore-shaderpack-state", "clear")),
+                "state restoration and cleanup must run after partial material setup failure: " + events);
     }
 
     private static void verifyUnavailableProgramIsSkipped(Object material) {
@@ -85,6 +137,53 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
                 "program clear must run after draw failure: " + events);
     }
 
+    private static void verifyCleanupFailureIsSuppressedOnPrimaryFailure(Object material) {
+        List<String> events = new ArrayList<>();
+        RuntimeException drawFailure = new IllegalStateException("synthetic draw failure");
+        RuntimeException clearFailure = new IllegalArgumentException("synthetic clear failure");
+        RecordingProgram program = new RecordingProgram(events, true, false, clearFailure);
+        try {
+            IrisFlywheelDrawSubmission.submit(
+                    program, material, 3, 1, false,
+                    () -> events.add("environment"),
+                    () -> events.add("material"),
+                    () -> events.add("restore-shaderpack-state"),
+                    () -> events.add("sampler"),
+                    () -> {
+                        events.add("draw");
+                        throw drawFailure;
+                    });
+            throw new AssertionError("draw failure must propagate");
+        } catch (IllegalStateException expected) {
+            require(expected == drawFailure, "primary draw exception must be preserved");
+            require(expected.getSuppressed().length == 1
+                            && expected.getSuppressed()[0] == clearFailure,
+                    "cleanup failure must be suppressed onto the primary draw exception");
+        }
+        require(events.get(events.size() - 1).equals("clear"),
+                "cleanup must still be attempted after draw failure: " + events);
+    }
+
+    private static void verifyCleanupFailurePropagatesWithoutPrimaryFailure(Object material) {
+        List<String> events = new ArrayList<>();
+        RuntimeException clearFailure = new IllegalArgumentException("synthetic cleanup-only failure");
+        RecordingProgram program = new RecordingProgram(events, true, false, clearFailure);
+        try {
+            IrisFlywheelDrawSubmission.submit(
+                    program, material, 3, 1, false,
+                    () -> events.add("environment"),
+                    () -> events.add("material"),
+                    () -> events.add("restore-shaderpack-state"),
+                    () -> events.add("sampler"),
+                    () -> events.add("draw"));
+            throw new AssertionError("cleanup-only failure must propagate");
+        } catch (IllegalArgumentException expected) {
+            require(expected == clearFailure, "cleanup-only exception must be propagated unchanged");
+        }
+        require(events.get(events.size() - 1).equals("clear"),
+                "cleanup must be attempted after successful draw: " + events);
+    }
+
     private static void verifyInvalidOffsetsAreRejected(Object material) {
         RecordingProgram program = new RecordingProgram(new ArrayList<>(), true);
         try {
@@ -101,15 +200,22 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         private final List<String> events;
         private boolean available;
         private final boolean invalidateOnBind;
+        private final RuntimeException clearFailure;
 
         private RecordingProgram(List<String> events, boolean available) {
-            this(events, available, false);
+            this(events, available, false, null);
         }
 
         private RecordingProgram(List<String> events, boolean available, boolean invalidateOnBind) {
+            this(events, available, invalidateOnBind, null);
+        }
+
+        private RecordingProgram(List<String> events, boolean available,
+                                 boolean invalidateOnBind, RuntimeException clearFailure) {
             this.events = events;
             this.available = available;
             this.invalidateOnBind = invalidateOnBind;
+            this.clearFailure = clearFailure;
         }
 
         @Override
@@ -134,6 +240,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         @Override
         public void clear() {
             events.add("clear");
+            if (clearFailure != null) throw clearFailure;
         }
     }
 
