@@ -19,6 +19,7 @@ on:
       - agent/iris-flywheel-fragment-contract
       - agent/iris-flywheel-final-stage-validation
       - agent/iris-flywheel-varying-location-safety
+      - agent/iris-flywheel-varying-location-safety
       - agent/iris-flywheel-tier1-classifier-audit
       - agent/iris-flywheel-vertex-interface-audit
       - agent/iris-flywheel-vertex-safety-guard
