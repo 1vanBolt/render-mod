@@ -17,6 +17,8 @@ public final class IrisFlywheelTier1SourceAttestorSmokeTest {
         require(valid.verified(), "exact release source and instance layout should attest");
         require(valid.verifiedResources().size() == 6,
                 "all five common resources and selected instance source should be verified");
+        require("flywheel:instance/transformed.vert".equals(valid.instanceVertexShader()),
+                "attestation must be bound to the exact instance vertex shader");
 
         Map<String, String> altered = commonSources();
         altered.put("flywheel:instance/transformed.vert", transformedSource());
