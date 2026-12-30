@@ -9,6 +9,7 @@ public final class IrisFlywheelPostTransformColorAdapterSmokeTest {
         preservesColorModulatorAndEntityPassthrough();
         preservesAlphaTestVariant();
         acceptsProgramsWithoutColorInput();
+        detectsFlywheelAbiOnlyInGlobalDeclarations();
         rejectsMissingOrAmbiguousInputs();
     }
 
@@ -66,6 +67,25 @@ public final class IrisFlywheelPostTransformColorAdapterSmokeTest {
         var result = IrisFlywheelPostTransformColorAdapter.adapt(source);
         require(result.accepted() && result.source().equals(source),
                 "programs without Iris color input should pass unchanged");
+    }
+
+    private static void detectsFlywheelAbiOnlyInGlobalDeclarations() {
+        String valid = """
+                #version 330 core
+                out vec4 flw_vertexPos;
+                out vec4 flw_vertexColor;
+                void main() { gl_Position = flw_vertexPos; }
+                """;
+        require(IrisFlywheelPostTransformColorAdapter.hasFlywheelVertexAbi(valid),
+                "Flywheel vertex ABI outputs should activate the post-transform adapter");
+
+        String commentOnly = """
+                #version 330 core
+                // out vec4 flw_vertexPos;
+                void main() {}
+                """;
+        require(!IrisFlywheelPostTransformColorAdapter.hasFlywheelVertexAbi(commentOnly),
+                "comment-only Flywheel ABI references must not activate the adapter");
     }
 
     private static void rejectsMissingOrAmbiguousInputs() {
