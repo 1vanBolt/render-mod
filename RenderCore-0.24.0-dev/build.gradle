@@ -277,3 +277,14 @@ tasks.named('check') {
     dependsOn tasks.named('flywheelVertexMutationPropagatorSmokeTest')
     dependsOn tasks.named('flywheelIrisVertexSourcePipelineSmokeTest')
 }
+
+
+tasks.register('flywheelIrisVertexRepackerSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelIrisVertexRepackerSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelIrisVertexRepackerSmokeTest')
+}
