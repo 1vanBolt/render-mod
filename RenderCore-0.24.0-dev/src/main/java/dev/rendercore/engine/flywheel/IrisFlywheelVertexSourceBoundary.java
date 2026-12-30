@@ -18,7 +18,6 @@ public final class IrisFlywheelVertexSourceBoundary {
         NONE,
         EMPTY_SOURCE,
         ALREADY_IRIS_TRANSFORMED,
-        COLOR_MODULATION_UNSUPPORTED
     }
 
     public record Result(Failure failure, String identifier) {
@@ -47,13 +46,6 @@ public final class IrisFlywheelVertexSourceBoundary {
             if (name.startsWith("iris_") || "irisMain".equals(name)
                     || name.startsWith("moj_import")) {
                 return new Result(Failure.ALREADY_IRIS_TRANSFORMED, name);
-            }
-        }
-
-        for (GlslSourceTools.Token token : tokens) {
-            if (token.kind() == GlslSourceTools.TokenKind.IDENTIFIER
-                    && "gl_Color".equals(token.text())) {
-                return new Result(Failure.COLOR_MODULATION_UNSUPPORTED, token.text());
             }
         }
 
