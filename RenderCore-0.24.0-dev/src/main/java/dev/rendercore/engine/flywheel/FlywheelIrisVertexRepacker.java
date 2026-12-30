@@ -33,7 +33,7 @@ public final class FlywheelIrisVertexRepacker {
 
     /**
      * Repackages {@code vertexCount} vertices. Offsets are absolute byte offsets
-     * within each buffer; buffer positions are not modified.
+     * within each buffer; buffer positions are not modified. The source and destination\n     * storage must not overlap (including overlapping slices/duplicates). Only identical\n     * buffer objects can be detected and rejected by this method.
      *
      * @throws IllegalArgumentException for negative offsets/count, insufficient
      *                                  remaining bytes, or identical buffers
