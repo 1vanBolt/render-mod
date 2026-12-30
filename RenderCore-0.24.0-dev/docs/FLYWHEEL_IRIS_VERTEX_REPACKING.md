@@ -34,6 +34,6 @@ Source and destination must not alias or overlap through slices/duplicates. This
 
 ## Validation
 
-`FlywheelIrisVertexRepackerSmokeTest` verifies two vertices, non-zero source/destination offsets, byte-for-byte base attribute preservation, mid-UV relocation, tangent quantization edge cases, mid-block conversion, mc_Entity relocation, unchanged buffer positions, and fail-closed range/alias checks. Gradle `check` runs the smoke test.
+`FlywheelIrisVertexRepackerSmokeTest` verifies two vertices, non-zero source/destination offsets, byte-for-byte base attribute preservation, mid-UV relocation, tangent quantization edge cases, exhaustive coverage of all 256 tangent and mid-block byte values, mc_Entity relocation, unchanged buffer positions, and fail-closed range/alias checks. Gradle `check` runs the smoke test.
 
 This does not prove that the live Flywheel mesh pool supplies the assumed source buffer at every call site. Runtime wiring, direct-buffer lifetime, actual Flywheel version detection, and GL vertex attribute binding remain future work.
