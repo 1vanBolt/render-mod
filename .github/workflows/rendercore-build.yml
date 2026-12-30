@@ -10,7 +10,6 @@ on:
       - agent/flywheel-iris-contextual-builtins
       - agent/flywheel-iris-mesh-layout-contract
       - agent/flywheel-iris-extended-mesh-ingestion
-      - agent/flywheel-iris-shaderinstance-glprogram
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
