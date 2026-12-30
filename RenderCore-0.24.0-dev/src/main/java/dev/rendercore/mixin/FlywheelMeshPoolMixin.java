@@ -10,7 +10,6 @@ import dev.engine_room.flywheel.backend.engine.MeshPool;
 import dev.engine_room.flywheel.backend.gl.array.GlVertexArray;
 import dev.engine_room.flywheel.backend.gl.buffer.GlBuffer;
 import dev.engine_room.flywheel.lib.vertex.VertexView;
-import dev.rendercore.engine.flywheel.FlywheelIrisBridgeLifecycle;
 import dev.rendercore.engine.flywheel.FlywheelIrisVertexLayout;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
