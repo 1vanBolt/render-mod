@@ -26,7 +26,7 @@ If any stage fails, `compose` throws and returns no partially adapted source.
 
 ## Explicit non-goals
 
-This class does not run Iris/JCPP preprocessing, build an Iris `ProgramSource`, create a `ShaderInstance`, compile/link GLSL, bind uniforms or GL state, adapt geometry/shadow/OIT framebuffer state, register a Flywheel backend, or connect to the live Flywheel compilation/draw lifecycle. The shader factory remains separate and backend activation remains disabled.
+This class does not run Iris/JCPP preprocessing, build an Iris `ProgramSource`, create a `ShaderInstance`, compile/link GLSL, bind uniforms or GL state, adapt geometry/shadow/OIT framebuffer state, register a Flywheel backend, or connect to the live Flywheel compilation/draw lifecycle. `IrisFlywheelShaderFactory.createFromPreprocessedSources` now exposes this composition as an explicit factory entry point and delegates final shader creation to Iris after validating the shadow-pass identity. The caller must still supply already-preprocessed source and the actual light-LUT state. This does not connect the factory to Flywheel's live program acquisition/draw lifecycle; backend activation remains disabled.
 
 The byte-level Iris TERRAIN → Flywheel EXT_LAYOUT repacker is also a separate mesh-ingestion concern; composing GLSL does not convert vertex buffers or install an extended `VertexView`.
 
