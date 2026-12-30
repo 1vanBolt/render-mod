@@ -9,8 +9,9 @@ The required order is:
 1. Resolve an Iris-owned `ShaderInstance` for the Flywheel program role.
 2. Stage material, mesh base vertex and base-instance index with `IrisShaderInstanceGlProgram.setAdditionUniform(...)`.
 3. Call `bind(shadowPass)`. This calls `ShaderInstance.apply()` first, then uploads Flywheel/Iris bridge uniforms while the Iris program is bound.
-4. Submit the Flywheel mesh/instance draw.
-5. Call `clear()` to restore Minecraft's shader binding convention.
+4. Call the active Flywheel environment's `environment.setupDraw(program)` after bind. It supplies per-environment values such as `flw_ModelViewProjMat` and `_flw_lightingSceneUniform`; the Sable-specific `setUInt` override is needed here.
+5. Apply `MaterialRenderState`, bind the instance-buffer sampler and required light/overlay textures, then submit the Flywheel mesh/instance draw.
+6. Call `clear()` to restore Minecraft's shader binding convention.
 
 ## Uniform contract
 
@@ -38,6 +39,7 @@ This helper is not yet a renderer. A future DrawManager must still:
 
 - Skip `IrisUnavailableGlProgram.INSTANCE` before binding or drawing, and reject an `IrisShaderInstanceGlProgram` when `isAvailable()` is false. The wrapper's own `bind/clear` methods also fail closed after invalidation.
 - Call `setAdditionUniform` for every draw and pass the correct shadow flag to `bind(boolean)`.
+- Call `environment.setupDraw(program)` after every program bind and before submission; it supplies Flywheel's environment-specific matrices/lighting uniforms.
 - Bind Flywheel's instance buffer, light/overlay textures and per-environment state.
 - Preserve material render state and restore GL state on every exit path.
 - Implement or safely disable OIT passes.
