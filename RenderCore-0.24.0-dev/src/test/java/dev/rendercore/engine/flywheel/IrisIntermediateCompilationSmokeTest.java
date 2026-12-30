@@ -37,7 +37,7 @@ public final class IrisIntermediateCompilationSmokeTest {
                 "component source must be preserved");
         require(shader.handle() == 0, "intermediate token must not allocate a GL shader");
         shader.delete();
-        require(shader.isInvalidForTest(), "deleting an intermediate token must invalidate its sentinel");
+        require(shader.invalidated(), "deleting an intermediate token must invalidate its sentinel");
     }
 
     private static SourceComponent component(String name, String source) {
