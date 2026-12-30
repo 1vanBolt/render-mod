@@ -17,6 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  */
 public final class IrisIntermediateShaderInstanceFactory {
     private static final AtomicBoolean SABLE_GATE_WARNING_REPORTED = new AtomicBoolean();
+    private static final AtomicBoolean FRAGMENT_GATE_WARNING_REPORTED = new AtomicBoolean();
 
     private IrisIntermediateShaderInstanceFactory() {
     }
@@ -44,6 +45,18 @@ public final class IrisIntermediateShaderInstanceFactory {
             IrisIntermediateProgramLinker.IntermediateProgramSources flywheelSources) {
         if (flywheelSources == null || flywheelSources.vertexSource().isBlank()
                 || flywheelSources.fragmentSource().isBlank()) {
+            return Optional.empty();
+        }
+
+        IrisFlywheelFragmentStageGate.Result fragmentGate =
+                IrisFlywheelFragmentStageGate.inspect(flywheelSources.fragmentSource());
+        if (!fragmentGate.accepted()) {
+            if (FRAGMENT_GATE_WARNING_REPORTED.compareAndSet(false, true)) {
+                RenderCoreLog.warn("Iris/Flywheel shader creation is disabled: "
+                        + fragmentGate.failure()
+                        + "; the Flywheel material/light/fog/cutout fragment pipeline must be "
+                        + "composed into Iris' shaderpack fragment before draws can be enabled");
+            }
             return Optional.empty();
         }
 
