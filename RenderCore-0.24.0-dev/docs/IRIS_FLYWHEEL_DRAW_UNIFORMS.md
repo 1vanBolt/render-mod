@@ -36,7 +36,7 @@ Absent uniforms (location -1) are ignored, as required for shaderpack programs t
 
 ## Sable handling
 
-The signed integer workaround is intentionally scoped to the Flywheel base-vertex and packed-material uniforms. It is selected when the Sable mod is loaded, matching the IrisFLW compatibility behavior for Veil's unsupported unsigned uniform path. Do not globalize this behavior to unrelated Iris or Flywheel uniforms.
+The signed integer workaround is intentionally scoped to three Flywheel uniforms: base vertex, packed material, and `_flw_lightingSceneUniform` when Flywheel's environment setup uploads it through `GlProgram.setUInt`. It is selected when the Sable mod is loaded, matching the IrisFLW compatibility behavior for Veil's unsupported unsigned uniform path. Do not globalize this behavior to unrelated Iris or Flywheel uniforms.
 
 This does not yet implement Sable's embedded-light scene ID, scene matrix, render-origin, sky-light scale, or the boolean-return validation around Sable light fetch functions. Those belong to the embedded DrawManager/environment integration and remain unsupported here.
 
