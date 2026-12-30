@@ -6,7 +6,9 @@ import net.irisshaders.iris.gl.shader.StandardMacros;
 import net.irisshaders.iris.helpers.StringPair;
 import net.irisshaders.iris.shaderpack.preprocessor.JcppProcessor;
 
+import java.util.ArrayList;
 import java.util.Objects;
+import net.neoforged.fml.ModList;
 import java.util.Optional;
 
 /**
@@ -46,7 +48,12 @@ public final class IrisIntermediateShaderInstanceFactory {
 
         try {
             String irisVertex = resolved.source().getVertexSource().orElseThrow();
-            Iterable<StringPair> environmentDefines = StandardMacros.createStandardEnvironmentDefines();
+            var environmentDefines = new ArrayList<>(StandardMacros.createStandardEnvironmentDefines());
+            if (ModList.get().isLoaded("sable")) {
+                // IrisFLW's Sable shader variant changes the signedness of selected
+                // Flywheel uniforms; the GL upload bridge mirrors that ABI.
+                environmentDefines.add(new StringPair("IRISFLW_SABLE_COMPAT", ""));
+            }
             String preprocessedIrisVertex =
                     JcppProcessor.glslPreprocessSource(irisVertex, environmentDefines);
             String preprocessedFlywheelVertex =
