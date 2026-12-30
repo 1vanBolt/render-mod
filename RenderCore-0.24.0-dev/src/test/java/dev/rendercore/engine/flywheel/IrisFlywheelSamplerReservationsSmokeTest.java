@@ -40,8 +40,8 @@ public final class IrisFlywheelSamplerReservationsSmokeTest {
                         "colortex0", "shadowtex0", "dhDepthTex"));
         require(plan.flywheelInstancing() && !plan.rejected(),
                 "complete instancing signature must be accepted");
-        require(plan.reservedUnits().equals(Set.of(0, 1, 2, 4, 5, 6)),
-                "T4-T6 must be reserved because Flywheel binds all three units for every instancing pass");
+        require(plan.reservedUnits().equals(Set.of(0, 1, 2, 4)),
+                "only the active instance sampler T4 should be reserved when light samplers are optimized out");
         require(plan.externalSamplers().size() == 1
                         && plan.externalSamplers().get(0).unit() == 4
                         && plan.externalSamplers().get(0).uniformName().equals("_flw_instances"),
@@ -52,8 +52,8 @@ public final class IrisFlywheelSamplerReservationsSmokeTest {
         var plan = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
                 Set.of("_flw_instances", "_flw_baseVertex", "_flw_baseInstance",
                         "_flw_lightLut"));
-        require(plan.reservedUnits().equals(Set.of(0, 1, 2, 4, 5, 6)),
-                "T4-T6 remain reserved even when only one light sampler is active");
+        require(plan.reservedUnits().equals(Set.of(0, 1, 2, 4, 5)),
+                "T5 should be reserved when its light LUT sampler is active; T6 remains available");
         require(plan.externalSamplers().size() == 2,
                 "active instance and light LUT samplers must be registered");
 
