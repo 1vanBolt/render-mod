@@ -40,6 +40,21 @@ public final class IrisIntermediateCompilationSmokeTest {
         shader.delete();
         require(shader.invalidated(), "deleting an intermediate token must invalidate its sentinel");
 
+        IrisIntermediateGlShader vertex =
+                new IrisIntermediateGlShader("void main() {}", ShaderType.VERTEX, "vertex");
+        IrisIntermediateGlShader fragment =
+                new IrisIntermediateGlShader("void main() {}", ShaderType.FRAGMENT, "fragment");
+        IrisIntermediateStagePair pair =
+                IrisIntermediateStagePair.inspect(List.of(vertex, fragment));
+        require(pair.vertex() == vertex && pair.fragment() == fragment,
+                "stage pair must preserve exactly one vertex and fragment token");
+        expectFailure(() -> IrisIntermediateStagePair.inspect(List.of(vertex, vertex, fragment)),
+                "duplicate vertex stage must fail closed");
+        expectFailure(() -> IrisIntermediateStagePair.inspect(List.of(vertex)),
+                "missing fragment stage must fail closed");
+        vertex.delete();
+        fragment.delete();
+
         IrisIntermediateShaderCache cache = new IrisIntermediateShaderCache();
         var cached = cache.compile(GlslVersion.V150, ShaderType.VERTEX, "cached",
                 ignored -> { }, List.of(component("cache_component", "void main() {}")));
@@ -60,6 +75,16 @@ public final class IrisIntermediateCompilationSmokeTest {
             @Override public String source() { return source; }
             @Override public String name() { return name; }
         };
+    }
+
+
+    private static void expectFailure(Runnable action, String message) {
+        try {
+            action.run();
+        } catch (IllegalArgumentException expected) {
+            return;
+        }
+        throw new AssertionError(message);
     }
 
     private static void require(boolean condition, String message) {
