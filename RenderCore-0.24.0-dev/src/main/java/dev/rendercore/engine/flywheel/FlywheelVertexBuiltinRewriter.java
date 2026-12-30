@@ -73,8 +73,11 @@ public final class FlywheelVertexBuiltinRewriter {
                 throw new IllegalArgumentException("Flywheel light-LUT marker already exists");
             }
             int insertion = versionMatcher.end();
+            // Keep the marker as a preprocessor directive. A global const here
+            // would become a non-preprocessor token before any later #extension
+            // directives, which GLSL requires to precede shader-language tokens.
             rewritten = rewritten.substring(0, insertion)
-                    + "const int rendercore_flywheel_light_lut_enabled = 1;\n"
+                    + "#define rendercore_flywheel_light_lut_enabled 1\n"
                     + rewritten.substring(insertion);
         }
         return rewritten;
