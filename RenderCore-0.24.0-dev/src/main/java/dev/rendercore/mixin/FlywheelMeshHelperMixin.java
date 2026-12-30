@@ -8,7 +8,6 @@ import dev.engine_room.flywheel.lib.model.SimpleQuadMesh;
 import dev.rendercore.engine.flywheel.FlywheelIrisVertexLayout;
 import dev.rendercore.engine.flywheel.FlywheelIrisVertexRepacker;
 import dev.rendercore.engine.flywheel.FlywheelIrisExtendedVertexView;
-import dev.rendercore.engine.flywheel.IrisFlywheelExtendedVertexLayout;
 import dev.rendercore.logging.RenderCoreLog;
 import net.irisshaders.iris.vertices.IrisVertexFormats;
 import org.spongepowered.asm.mixin.Mixin;
