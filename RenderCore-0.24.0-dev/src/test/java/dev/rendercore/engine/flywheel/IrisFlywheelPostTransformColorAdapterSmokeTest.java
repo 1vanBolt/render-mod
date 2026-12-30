@@ -26,7 +26,7 @@ public final class IrisFlywheelPostTransformColorAdapterSmokeTest {
                     gl_Position = vec4(modulated.xyz, 1.0);
                 }
                 """;
-        var result = IrisFlywheelPostTransformColorAdapter.adapt(source);
+        var result = IrisFlywheelPostTransformColorAdapter.adapt(source, false);
         require(result.accepted(), "valid Iris/Flywheel color source should be accepted");
         require(!result.source().contains("in vec4 iris_Color;"),
                 "Iris color input declaration must be removed");
@@ -49,11 +49,34 @@ public final class IrisFlywheelPostTransformColorAdapterSmokeTest {
                     gl_Position = color;
                 }
                 """;
-        var result = IrisFlywheelPostTransformColorAdapter.adapt(source);
+        var result = IrisFlywheelPostTransformColorAdapter.adapt(source, false);
         require(result.accepted(), "alpha-test source should be accepted");
         require(result.source().contains(
                         "vec4((flw_vertexColor * iris_ColorModulator).rgb, iris_ColorModulator.a)"),
                 "Iris alpha-test color modulation expression must remain structurally intact");
+    }
+
+    private static void preservesLightLutAoBeforeColorModulator() {
+        String source = """
+                #version 330 core
+                out vec4 flw_vertexColor;
+                in vec4 iris_Color;
+                uniform vec4 iris_ColorModulator;
+                uniform float _flw_ao;
+                void main() {
+                    gl_Position = iris_Color * iris_ColorModulator;
+                }
+                """;
+        var result = IrisFlywheelPostTransformColorAdapter.adapt(source, true);
+        require(result.accepted(), "light-LUT color source should be accepted when AO input exists");
+        require(result.source().contains(
+                        "flw_vertexColor * vec4(_flw_ao, _flw_ao, _flw_ao, 1.0) * iris_ColorModulator"),
+                "AO modulation must remain before Iris ColorModulator");
+
+        String missingAo = source.replace("uniform float _flw_ao;\\n", "");
+        require(IrisFlywheelPostTransformColorAdapter.adapt(missingAo, true).failure()
+                        == IrisFlywheelPostTransformColorAdapter.Failure.MISSING_AO_INPUT,
+                "light-LUT mode without AO input must fail closed");
     }
 
     private static void acceptsProgramsWithoutColorInput() {
@@ -94,7 +117,7 @@ public final class IrisFlywheelPostTransformColorAdapterSmokeTest {
                 in vec4 iris_Color;
                 void main() { gl_Position = iris_Color; }
                 """;
-        require(IrisFlywheelPostTransformColorAdapter.adapt(missingFlywheel).failure()
+        require(IrisFlywheelPostTransformColorAdapter.adapt(missingFlywheel, false).failure()
                         == IrisFlywheelPostTransformColorAdapter.Failure.MISSING_FLYWHEEL_VERTEX_COLOR_OUTPUT,
                 "missing Flywheel color output must fail closed");
 
@@ -105,7 +128,7 @@ public final class IrisFlywheelPostTransformColorAdapterSmokeTest {
                 in vec4 iris_Color;
                 void main() { gl_Position = iris_Color; }
                 """;
-        require(IrisFlywheelPostTransformColorAdapter.adapt(duplicateIris).failure()
+        require(IrisFlywheelPostTransformColorAdapter.adapt(duplicateIris, false).failure()
                         == IrisFlywheelPostTransformColorAdapter.Failure.DUPLICATE_IRIS_COLOR_INPUT,
                 "duplicate Iris color declarations must fail closed");
 
@@ -114,7 +137,7 @@ public final class IrisFlywheelPostTransformColorAdapterSmokeTest {
                 out vec4 flw_vertexColor;
                 void main() { gl_Position = iris_Color; }
                 """;
-        require(IrisFlywheelPostTransformColorAdapter.adapt(referenceWithoutInput).failure()
+        require(IrisFlywheelPostTransformColorAdapter.adapt(referenceWithoutInput, false).failure()
                         == IrisFlywheelPostTransformColorAdapter.Failure.IRIS_COLOR_REFERENCE_WITHOUT_INPUT,
                 "unbound Iris color reference must fail closed");
 
@@ -124,7 +147,7 @@ public final class IrisFlywheelPostTransformColorAdapterSmokeTest {
                 // in vec4 iris_Color;
                 void main() { gl_Position = vec4(0.0); }
                 """;
-        require(IrisFlywheelPostTransformColorAdapter.adapt(commentOnly).accepted(),
+        require(IrisFlywheelPostTransformColorAdapter.adapt(commentOnly, false).accepted(),
                 "comment-only Iris color mention must not affect declaration matching");
     }
 
