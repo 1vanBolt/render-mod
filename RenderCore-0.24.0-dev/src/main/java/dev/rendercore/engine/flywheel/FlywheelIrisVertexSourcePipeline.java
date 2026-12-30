@@ -50,6 +50,13 @@ public final class FlywheelIrisVertexSourcePipeline {
         Objects.requireNonNull(preprocessedFlywheelTemplate, "preprocessedFlywheelTemplate");
         Objects.requireNonNull(options, "options");
 
+        IrisFlywheelVertexSourceBoundary.Result boundary =
+                IrisFlywheelVertexSourceBoundary.inspect(irisVertexSource);
+        if (!boundary.accepted()) {
+            throw new IllegalArgumentException("Iris/Flywheel vertex source boundary rejected "
+                    + boundary.failure() + (boundary.identifier() == null ? "" : ": " + boundary.identifier()));
+        }
+
         FlywheelVertexExtendedAttributeRewriter.Result extended =
                 FlywheelVertexExtendedAttributeRewriter.rewrite(irisVertexSource);
 
