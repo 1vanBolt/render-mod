@@ -53,7 +53,15 @@ public final class IrisFlywheelTier1SourceAttestorSmokeTest {
                 "CRLF normalization must be deterministic");
     }
 
-    private static Map<String, String> commonSources() {
+    static IrisFlywheelTier1SourceAttestor.Result attestedTransformed() {
+        Map<String, String> sources = commonSources();
+        sources.put("flywheel:instance/transformed.vert", transformedSource());
+        return IrisFlywheelTier1SourceAttestor.inspect(sources,
+                "flywheel:instance/transformed.vert",
+                "color:normalized_ubyte[4]|overlay:short[2]|light:ushort[2]|pose:float_mat4");
+    }
+
+    static Map<String, String> commonSources() {
         Map<String, String> sources = new LinkedHashMap<>();
         sources.put("flywheel:material/default.vert", "void flw_materialVertex() {\n}\n");
         sources.put("flywheel:material/default.frag", "void flw_materialFragment() {\n}\n");
@@ -76,7 +84,7 @@ public final class IrisFlywheelTier1SourceAttestorSmokeTest {
         return sources;
     }
 
-    private static String transformedSource() {
+    static String transformedSource() {
         return """
                 void flw_instanceVertex(in FlwInstance i) {
                     flw_vertexPos = i.pose * flw_vertexPos;
