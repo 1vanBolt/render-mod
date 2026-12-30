@@ -9,8 +9,16 @@ public final class FlywheelIrisBridgeLifecycleSmokeTest {
         var initial = FlywheelIrisBridgeLifecycle.snapshot();
         require(initial.programReloadGeneration() == 0, "reload generation starts at zero");
         require(initial.compilerInvalidationGeneration() == 0, "invalidation generation starts at zero");
+        require(!FlywheelIrisBridgeLifecycle.isExtendedVertexFormatActive(),
+                "extended mesh ABI must default to disabled");
+
+        FlywheelIrisBridgeLifecycle.setExtendedVertexFormatActive(true);
+        require(FlywheelIrisBridgeLifecycle.isExtendedVertexFormatActive(),
+                "explicit backend activation should enable the extended mesh ABI");
 
         FlywheelIrisBridgeLifecycle.onProgramsReloaded();
+        require(!FlywheelIrisBridgeLifecycle.isExtendedVertexFormatActive(),
+                "shader reload must disable the extended mesh ABI until backend reactivation");
         var afterReload = FlywheelIrisBridgeLifecycle.snapshot();
         require(afterReload.programReloadGeneration() == 1, "reload generation increments");
         require(afterReload.compilerInvalidationGeneration() == 0, "reload does not invalidate compiler counter");
