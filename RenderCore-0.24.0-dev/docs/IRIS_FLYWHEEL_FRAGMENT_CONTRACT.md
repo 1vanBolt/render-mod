@@ -218,3 +218,9 @@ The exact NeoForge artifact can be independently identified without relying on a
 - Alternate published mirror: [CurseForge CDN artifact](https://edge.forgecdn.net/files/8242/804/iris-neoforge-1.8.14-beta.1%2bmc1.21.1.jar)
 
 These values are a provenance/fingerprint record from the published version metadata, **not** evidence that the JAR's bytecode or bundled source has been inspected. Before implementation, acquire the artifact, verify its size and digest, inventory the relevant classes/resources, and record the exact class/member descriptors and shader transformation call path. Do not treat a matching filename or Maven coordinate as ABI proof.
+
+## External Iris 1.8.14 shadow-path caution
+
+Iris issue [#3172](https://github.com/IrisShaders/Iris/issues/3172), opened June 23, 2026, reports block-entity shadows not rendering with Iris 1.8.14 on Minecraft 1.21.1 and Complementary Reimagined 5.8.1. The report is still open and contains no maintainer diagnosis or resolution in the inspected issue page. It is a single-user report on a different GPU, without logs, so it is a test warning rather than proof of a general Iris defect.
+
+Test consequence: keep shadow-role validation independent from the ordinary terrain/block G-buffer path. First establish a vanilla Iris + shaderpack shadow baseline for the exact target artifact and pack, then test Flywheel block entities/contraptions. A failure in the shaderpack baseline must not be misattributed to RenderCore's Flywheel bridge, and a passing opaque G-buffer fixture must not be presented as evidence that the shadow path works.
