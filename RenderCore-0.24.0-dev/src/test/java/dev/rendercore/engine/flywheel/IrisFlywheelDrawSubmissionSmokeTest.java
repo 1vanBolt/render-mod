@@ -15,6 +15,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         verifyUnavailableProgramIsSkipped(material);
         verifyInvalidatedAfterBindIsSkipped(material);
         verifyClearRunsAfterCallbackFailure(material);
+        verifyDrawFailureRemainsPrimaryWhenClearFails(material);
         verifyInvalidOffsetsAreRejected(material);
     }
 
@@ -85,6 +86,41 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
                 "program clear must run after draw failure: " + events);
     }
 
+    private static void verifyDrawFailureRemainsPrimaryWhenClearFails(Object material) {
+        List<String> events = new ArrayList<>();
+        IllegalStateException drawFailure = new IllegalStateException("draw failed");
+        IllegalArgumentException clearFailure = new IllegalArgumentException("clear failed");
+        RecordingProgram program = new RecordingProgram(events, true) {
+            @Override
+            public void clear() {
+                events.add("clear");
+                throw clearFailure;
+            }
+        };
+
+        RuntimeException observed = null;
+        try {
+            IrisFlywheelDrawSubmission.submit(
+                    program, material, 1, 0, false,
+                    () -> events.add("environment"),
+                    () -> events.add("material"),
+                    () -> events.add("sampler"),
+                    () -> {
+                        events.add("draw");
+                        throw drawFailure;
+                    });
+        } catch (RuntimeException exception) {
+            observed = exception;
+        }
+
+        require(observed == drawFailure, "draw failure must remain primary");
+        require(observed.getSuppressed().length == 1
+                        && observed.getSuppressed()[0] == clearFailure,
+                "clear failure must be retained as suppressed");
+        require(events.get(events.size() - 1).equals("clear"),
+                "clear must still be attempted after draw failure");
+    }
+
     private static void verifyInvalidOffsetsAreRejected(Object material) {
         RecordingProgram program = new RecordingProgram(new ArrayList<>(), true);
         try {
@@ -92,12 +128,12 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
                     () -> { }, () -> { }, () -> { }, () -> { });
             throw new AssertionError("negative base vertex must be rejected");
         } catch (IllegalArgumentException expected) {
-            require(program.events.equals(List.of("clear")),
-                    "wrapper must clear when per-draw setup rejects offsets: " + program.events);
+            require(program.events.isEmpty(),
+                    "wrapper must not clear Iris when validation fails before bind: " + program.events);
         }
     }
 
-    private static final class RecordingProgram implements IrisFlywheelDrawSubmission.Program<Object> {
+    private static class RecordingProgram implements IrisFlywheelDrawSubmission.Program<Object> {
         private final List<String> events;
         private boolean available;
         private final boolean invalidateOnBind;

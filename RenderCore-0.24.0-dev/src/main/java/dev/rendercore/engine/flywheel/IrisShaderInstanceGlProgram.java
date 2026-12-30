@@ -77,7 +77,7 @@ public final class IrisShaderInstanceGlProgram extends GlProgram implements Iris
     /** Mirrors Minecraft's ShaderInstance.clear() without transferring ownership. */
     public void clear() {
         if (!isInvalid()) {
-            shaderInstance.clear();
+            IrisFramebufferStateGuard.runPreservingFramebuffer(shaderInstance::clear);
         }
         pendingMaterial = null;
         pendingBaseVertex = 0;

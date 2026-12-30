@@ -44,10 +44,11 @@ public final class IrisFlywheelDrawSubmission {
             return false;
         }
 
-        boolean preparationAttempted = false;
+        boolean bindAttempted = false;
+        Throwable primaryFailure = null;
         try {
-            preparationAttempted = true;
             program.setAdditionUniform(material, baseVertex, baseInstance, shadowPass);
+            bindAttempted = true;
             program.bind();
             if (!program.isAvailable()) {
                 return false;
@@ -58,9 +59,21 @@ public final class IrisFlywheelDrawSubmission {
             instanceSamplerSetup.run();
             draw.run();
             return true;
+        } catch (RuntimeException | Error failure) {
+            primaryFailure = failure;
+            throw failure;
         } finally {
-            if (preparationAttempted) {
-                program.clear();
+            if (bindAttempted) {
+                try {
+                    program.clear();
+                } catch (RuntimeException | Error cleanupFailure) {
+                    if (primaryFailure == null) {
+                        throw cleanupFailure;
+                    }
+                    if (primaryFailure != cleanupFailure) {
+                        primaryFailure.addSuppressed(cleanupFailure);
+                    }
+                }
             }
         }
     }
