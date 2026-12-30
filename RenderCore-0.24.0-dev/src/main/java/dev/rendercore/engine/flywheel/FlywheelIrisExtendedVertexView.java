@@ -25,8 +25,8 @@ public final class FlywheelIrisExtendedVertexView extends AbstractVertexView imp
      */
     @Override
     public void vertexCount(int vertexCount) {
-        super.vertexCount(vertexCount);
         FlywheelIrisExtendedVertexDefaults.initialize(ptr, vertexCount);
+        super.vertexCount(vertexCount);
     }
 
     @Override public float x(int i) { return MemoryUtil.memGetFloat(ptr + (long) i * STRIDE); }
