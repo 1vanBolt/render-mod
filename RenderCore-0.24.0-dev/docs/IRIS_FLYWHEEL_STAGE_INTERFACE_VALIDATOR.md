@@ -42,6 +42,10 @@ This is deliberately narrower than GLSL. Shaderpacks using unsupported construct
 
 Geometry and tessellation stages are not part of this validator. Initial Tier 1 must reject programs containing them unless a separate stage-chain validator is implemented.
 
+## CI branch note
+
+The stacked ColorModulator parent branch is included in the RenderCore pull-request build filter so this integration PR receives the same CI validation as its parent.
+
 ## Current status
 
 The utility and smoke tests are present, but no production caller is wired. It does not open the fragment gate, register a backend, enable DrawManager submission, or claim runtime Iris/MakeUp compatibility.
