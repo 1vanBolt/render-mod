@@ -84,6 +84,10 @@ public final class FlywheelVertexExtendedAttributeRewriter {
                     if (matchingMembers.isEmpty()) {
                         return;
                     }
+                    if (matchingMembers.size() != declaration.getMembers().size()) {
+                        throw new IllegalArgumentException(
+                                "extended attributes cannot share a declaration with unrelated variables");
+                    }
 
                     if (!(declaration.getType().getTypeSpecifier()
                             instanceof BuiltinNumericTypeSpecifier numericType)) {
