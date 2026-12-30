@@ -24,7 +24,7 @@ public final class IrisFlywheelSamplerReservations {
 
     private static final String INSTANCES = "_flw_instances";
     private static final String BASE_VERTEX = "_flw_baseVertex";
-    private static final String PACKED_MATERIAL = "_flw_packedMaterial";
+    private static final String BASE_INSTANCE = "_flw_baseInstance";
     private static final String LIGHT_LUT = "_flw_lightLut";
     private static final String LIGHT_SECTIONS = "_flw_lightSections";
 
@@ -46,16 +46,16 @@ public final class IrisFlywheelSamplerReservations {
         Objects.requireNonNull(irisReservedUnits, "irisReservedUnits");
         boolean instances = uniforms.has(INSTANCES);
         boolean baseVertex = uniforms.has(BASE_VERTEX);
-        boolean packedMaterial = uniforms.has(PACKED_MATERIAL);
+        boolean baseInstance = uniforms.has(BASE_INSTANCE);
 
-        boolean hasAnySignature = instances || baseVertex || packedMaterial;
+        boolean hasAnySignature = instances || baseVertex || baseInstance;
         if (!hasAnySignature) {
             return Plan.notFlywheel(irisReservedUnits);
         }
 
-        if (!(instances && baseVertex && packedMaterial)) {
+        if (!(instances && baseVertex && baseInstance)) {
             return Plan.rejected(irisReservedUnits,
-                    "incomplete Flywheel instancing signature: expected _flw_instances, _flw_baseVertex and _flw_packedMaterial");
+                    "incomplete Flywheel instancing signature: expected _flw_instances, _flw_baseVertex and _flw_baseInstance");
         }
 
         LinkedHashSet<Integer> reserved = new LinkedHashSet<>(irisReservedUnits);
