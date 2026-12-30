@@ -10,7 +10,9 @@ import java.util.Objects;
  * Iris' extended fields are reordered and encoded for Flywheel's extended
  * attribute: mid-UV, tangent, mid-block, then mc_Entity.</p>
  *
- * <p>Tangent packing mirrors Iris' float arithmetic, including its truncation behavior.\n * Mid-block packing follows IrisFLW's byte-lane transform. No allocation is performed.\n * Absolute ByteBuffer access leaves positions
+ * <p>Tangent packing mirrors Iris' float arithmetic, including its truncation
+ * behavior. Mid-block packing follows IrisFLW's byte-lane transform. No
+ * allocation is performed. Absolute ByteBuffer access leaves positions
  * unchanged. This implementation is limited to the verified Iris TERRAIN /
  * Flywheel EXT_LAYOUT contract.</p>
  */
@@ -33,10 +35,12 @@ public final class FlywheelIrisVertexRepacker {
 
     /**
      * Repackages {@code vertexCount} vertices. Offsets are absolute byte offsets
-     * within each buffer; buffer positions are not modified. The source and destination\n     * storage must not overlap (including overlapping slices/duplicates). Only identical\n     * buffer objects can be detected and rejected by this method.
+     * within each buffer; buffer positions are not modified. The source and destination
+     * storage must not overlap (including overlapping slices/duplicates). Only identical
+     * buffer objects can be detected and rejected by this method.
      *
      * @throws IllegalArgumentException for negative offsets/count, insufficient
-     *                                  remaining bytes, or identical buffers
+     *                                  bytes before either buffer limit, or identical buffers
      * @throws java.nio.ReadOnlyBufferException if destination is read-only
      */
     public static void repack(ByteBuffer source, int sourceOffset,
