@@ -4,7 +4,6 @@ import dev.engine_room.flywheel.backend.compile.core.ProgramLinker;
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 import dev.engine_room.flywheel.backend.gl.shader.GlShader;
 import dev.engine_room.flywheel.backend.gl.shader.ShaderType;
-import net.minecraft.client.renderer.ShaderInstance;
 
 import java.util.List;
 import java.util.Objects;
@@ -44,7 +43,7 @@ public final class IrisIntermediateProgramLinker extends ProgramLinker {
             throw new IllegalStateException("Iris linker requires exactly one vertex and one fragment stage");
         }
 
-        Optional<ShaderInstance> shader = factory.create(
+        Optional<IrisShaderInstanceGlProgram> shader = factory.create(
                 new IntermediateProgramSources(vertex.name(), vertex.source(), fragment.name(), fragment.source()));
         if (shader.isEmpty()) {
             return IrisUnavailableGlProgram.INSTANCE;
@@ -53,12 +52,12 @@ public final class IrisIntermediateProgramLinker extends ProgramLinker {
         // glLinkProgram(). Iris has already compiled/linked the ShaderInstance,
         // using IrisVertexFormats and its own output directives, so replaying the
         // callback here would be too late and could mutate the wrong GL program.
-        return new IrisShaderInstanceGlProgram(shader.get());
+        return shader.get();
     }
 
     @FunctionalInterface
     public interface ShaderInstanceFactory {
-        Optional<ShaderInstance> create(IntermediateProgramSources sources);
+        Optional<IrisShaderInstanceGlProgram> create(IntermediateProgramSources sources);
     }
 
     public record IntermediateProgramSources(
