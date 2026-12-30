@@ -95,3 +95,12 @@ The 52-byte mesh path is already implemented behind `FlywheelIrisMeshAbiGate`; i
 This is still not an active backend. The shared gate remains false until an Iris-aware DrawManager explicitly enables the format before creating its MeshPool. Do not enable the flag manually or independently of backend lifecycle.
 
 The byte-level repacker smoke test validates field movement and quantization. The extended-view smoke test additionally validates neutral defaults and Flywheel's same-class full-record copy path. Neither replaces a runtime test with Create/Aeronautics meshes under Iris and MakeUp.
+
+
+## Fragment-stage blocker: fail closed
+
+The intermediate linker receives both Flywheel vertex and fragment sources, but the current `IrisIntermediateShaderInstanceFactory` only composes the adapted Flywheel vertex stage with Iris' shaderpack fragment. It does **not** yet integrate Flywheel's material fragment shader, light shader, fog shader, cutout predicate, or the Flywheel output contract.
+
+Using the Iris shaderpack fragment unchanged would silently discard Flywheel material semantics. Therefore `IrisFlywheelFragmentStageGate` currently rejects every non-empty Flywheel fragment source with `FRAGMENT_COMPOSITION_NOT_IMPLEMENTED`. This intentionally keeps shader creation unavailable until the fragment composition pipeline exists and is tested.
+
+This is a correctness gate, not a temporary user-facing limitation to work around. Do not remove it merely to make the backend report as supported. The next compiler task must compose Flywheel's fragment pipeline with Iris directives, render targets, and shaderpack-specific output behavior before enabling DrawManager registration.

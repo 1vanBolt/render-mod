@@ -14,6 +14,7 @@ on:
       - agent/flywheel-iris-intermediate-linker
       - agent/flywheel-iris-meshpool-default-attributes
       - agent/iris-flywheel-draw-submission-guard
+      - agent/iris-flywheel-fragment-stage-gate
       - agent/iris-flywheel-draw-uniforms
     paths:
       - "RenderCore-0.24.0-dev/**"
