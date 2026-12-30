@@ -2,6 +2,8 @@ package dev.rendercore.engine.flywheel;
 
 import java.nio.ByteBuffer;
 
+import org.lwjgl.system.MemoryUtil;
+
 /** Byte-level contract test for the Iris TERRAIN -> Flywheel extended vertex repacker. */
 public final class FlywheelIrisVertexRepackerSmokeTest {
     private FlywheelIrisVertexRepackerSmokeTest() {
@@ -66,12 +68,37 @@ public final class FlywheelIrisVertexRepackerSmokeTest {
         verifyAllTangentByteValues();
         verifyAllMidBlockByteValues();
 
+        verifyNativeMemoryEntryPoint(source, src, destination, dst);
+
         expectFailure(() -> FlywheelIrisVertexRepacker.repack(
                 source, 0, destination, 0, -1), "negative count must fail");
         expectFailure(() -> FlywheelIrisVertexRepacker.repack(
                 source, source.limit(), destination, 0, 1), "out-of-range source must fail");
         expectFailure(() -> FlywheelIrisVertexRepacker.repack(
                 source, 0, source, 0, 1), "in-place repacking must fail");
+    }
+
+    private static void verifyNativeMemoryEntryPoint(ByteBuffer source,
+                                                     int sourceOffset,
+                                                     ByteBuffer expectedDestination,
+                                                     int expectedOffset) {
+        ByteBuffer nativeSource = ByteBuffer.allocateDirect(FlywheelIrisVertexRepacker.STRIDE);
+        ByteBuffer nativeDestination = ByteBuffer.allocateDirect(FlywheelIrisVertexRepacker.STRIDE);
+        for (int i = 0; i < FlywheelIrisVertexRepacker.STRIDE; i++) {
+            nativeSource.put(i, source.get(sourceOffset + i));
+        }
+
+        FlywheelIrisVertexRepacker.repackNative(
+                nativeSource, MemoryUtil.memAddress(nativeDestination), 1);
+        for (int i = 0; i < FlywheelIrisVertexRepacker.STRIDE; i++) {
+            require(nativeDestination.get(i) == expectedDestination.get(expectedOffset + i),
+                    "native repacker output differs at byte " + i);
+        }
+
+        expectFailure(() -> FlywheelIrisVertexRepacker.repackNative(
+                ByteBuffer.allocate(FlywheelIrisVertexRepacker.STRIDE),
+                MemoryUtil.memAddress(nativeDestination), 1),
+                "heap source must fail closed");
     }
 
     private static void verifyAllTangentByteValues() {
