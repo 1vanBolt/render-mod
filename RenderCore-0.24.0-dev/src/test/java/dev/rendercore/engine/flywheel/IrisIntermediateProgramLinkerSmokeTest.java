@@ -29,6 +29,10 @@ public final class IrisIntermediateProgramLinkerSmokeTest {
         });
         require(rejected == IrisUnavailableGlProgram.INSTANCE,
                 "Iris rejection must return the no-op sentinel, not a standalone GL program");
+        rejected.bind();
+        rejected.setUniformBlockBinding("unused", 0);
+        rejected.setSamplerBinding("unused", 0);
+        rejected.delete();
 
         var sources = observed.get();
         require(sources != null, "shader factory was not invoked");
