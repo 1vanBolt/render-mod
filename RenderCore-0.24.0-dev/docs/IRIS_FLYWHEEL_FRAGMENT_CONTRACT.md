@@ -348,7 +348,7 @@ The source audit identifies a narrower route than globally reserving every Flywh
 
 A targeted Mixin implementation can therefore use two small interception points:
 
-1. At the `ProgramSamplers.builder(program, reservedUnits)` call inside `ExtendedShader`, inspect the already-linked GL program's active uniforms. If the Flywheel instancing signature is present (`_flw_instances`, `_flw_baseVertex`, and `_flw_baseInstance`), copy the Iris reserved set and add T4. Add T5 and/or T6 only when the corresponding `_flw_lightLut` / `_flw_lightSections` samplerBuffer uniform is active.
+1. At the `ProgramSamplers.builder(program, reservedUnits)` call inside `ExtendedShader`, inspect the already-linked GL program's active uniforms. If the stable Flywheel instancing signature is present (`_flw_instances` and `_flw_baseInstance`), copy the Iris reserved set and add T4. Do not require `_flw_baseVertex`: some Flywheel vertex templates can optimize that uniform out while still using the instance buffer. Add T5 and/or T6 only when the corresponding `_flw_lightLut` / `_flw_lightSections` samplerBuffer uniform is active.
 2. At `ProgramSamplers.Builder.build()`, call `addExternalSampler(4, "_flw_instances")` and add T5/T6 external uniform assignments only for active `_flw_lightLut` / `_flw_lightSections` uniforms. Reserve each of those units before Iris allocates shaderpack samplers.
 
 This keeps Iris' normal dynamic allocator intact and prevents collisions with shaderpack colortex/depth/shadow/custom/DH samplers. It also avoids consuming T4-T6 for non-Flywheel programs. The registration must occur before `build()`, not after the program has been applied.
