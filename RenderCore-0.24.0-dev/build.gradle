@@ -241,3 +241,14 @@ tasks.register('flywheelVertexTemplateMergerSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('flywheelVertexTemplateMergerSmokeTest')
 }
+
+
+tasks.register('flywheelVertexExtendedAttributeRewriterSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelVertexExtendedAttributeRewriterSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelVertexExtendedAttributeRewriterSmokeTest')
+}
