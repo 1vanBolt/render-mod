@@ -19,6 +19,8 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         verifyClearRunsAfterCallbackFailure(material);
         verifyCleanupFailureIsSuppressedOnPrimaryFailure(material);
         verifyCleanupFailurePropagatesWithoutPrimaryFailure(material);
+        verifySelfSuppressionDoesNotMaskMaterialFailure(material);
+        verifySelfSuppressionDoesNotMaskDrawFailure(material);
         verifyInvalidOffsetsAreRejected(material);
     }
 
@@ -182,6 +184,50 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         }
         require(events.get(events.size() - 1).equals("clear"),
                 "cleanup must be attempted after successful draw: " + events);
+    }
+
+    private static void verifySelfSuppressionDoesNotMaskMaterialFailure(Object material) {
+        List<String> events = new ArrayList<>();
+        RuntimeException sharedFailure = new IllegalStateException("shared material/restore failure");
+        RecordingProgram program = new RecordingProgram(events, true);
+        try {
+            IrisFlywheelDrawSubmission.submit(
+                    program, material, 1, 1, false,
+                    () -> events.add("environment"),
+                    () -> { events.add("material"); throw sharedFailure; },
+                    () -> { events.add("restore-shaderpack-state"); throw sharedFailure; },
+                    () -> events.add("sampler"),
+                    () -> events.add("draw"));
+            throw new AssertionError("material failure must propagate");
+        } catch (IllegalStateException expected) {
+            require(expected == sharedFailure, "self-suppression must not replace the material exception");
+            require(expected.getSuppressed().length == 0,
+                    "same exception object must not be added as its own suppressed exception");
+        }
+        require(events.get(events.size() - 1).equals("clear"),
+                "Iris cleanup must still run after self-suppression case");
+    }
+
+    private static void verifySelfSuppressionDoesNotMaskDrawFailure(Object material) {
+        List<String> events = new ArrayList<>();
+        RuntimeException sharedFailure = new IllegalStateException("shared draw/cleanup failure");
+        RecordingProgram program = new RecordingProgram(events, true, false, sharedFailure);
+        try {
+            IrisFlywheelDrawSubmission.submit(
+                    program, material, 1, 1, false,
+                    () -> events.add("environment"),
+                    () -> events.add("material"),
+                    () -> events.add("restore-shaderpack-state"),
+                    () -> events.add("sampler"),
+                    () -> { events.add("draw"); throw sharedFailure; });
+            throw new AssertionError("draw failure must propagate");
+        } catch (IllegalStateException expected) {
+            require(expected == sharedFailure, "self-suppression must not replace the draw exception");
+            require(expected.getSuppressed().length == 0,
+                    "same exception object must not be added as its own suppressed exception");
+        }
+        require(events.get(events.size() - 1).equals("clear"),
+                "Iris cleanup must still run after draw/cleanup self-suppression case");
     }
 
     private static void verifyInvalidOffsetsAreRejected(Object material) {
