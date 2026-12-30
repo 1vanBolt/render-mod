@@ -22,7 +22,8 @@ public final class IrisFlywheelPostTransformColorAdapter {
         MISSING_FLYWHEEL_VERTEX_COLOR_OUTPUT,
         DUPLICATE_FLYWHEEL_VERTEX_COLOR_OUTPUT,
         DUPLICATE_IRIS_COLOR_INPUT,
-        IRIS_COLOR_REFERENCE_WITHOUT_INPUT
+        IRIS_COLOR_REFERENCE_WITHOUT_INPUT,
+        MISSING_COLOR_MODULATOR
     }
 
     public record Result(String source, Failure failure, String detail) {
@@ -73,17 +74,23 @@ public final class IrisFlywheelPostTransformColorAdapter {
         String rewritten = GlslSourceTools.replaceIdentifiers(
                 withoutIrisInput, Map.of("iris_Color", "flw_vertexColor"));
 
-        if (hasIdentifier(GlslSourceTools.tokenize(rewritten), "iris_Color")) {
+        List<GlslSourceTools.Token> rewrittenTokens = GlslSourceTools.tokenize(rewritten);
+        if (hasIdentifier(rewrittenTokens, "iris_Color")) {
             return rejected(transformedVertexSource, Failure.IRIS_COLOR_REFERENCE_WITHOUT_INPUT,
                     "not all Iris color references were rebound");
+        }
+        if (!hasIdentifier(rewrittenTokens, "iris_ColorModulator")) {
+            return rejected(transformedVertexSource, Failure.MISSING_COLOR_MODULATOR,
+                    "Iris ColorModulator was not preserved after color input rebinding");
         }
         return accepted(rewritten);
     }
 
-    public static boolean hasFlywheelColorOutput(String preTransformVertexSource) {
+    public static boolean hasFlywheelVertexAbi(String preTransformVertexSource) {
         if (preTransformVertexSource == null) return false;
-        return findGlobalDeclarations(GlslSourceTools.tokenize(preTransformVertexSource),
-                "out", "vec4", "flw_vertexColor").size() == 1;
+        List<GlslSourceTools.Token> tokens = GlslSourceTools.tokenize(preTransformVertexSource);
+        return !findGlobalDeclarations(tokens, "out", "vec4", "flw_vertexPos").isEmpty()
+                || !findGlobalDeclarations(tokens, "out", "vec4", "flw_vertexColor").isEmpty();
     }
 
     private static List<Declaration> findGlobalDeclarations(List<GlslSourceTools.Token> tokens,
