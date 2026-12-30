@@ -140,7 +140,7 @@ public final class IrisFlywheelTier1Eligibility {
             failures.add(ProgramFailure.RELEASE_SOURCE_NOT_ATTESTED);
         }
         if (attestation == null || !attestation.instanceLayoutAttested()
-                || !descriptor.instanceVertexShader().equals(attestation.instanceVertexShader())) {
+                || !java.util.Objects.equals(descriptor.instanceVertexShader(), attestation.instanceVertexShader())) {
             failures.add(ProgramFailure.INSTANCE_LAYOUT_NOT_ATTESTED);
         }
         return new ProgramResult(failures);
