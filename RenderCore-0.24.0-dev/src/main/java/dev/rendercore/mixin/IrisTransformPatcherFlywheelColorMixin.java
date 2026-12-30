@@ -44,7 +44,8 @@ public abstract class IrisTransformPatcherFlywheelColorMixin {
             throw new IllegalStateException("Iris omitted the transformed vertex stage for a Flywheel program");
         }
 
-        boolean useLightLut = IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(originalVertex);
+        boolean useLightLut = IrisFlywheelPostTransformColorAdapter.hasIdentifier(
+                originalVertex, "rendercore_flywheel_light_lut_enabled");
         Result adapted = IrisFlywheelPostTransformColorAdapter.adapt(transformedVertex, useLightLut);
         if (!adapted.accepted()) {
             throw new IllegalStateException("Iris/Flywheel ColorModulator bridge rejected "
