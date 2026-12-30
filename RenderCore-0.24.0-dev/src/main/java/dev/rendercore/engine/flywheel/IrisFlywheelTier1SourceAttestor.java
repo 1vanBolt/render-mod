@@ -56,10 +56,12 @@ public final class IrisFlywheelTier1SourceAttestor {
     public static final class Result {
         private final Set<Failure> failures;
         private final Set<String> verifiedResources;
+        private final String instanceVertexShader;
 
-        private Result(Set<Failure> failures, Set<String> verifiedResources) {
+        private Result(Set<Failure> failures, Set<String> verifiedResources, String instanceVertexShader) {
             this.failures = Set.copyOf(failures);
             this.verifiedResources = Set.copyOf(verifiedResources);
+            this.instanceVertexShader = instanceVertexShader;
         }
 
         public Set<Failure> failures() {
@@ -68,6 +70,10 @@ public final class IrisFlywheelTier1SourceAttestor {
 
         public Set<String> verifiedResources() {
             return verifiedResources;
+        }
+
+        public String instanceVertexShader() {
+            return instanceVertexShader;
         }
 
         public boolean sourceAttested() {
@@ -96,7 +102,7 @@ public final class IrisFlywheelTier1SourceAttestor {
         InstanceContract instance = INSTANCE_CONTRACTS.get(instanceVertexShader);
         if (instance == null) {
             failures.add(Failure.UNSUPPORTED_INSTANCE_SHADER);
-            return new Result(failures, verified);
+            return new Result(failures, verified, instanceVertexShader);
         }
 
         for (Map.Entry<String, String> expected : COMMON_SOURCE_SHA256.entrySet()) {
@@ -107,7 +113,7 @@ public final class IrisFlywheelTier1SourceAttestor {
         if (!instance.layoutSignature().equals(instanceLayoutSignature)) {
             failures.add(Failure.INSTANCE_LAYOUT_MISMATCH);
         }
-        return new Result(failures, verified);
+        return new Result(failures, verified, instanceVertexShader);
     }
 
     public static Set<String> requiredResourceIds(String instanceVertexShader) {
