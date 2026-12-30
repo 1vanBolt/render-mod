@@ -7,10 +7,11 @@ import java.util.Objects;
  * Composes the isolated AST passes into one fail-closed Flywheel/Iris vertex
  * source transformation.
  *
- * <p>This is a pure source adapter. It does not invoke Iris/JCPP preprocessing,
- * compile or link GLSL, create an Iris ShaderInstance, bind GL state, or register
- * a Flywheel backend. Both inputs must already be preprocessed for the active
- * shaderpack and Flywheel program.</p>
+ * <p>This is a pure source adapter. The Iris input must be JCPP-expanded but still
+ * pre-Iris-TransformPatcher, with legacy built-ins intact. The Flywheel template
+ * must be preprocessed for the active program. This class does not invoke Iris/JCPP
+ * preprocessing, compile or link GLSL, create an Iris ShaderInstance, bind GL state,
+ * or register a Flywheel backend.</p>
  */
 public final class FlywheelIrisVertexSourcePipeline {
     private FlywheelIrisVertexSourcePipeline() {
@@ -49,6 +50,13 @@ public final class FlywheelIrisVertexSourcePipeline {
         Objects.requireNonNull(irisVertexSource, "irisVertexSource");
         Objects.requireNonNull(preprocessedFlywheelTemplate, "preprocessedFlywheelTemplate");
         Objects.requireNonNull(options, "options");
+
+        IrisFlywheelVertexSourceBoundary.Result boundary =
+                IrisFlywheelVertexSourceBoundary.inspect(irisVertexSource);
+        if (!boundary.accepted()) {
+            throw new IllegalArgumentException("Iris/Flywheel vertex source boundary rejected "
+                    + boundary.failure() + (boundary.identifier() == null ? "" : ": " + boundary.identifier()));
+        }
 
         FlywheelVertexExtendedAttributeRewriter.Result extended =
                 FlywheelVertexExtendedAttributeRewriter.rewrite(irisVertexSource);

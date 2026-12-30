@@ -36,6 +36,27 @@ public final class FlywheelVertexBuiltinRewriterSmokeTest {
                 "missing #version must fail closed");
         expectFailure(() -> FlywheelVertexBuiltinRewriter.rewriteReferences(
                 source, Map.of()), "empty replacement map must fail closed");
+
+        String contextual = """
+                #version 400 compatibility
+                void main() {
+                    vec4 lightA = gl_MultiTexCoord1;
+                    vec4 lightB = gl_MultiTexCoord2;
+                    vec4 color = gl_Color;
+                    gl_Position = lightA + lightB + color;
+                }
+                """;
+        String world = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(contextual, false, true);
+        require(!world.contains("gl_MultiTexCoord1") && !world.contains("gl_MultiTexCoord2"),
+                "world light coordinate aliases must both be rewritten");
+        require(world.contains("flw_vertexColor * vec4(_flw_ao"),
+                "world light-LUT color mapping should retain the AO expression at the low-level rewriter");
+
+        String shadow = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(contextual, true, true);
+        require(shadow.contains("gl_MultiTexCoord1") && shadow.contains("gl_MultiTexCoord2"),
+                "shadow path must preserve both secondary coordinate aliases");
+        require(shadow.contains("flw_vertexColor") && !shadow.contains("_flw_ao"),
+                "shadow color mapping must not apply the world light-LUT AO multiplier");
     }
 
     private static void expectFailure(Runnable action, String message) {

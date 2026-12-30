@@ -18,8 +18,9 @@ import java.util.regex.Pattern;
 /**
  * AST-backed rewriting of legacy vertex built-ins used by Flywheel's vertex template.
  *
- * <p>Inputs must already be Iris/JCPP-preprocessed. This class only rewrites
- * expressions; it does not inject the Flywheel template, remap extended terrain
+ * <p>Input must be JCPP-expanded but pre-Iris-TransformPatcher, with legacy
+ * built-ins intact. This class only rewrites expressions; it does not inject the Flywheel template,
+ * remap extended terrain
  * attributes, propagate tangent/UV mutations, or compile/link a program.</p>
  */
 public final class FlywheelVertexBuiltinRewriter {
@@ -58,6 +59,9 @@ public final class FlywheelVertexBuiltinRewriter {
                 : "flw_vertexColor");
         if (!shadowPass) {
             replacements.put("gl_MultiTexCoord1", "vec4(flw_vertexLight * 256.0, 0.0, 1.0)");
+            // Iris aliases gl_MultiTexCoord2 to gl_MultiTexCoord1. Rewrite both
+            // before Iris transforms the source so both observe effective Flywheel light.
+            replacements.put("gl_MultiTexCoord2", "vec4(flw_vertexLight * 256.0, 0.0, 1.0)");
         }
         return transform(source, replacements, true);
     }

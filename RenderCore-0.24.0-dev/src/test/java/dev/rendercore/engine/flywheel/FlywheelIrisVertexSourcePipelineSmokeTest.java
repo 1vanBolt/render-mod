@@ -16,10 +16,10 @@ public final class FlywheelIrisVertexSourcePipelineSmokeTest {
                     vec4 position = gl_Vertex;
                     vec4 baseUv = gl_MultiTexCoord0;
                     vec4 lightUv = gl_MultiTexCoord1;
+                    vec4 lightUvAlias = gl_MultiTexCoord2;
                     vec3 normal = gl_Normal;
-                    vec4 color = gl_Color;
                     gl_Position = position + baseUv + lightUv + vec4(normal, 0.0)
-                            + color + at_tangent + vec4(at_midBlock, 0.0)
+                            + lightUvAlias + at_tangent + vec4(at_midBlock, 0.0)
                             + vec4(mc_Entity, 0.0, 0.0) + vec4(mc_midTexCoord, 0.0, 0.0);
                 }
                 """;
@@ -72,6 +72,8 @@ public final class FlywheelIrisVertexSourcePipelineSmokeTest {
                 "Iris mc_Entity was not adapted");
         require(composed.contains("flw_vertexLight"),
                 "world light UV builtin was not adapted");
+        require(!composed.contains("gl_MultiTexCoord2"),
+                "world MultiTexCoord2 alias must use effective Flywheel instance light");
         require(composed.contains("layout(location = 5) in vec4 _flw_aExtended;"),
                 "extended input was not converted to a float attribute");
         require(composed.contains("floatBitsToInt(_flw_aExtended.z)"),
@@ -80,8 +82,8 @@ public final class FlywheelIrisVertexSourcePipelineSmokeTest {
                 "packed mid-block was not recovered from float bits");
         require(!composed.contains("intBitsToFloat(_flw_aExtended.xy)"),
                 "mid-UV should be consumed directly as float");
-        require(compact(composed).contains("flw_vertexColor*vec4(_flw_ao"),
-                "world light-LUT color modulation was not applied");
+        require(!composed.contains("gl_Color"),
+                "color modulation source must not enter the composed path");
         require(!composed.contains("in vec4 at_tangent"),
                 "original Iris extended attribute declaration remains");
         require(result.originalExtendedDimensions().get("at_tangent") == 4,
@@ -93,14 +95,31 @@ public final class FlywheelIrisVertexSourcePipelineSmokeTest {
                 FlywheelIrisVertexSourcePipeline.compose(
                         iris, flywheel,
                         new FlywheelIrisVertexSourcePipeline.Options(true, true));
-        require(shadow.source().contains("gl_MultiTexCoord1"),
-                "shadow path must preserve the shaderpack's secondary texture coordinate");
+        require(shadow.source().contains("gl_MultiTexCoord1")
+                        && shadow.source().contains("gl_MultiTexCoord2"),
+                "shadow path must preserve both shaderpack secondary texture coordinates");
         require(!compact(shadow.source()).contains("flw_vertexColor*vec4(_flw_ao"),
                 "shadow path must not use the light-LUT AO multiplier");
 
         expectFailure(() -> FlywheelIrisVertexSourcePipeline.compose(
                 iris, "void main() {}", new FlywheelIrisVertexSourcePipeline.Options(false, false)),
                 "unpreprocessed/malformed Flywheel source must fail closed");
+
+        String colorSource = """
+                #version 400 compatibility
+                void main() {
+                    vec4 color = gl_Color;
+                    gl_Position = gl_Vertex + color;
+                }
+                """;
+        expectFailure(() -> FlywheelIrisVertexSourcePipeline.compose(
+                colorSource, flywheel, new FlywheelIrisVertexSourcePipeline.Options(false, true)),
+                "gl_Color source must be rejected until Iris ColorModulator is preserved");
+
+        String alreadyTransformed = iris.replace("gl_MultiTexCoord0", "iris_UV0");
+        expectFailure(() -> FlywheelIrisVertexSourcePipeline.compose(
+                alreadyTransformed, flywheel, new FlywheelIrisVertexSourcePipeline.Options(false, true)),
+                "already Iris-transformed source must be rejected");
     }
 
     private static String compact(String source) {
