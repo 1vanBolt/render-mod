@@ -13,6 +13,9 @@ import dev.engine_room.flywheel.api.layout.ValueRepr;
 import dev.engine_room.flywheel.api.layout.VectorElementType;
 import dev.engine_room.flywheel.api.material.Material;
 import dev.engine_room.flywheel.backend.compile.PipelineCompiler.PipelineProgramKey;
+import dev.engine_room.flywheel.backend.glsl.ShaderSources;
+import dev.engine_room.flywheel.backend.glsl.SourceFile;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
 
 import java.util.Locale;
@@ -35,6 +38,31 @@ public final class IrisFlywheelTier1DescriptorAdapter {
         public static BridgeCapabilities unavailable() {
             return new BridgeCapabilities(false, false);
         }
+    }
+
+    /**
+     * Resolve source bytes through Flywheel's actual ResourceManager-backed source cache.
+     * This observes active resource-pack overrides and fails closed when any required
+     * source cannot be loaded.
+     */
+    public static IrisFlywheelTier1Eligibility.ProgramDescriptor program(
+            PipelineProgramKey key, ShaderSources sources) {
+        if (key == null) return null;
+        if (sources == null || key.instanceType() == null || key.instanceType().vertexShader() == null) {
+            return program(key, Map.of());
+        }
+
+        String instanceShader = key.instanceType().vertexShader().toString();
+        Map<String, String> resolved = new java.util.HashMap<>();
+        for (String resourceId : IrisFlywheelTier1SourceAttestor.requiredResourceIds(instanceShader)) {
+            try {
+                SourceFile source = sources.get(ResourceLocation.parse(resourceId));
+                resolved.put(resourceId, source.source.raw);
+            } catch (RuntimeException missingOrInvalidSource) {
+                // Missing/overridden source is represented as an absent attestation entry.
+            }
+        }
+        return program(key, resolved);
     }
 
     public static IrisFlywheelTier1Eligibility.ProgramDescriptor program(
