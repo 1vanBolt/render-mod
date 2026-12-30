@@ -1,7 +1,6 @@
 package dev.rendercore.engine.flywheel;
 
 import dev.engine_room.flywheel.api.layout.FloatRepr;
-import dev.engine_room.flywheel.api.layout.IntegerRepr;
 import dev.engine_room.flywheel.api.layout.Layout;
 import dev.engine_room.flywheel.api.layout.LayoutBuilder;
 import dev.engine_room.flywheel.backend.LayoutAttributes;
