@@ -309,3 +309,18 @@ Flywheel's exact `Samplers.java` at release commit `dbc2c6318e7626298948e6d75734
 | `T7`-`T9` | OIT depth range, coefficients and noise | OIT-specific; reject in Tier 1 and reserve if a later OIT integration explicitly enables them. |
 
 The first three unit numbers line up with Iris' world reservations, which is promising but not sufficient proof of semantic parity. The critical collision is the remaining fixed Flywheel units versus Iris' dynamic allocator, which starts at unit 3 and only skips its own reserved set `{0,1,2}`. The Tier 1 design must explicitly reserve the Flywheel units it actually uses before Iris builds `ProgramSamplers`; otherwise an Iris shaderpack sampler can be assigned to T4/T5/T6 and later overwritten by Flywheel. Do not globally reserve all Flywheel units without checking the active material/context and hardware unit budget.
+
+## Material render-state ordering hazard
+
+The exact Flywheel 1.0.7-48 `MaterialRenderState.setup()` performs texture setup, backface culling, polygon offset, depth-test selection, transparency/blend selection, and color/depth write-mask selection. The `setupTransparency()` branch can call `disableBlend()`, `blendFunc()`, or `blendFuncSeparate()`; `setupWriteMask()` changes both depth and color write masks.
+
+The release-aligned Iris `ExtendedShader.apply()` calls `applyBlendModes()` as part of applying the shaderpack program. The current RenderCore draw helper orders the operations as Iris `bind()` first and the Flywheel `materialSetup` callback afterwards. If that callback invokes Flywheel's full `MaterialRenderState.setup()`, Flywheel will overwrite Iris' shaderpack blend mode and may change depth/cull/write-mask state after Iris has applied its program-specific state. In a shaderpack with per-target blend overrides or multiple G-buffer attachments, a global Flywheel blend/write-mask state is not an equivalent substitute.
+
+Tier 1 must not blindly call the full Flywheel material-state routine after Iris apply. Split material setup into independently audited operations:
+
+- Texture bindings that intentionally map to Iris' reserved units 0/1/2 can be retained after verifying semantic parity.
+- Blend state must remain Iris-owned; reject material transparency modes that cannot be represented without overriding Iris' program/buffer blend directives.
+- Color/depth write masks, depth function, culling and polygon offset need an explicit pass/material policy and state restoration contract. Do not apply them just because Flywheel's standalone backend does.
+- Add a negative fixture proving that an Iris per-buffer blend directive remains active after Flywheel material setup, plus tests for color/depth masks and shadow pass state.
+
+This is a source-derived ordering hazard in the current helper contract; whether a concrete caller invokes the full `MaterialRenderState.setup()` must be checked before activation. Until then, the material setup callback must be treated as potentially destructive to Iris-owned state.
