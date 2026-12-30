@@ -8,6 +8,7 @@ public final class FlywheelVertexContextualBuiltinRewriterSmokeTest {
     public static void main(String[] args) {
         String source = """
                 #version 400 compatibility
+                #extension GL_ARB_explicit_attrib_location : enable
                 void main() {
                     gl_Position = ftransform() + gl_Vertex;
                     vec4 lightUv = gl_MultiTexCoord1;
@@ -27,6 +28,18 @@ public final class FlywheelVertexContextualBuiltinRewriterSmokeTest {
                 "legacy color must be preserved for Iris ColorModulator transformation");
         require(world.contains("rendercore_flywheel_light_lut_enabled"),
                 "light-LUT mode marker is missing");
+        int versionDirective = world.indexOf("#version");
+        int markerDirective = world.indexOf("#define rendercore_flywheel_light_lut_enabled 1");
+        int extensionDirective = world.indexOf("#extension GL_ARB_explicit_attrib_location : enable");
+        int shaderToken = world.indexOf("void main()");
+        require(markerDirective > versionDirective && markerDirective < extensionDirective
+                        && extensionDirective < shaderToken,
+                "light-LUT marker must remain a preprocessor directive before later #extension and shader tokens");
+        require(IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(world),
+                "raw marker directive must be detectable by the post-transform bridge");
+        require(!IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(
+                        "// #define rendercore_flywheel_light_lut_enabled 1\\nvoid main() {}"),
+                "comment-only marker text must not enable light-LUT AO modulation");
 
         String shadow = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(
                 source, true, true);
