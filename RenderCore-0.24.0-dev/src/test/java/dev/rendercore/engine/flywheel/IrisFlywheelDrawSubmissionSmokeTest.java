@@ -14,7 +14,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
     public static void main(String[] args) {
         Material material = (Material) Proxy.newProxyInstance(
                 Material.class.getClassLoader(), new Class<?>[]{Material.class},
-                (proxy, method, args) -> null);
+                (proxy, method, invocationArgs) -> null);
         verifySuccessfulOrder(material);
         verifyUnavailableProgramIsSkipped(material);
         verifyInvalidatedAfterBindIsSkipped(material);
