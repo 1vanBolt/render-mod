@@ -60,12 +60,12 @@ public final class IrisFlywheelStageInterfaceValidatorSmokeTest {
         expect(IrisFlywheelStageInterfaceValidator.Failure.INTEGER_VARYING_REQUIRES_FLAT,
                 """
                 #version 330
-                smooth out ivec2 value;
+                flat out ivec2 value;
                 void main() { gl_Position = vec4(0.0); }
                 """,
                 """
                 #version 330
-                smooth in ivec2 value;
+                flat in ivec2 value;
                 void main() {}
                 """);
         expect(IrisFlywheelStageInterfaceValidator.Failure.ARRAY_MISMATCH,
