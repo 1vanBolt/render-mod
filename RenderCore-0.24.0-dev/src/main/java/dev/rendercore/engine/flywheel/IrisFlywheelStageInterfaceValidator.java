@@ -240,8 +240,6 @@ public final class IrisFlywheelStageInterfaceValidator {
                     Integer number = integer(tokens.get(p + 2).text());
                     if (number == null) return Declaration.failed(Failure.UNSUPPORTED_DECLARATION,
                             null, "layout value must be an integer literal");
-                    if (number < 0) return Declaration.failed(Failure.UNSUPPORTED_DECLARATION,
-                            null, "layout location/component values must be non-negative");
                     if ("location".equals(key)) {
                         if (location != null) {
                             return Declaration.failed(Failure.DUPLICATE_LAYOUT_QUALIFIER, null,
