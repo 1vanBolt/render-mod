@@ -108,15 +108,6 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
         }
     }
 
-    private static boolean hasClassResource(ClassLoader loader, String className) {
-        String resourceName = className.replace('.', '/') + ".class";
-        try (InputStream input = loader.getResourceAsStream(resourceName)) {
-            return input != null;
-        } catch (IOException | RuntimeException | LinkageError ignored) {
-            return false;
-        }
-    }
-
     private static boolean isFlywheelExtendedMeshRuntimePresent() {
         ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
         ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
