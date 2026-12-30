@@ -310,6 +310,16 @@ tasks.named('check') {
     dependsOn tasks.named('flywheelIrisExtendedVertexViewSmokeTest')
 }
 
+tasks.register('irisFlywheelDrawSubmissionSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.IrisFlywheelDrawSubmissionSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('irisFlywheelDrawSubmissionSmokeTest')
+}
+
 
 tasks.register('flywheelExtendedAttributeInputRewriterSmokeTest', JavaExec) {
     dependsOn tasks.named('testClasses')
