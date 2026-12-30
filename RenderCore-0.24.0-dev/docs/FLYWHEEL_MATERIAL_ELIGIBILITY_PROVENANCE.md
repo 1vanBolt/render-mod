@@ -111,3 +111,16 @@ References:
 This narrows the implementation plan: RenderCore does not need to invent a new route to recover `Material` for the draw-level check. The existing `setAdditionUniform` handoff is already before `bind()` and before the draw callbacks. A dedicated non-mutating `supportsMaterial(Material)` preflight on the program wrapper, invoked by `IrisFlywheelDrawSubmission.submit` before `setAdditionUniform`, is a viable place to reject unsupported material semantics. The exact OIT mode remains a program-compilation property and must be rejected/accepted by the program-capability gate using the generated stage defines; it must not be inferred from `Material`.
 
 Do not mistake this for an implemented gate: the current wrapper only packs and uploads the fields. It does not yet verify that the Iris-owned fragment program consumes them with Flywheel-equivalent semantics. Runtime GL validation is still required.
+
+
+## Additional program-key provenance available before the linker
+
+There is one important refinement to the linker-only boundary: RenderCore's `IrisIntermediateCompilationHarness<K>` overrides `get(K key)` and calls `factoryProvider.apply(key)` before invoking the compiler and custom linker. In the Flywheel pipeline, `K` is `PipelineCompiler.PipelineProgramKey`. Therefore the factory-provider boundary can inspect the compile-time key directly; the integration does not need to reverse-engineer every compile-time property from the generated GLSL filename.
+
+This supports a cleaner two-stage design:
+
+- At `factoryProvider.apply(PipelineProgramKey)`, validate the material shader pair, selected light shader, cutout boolean, debug flag, OIT mode, context role, and instance type. This is the right program-capability boundary.
+- At `IrisFlywheelDrawSubmission.submit(..., Material, ...)` / `IrisShaderInstanceGlProgram.setAdditionUniform(Material, ...)`, validate the per-material values that are not in the key, especially fog selection and packed material flags. This is the right submission-capability boundary.
+- Keep the linker focused on stage pairing, source adaptation, and Iris-owned program creation. It should not be forced to infer missing semantic metadata from GLSL text.
+
+The generic harness alone does not make this safe automatically: the provider must retain and validate the actual `PipelineProgramKey`, and the draw wrapper must independently validate the actual `Material` used for each submission. Cache reuse means both checks are required.
