@@ -63,19 +63,20 @@ public final class IrisFlywheelSamplerReservations {
 
         LinkedHashSet<Integer> reserved = new LinkedHashSet<>(irisReservedUnits);
         List<ExternalSampler> externalSamplers = new ArrayList<>();
-        // InstancedDrawManager binds all three texture-buffer units before every
-        // submitDraws() call, even when a particular shader optimizes a light
-        // sampler out. Reserve all three to protect Iris fragment samplers.
+        // The instance buffer sampler is part of every instancing program.
         reserved.add(INSTANCE_BUFFER_UNIT);
-        reserved.add(LIGHT_LUT_UNIT);
-        reserved.add(LIGHT_SECTIONS_UNIT);
         externalSamplers.add(new ExternalSampler(INSTANCE_BUFFER_UNIT, INSTANCES));
 
-        // Only active sampler uniforms need an external uniform assignment.
+        // Texture units retain independent bindings per texture target. Flywheel
+        // binds T5/T6 as texture buffers unconditionally, but those bindings do
+        // not conflict with Iris samplers of other targets unless the corresponding
+        // Flywheel samplerBuffer uniform is active in this linked program.
         if (uniforms.has(LIGHT_LUT)) {
+            reserved.add(LIGHT_LUT_UNIT);
             externalSamplers.add(new ExternalSampler(LIGHT_LUT_UNIT, LIGHT_LUT));
         }
         if (uniforms.has(LIGHT_SECTIONS)) {
+            reserved.add(LIGHT_SECTIONS_UNIT);
             externalSamplers.add(new ExternalSampler(LIGHT_SECTIONS_UNIT, LIGHT_SECTIONS));
         }
 
