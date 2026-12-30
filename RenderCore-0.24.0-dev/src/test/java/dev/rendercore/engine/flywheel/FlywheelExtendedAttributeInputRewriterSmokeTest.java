@@ -31,7 +31,7 @@ public final class FlywheelExtendedAttributeInputRewriterSmokeTest {
 
         expectFailure(() -> FlywheelExtendedAttributeInputRewriter.rewrite(
                 source.replace("int pTangent = _flw_aExtended.z;",
-                        "int pTangent = _flw_aExtended.z; int pTangent2 = _flw_aExtended.z;")),
+                        "int pTangent = _flw_aExtended.z; int pTangent = _flw_aExtended.z;")),
                 "ambiguous duplicate tangent expression must fail closed");
         expectFailure(() -> FlywheelExtendedAttributeInputRewriter.rewrite(
                 source.replace("int pMidBlock = _flw_aExtended.w;", "")),
