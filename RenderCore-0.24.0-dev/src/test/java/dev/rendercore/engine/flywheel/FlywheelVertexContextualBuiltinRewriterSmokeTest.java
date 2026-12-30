@@ -9,6 +9,7 @@ public final class FlywheelVertexContextualBuiltinRewriterSmokeTest {
         String source = """
                 #version 400 compatibility
                 #extension GL_ARB_explicit_attrib_location : enable
+                #extension GL_ARB_shader_bit_encoding : enable
                 void main() {
                     gl_Position = ftransform() + gl_Vertex;
                     vec4 lightUv = gl_MultiTexCoord1;
@@ -29,12 +30,13 @@ public final class FlywheelVertexContextualBuiltinRewriterSmokeTest {
         require(world.contains("rendercore_flywheel_light_lut_enabled"),
                 "light-LUT mode marker is missing");
         int versionDirective = world.indexOf("#version");
-        int extensionDirective = world.indexOf("#extension GL_ARB_explicit_attrib_location : enable");
+        int firstExtensionDirective = world.indexOf("#extension GL_ARB_explicit_attrib_location : enable");
+        int lastExtensionDirective = world.indexOf("#extension GL_ARB_shader_bit_encoding : enable");
         int markerDeclaration = world.indexOf("const int rendercore_flywheel_light_lut_enabled = 1;");
         int shaderToken = world.indexOf("void main()");
-        require(versionDirective < extensionDirective && extensionDirective < markerDeclaration
-                        && markerDeclaration < shaderToken,
-                "light-LUT marker declaration must follow all #extension directives and precede shader code");
+        require(versionDirective < firstExtensionDirective && firstExtensionDirective < lastExtensionDirective
+                        && lastExtensionDirective < markerDeclaration && markerDeclaration < shaderToken,
+                "light-LUT marker declaration must follow every #extension directive and precede shader code");
         require(IrisFlywheelPostTransformColorAdapter.hasIdentifier(
                         world, "rendercore_flywheel_light_lut_enabled"),
                 "light-LUT marker declaration must be detectable by the post-transform bridge");
