@@ -29,16 +29,18 @@ public final class FlywheelVertexContextualBuiltinRewriterSmokeTest {
         require(world.contains("rendercore_flywheel_light_lut_enabled"),
                 "light-LUT mode marker is missing");
         int versionDirective = world.indexOf("#version");
-        int markerDirective = world.indexOf("#define rendercore_flywheel_light_lut_enabled 1");
         int extensionDirective = world.indexOf("#extension GL_ARB_explicit_attrib_location : enable");
+        int markerDeclaration = world.indexOf("const int rendercore_flywheel_light_lut_enabled = 1;");
         int shaderToken = world.indexOf("void main()");
-        require(markerDirective > versionDirective && markerDirective < extensionDirective
-                        && extensionDirective < shaderToken,
-                "light-LUT marker must remain a preprocessor directive before later #extension and shader tokens");
-        require(IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(world),
-                "raw marker directive must be detectable by the post-transform bridge");
-        require(!IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(
-                        "// #define rendercore_flywheel_light_lut_enabled 1\nvoid main() {}"),
+        require(versionDirective < extensionDirective && extensionDirective < markerDeclaration
+                        && markerDeclaration < shaderToken,
+                "light-LUT marker declaration must follow all #extension directives and precede shader code");
+        require(IrisFlywheelPostTransformColorAdapter.hasIdentifier(
+                        world, "rendercore_flywheel_light_lut_enabled"),
+                "light-LUT marker declaration must be detectable by the post-transform bridge");
+        require(!IrisFlywheelPostTransformColorAdapter.hasIdentifier(
+                        "// rendercore_flywheel_light_lut_enabled\nvoid main() {}",
+                        "rendercore_flywheel_light_lut_enabled"),
                 "comment-only marker text must not enable light-LUT AO modulation");
 
         String shadow = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(
