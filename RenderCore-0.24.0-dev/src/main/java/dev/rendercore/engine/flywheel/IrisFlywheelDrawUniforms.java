@@ -106,6 +106,10 @@ public final class IrisFlywheelDrawUniforms {
         }
     }
 
+    boolean usesSignedFlywheelUniforms() {
+        return signedFlywheelUniforms;
+    }
+
     private static int[] resolveAtlasSize(Material material) {
         var texture = Minecraft.getInstance().getTextureManager().getTexture(material.texture());
         if (texture instanceof TextureAtlas atlas) {
