@@ -3,7 +3,6 @@ package dev.rendercore.engine.flywheel;
 import net.irisshaders.iris.gl.shader.StandardMacros;
 import net.irisshaders.iris.helpers.StringPair;
 import net.irisshaders.iris.shaderpack.preprocessor.JcppProcessor;
-import net.minecraft.client.renderer.ShaderInstance;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -33,7 +32,7 @@ public final class IrisIntermediateShaderInstanceFactory {
         return sources -> create(resolved, derivedName, options, sources);
     }
 
-    private static Optional<ShaderInstance> create(
+    private static Optional<IrisShaderInstanceGlProgram> create(
             IrisProgramSourceResolver.ResolvedProgram resolved,
             String derivedName,
             FlywheelIrisVertexSourcePipeline.Options options,
@@ -54,7 +53,8 @@ public final class IrisIntermediateShaderInstanceFactory {
             String name = derivedName + "_" + flywheelSources.vertexName()
                     + "_" + flywheelSources.fragmentName();
             return IrisFlywheelShaderFactory.createFromPreprocessedSources(
-                    resolved, name, preprocessedIrisVertex, preprocessedFlywheelVertex, options);
+                    resolved, name, preprocessedIrisVertex, preprocessedFlywheelVertex, options)
+                    .map(IrisShaderInstanceGlProgram::new);
         } catch (LinkageError | RuntimeException exception) {
             return Optional.empty();
         }
