@@ -1,6 +1,5 @@
 package dev.rendercore.engine.flywheel;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.engine_room.flywheel.api.material.Material;
 import dev.engine_room.flywheel.backend.engine.MaterialEncoder;
 import net.irisshaders.iris.mixin.texture.TextureAtlasAccessor;
@@ -8,6 +7,7 @@ import net.irisshaders.iris.shadows.ShadowRenderer;
 import net.irisshaders.iris.uniforms.CapturedRenderingState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
+import com.mojang.blaze3d.shaders.Uniform;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.neoforged.fml.ModList;
 import org.joml.Matrix3f;
@@ -47,6 +47,12 @@ public final class IrisFlywheelDrawUniforms {
 
     public IrisFlywheelDrawUniforms(ShaderInstance shaderInstance) {
         Objects.requireNonNull(shaderInstance, "shaderInstance");
+        // IrisFLW needs this guard because ShaderInstance.apply() can dereference
+        // MODEL_VIEW_MATRIX even when the shaderpack optimized the uniform away.
+        if (shaderInstance.MODEL_VIEW_MATRIX == null) {
+            shaderInstance.MODEL_VIEW_MATRIX = new Uniform("ModelViewMat", 10, 16, shaderInstance);
+            shaderInstance.MODEL_VIEW_MATRIX.set(new Matrix4f());
+        }
         int program = shaderInstance.getId();
         projection = glGetUniformLocation(program, "iris_ProjMat");
         modelView = glGetUniformLocation(program, "iris_ModelViewMat");
