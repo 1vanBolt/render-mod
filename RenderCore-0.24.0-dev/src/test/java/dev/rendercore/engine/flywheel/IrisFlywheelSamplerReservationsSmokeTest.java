@@ -27,6 +27,11 @@ public final class IrisFlywheelSamplerReservationsSmokeTest {
                 "ordinary Iris reserved units must remain unchanged");
         require(plan.externalSamplers().isEmpty(),
                 "ordinary Iris program must not register external Flywheel samplers");
+
+        var coincidentalName = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
+                Set.of("_flw_instances", "colortex0"));
+        require(!coincidentalName.flywheelInstancing() && !coincidentalName.rejected(),
+                "one coincidental internal-looking uniform must not break an ordinary shaderpack");
     }
 
     private static void reservesOnlyActiveInstancingSamplers() {
