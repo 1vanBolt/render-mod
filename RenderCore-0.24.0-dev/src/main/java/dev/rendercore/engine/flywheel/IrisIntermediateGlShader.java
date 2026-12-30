@@ -26,6 +26,10 @@ public final class IrisIntermediateGlShader extends GlShader {
         return name;
     }
 
+    public boolean invalidated() {
+        return isInvalid();
+    }
+
     @Override
     protected void deleteInternal(int handle) {
         // Handle zero is a sentinel only; there is no GL shader to delete.
