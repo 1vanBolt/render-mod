@@ -43,6 +43,24 @@ public final class FlywheelVertexContextualBuiltinRewriterSmokeTest {
                         "// #pragma rendercore_flywheel_light_lut_enabled\nvoid main() {}"),
                 "comment-only marker text must not enable light-LUT AO modulation");
 
+        String commentMarkerSource = source.replace("#version 400 compatibility",
+                "#version 400 compatibility\n// #pragma rendercore_flywheel_light_lut_enabled");
+        String commentMarkerWorld = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(
+                commentMarkerSource, false, true);
+        require(IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(commentMarkerWorld),
+                "comment-only marker mention must not block insertion of the real pragma marker");
+
+        String duplicateMarkerSource = source.replace("#version 400 compatibility",
+                "#version 400 compatibility\n#pragma rendercore_flywheel_light_lut_enabled");
+        boolean duplicateMarkerRejected = false;
+        try {
+            FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(
+                    duplicateMarkerSource, false, true);
+        } catch (IllegalArgumentException expected) {
+            duplicateMarkerRejected = true;
+        }
+        require(duplicateMarkerRejected, "an existing private pragma marker must fail closed");
+
         String shadow = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(
                 source, true, true);
         require(!shadow.contains("ftransform()"), "shadow ftransform was not rewritten");
