@@ -5,7 +5,7 @@ on:
     branches:
       - main
       - rendercore-0.25.0-dev
-      - agent/flywheel-iris-mesh-layout-contract
+      - agent/flywheel-iris-shader-pipeline
       - agent/flywheel-iris-ast-transformer
       - agent/flywheel-iris-contextual-builtins
     paths:
