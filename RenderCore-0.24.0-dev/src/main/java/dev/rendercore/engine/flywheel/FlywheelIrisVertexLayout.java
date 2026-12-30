@@ -26,7 +26,7 @@ public final class FlywheelIrisVertexLayout {
             .vector("tex", FloatRepr.FLOAT, 2)
             .vector("light", FloatRepr.UNSIGNED_SHORT, 2)
             .vector("normal", FloatRepr.NORMALIZED_BYTE, 4)
-            .vector("extend", IntegerRepr.INT, 4)
+            .vector("extend", FloatRepr.FLOAT, 4)
             .vector("mc_Entity", FloatRepr.SHORT, 2)
             .build();
 
@@ -39,9 +39,10 @@ public final class FlywheelIrisVertexLayout {
             throw new IllegalStateException("Iris extended vertex stride mismatch: " + EXT_STRIDE);
         }
         if (EXT_ATTRIBUTES.size() != 7
-                || !(EXT_ATTRIBUTES.get(5) instanceof VertexAttribute.Int packedExtended)
-                || packedExtended.type() != GlNumericType.INT
+                || !(EXT_ATTRIBUTES.get(5) instanceof VertexAttribute.Float packedExtended)
+                || packedExtended.type() != GlNumericType.FLOAT
                 || packedExtended.size() != 4
+                || packedExtended.normalized()
                 || !(EXT_ATTRIBUTES.get(6) instanceof VertexAttribute.Float entity)
                 || entity.type() != GlNumericType.SHORT
                 || entity.size() != 2) {
