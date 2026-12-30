@@ -7,10 +7,11 @@ import java.util.Objects;
  * Composes the isolated AST passes into one fail-closed Flywheel/Iris vertex
  * source transformation.
  *
- * <p>This is a pure source adapter. It does not invoke Iris/JCPP preprocessing,
- * compile or link GLSL, create an Iris ShaderInstance, bind GL state, or register
- * a Flywheel backend. Both inputs must already be preprocessed for the active
- * shaderpack and Flywheel program.</p>
+ * <p>This is a pure source adapter. The Iris input must be JCPP-expanded but still
+ * pre-Iris-TransformPatcher, with legacy built-ins intact. The Flywheel template
+ * must be preprocessed for the active program. This class does not invoke Iris/JCPP
+ * preprocessing, compile or link GLSL, create an Iris ShaderInstance, bind GL state,
+ * or register a Flywheel backend.</p>
  */
 public final class FlywheelIrisVertexSourcePipeline {
     private FlywheelIrisVertexSourcePipeline() {
