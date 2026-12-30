@@ -105,8 +105,15 @@ public final class FlywheelIrisVertexSourcePipelineSmokeTest {
                 iris, "void main() {}", new FlywheelIrisVertexSourcePipeline.Options(false, false)),
                 "unpreprocessed/malformed Flywheel source must fail closed");
 
+        String colorSource = """
+                #version 400 compatibility
+                void main() {
+                    vec4 color = gl_Color;
+                    gl_Position = gl_Vertex + color;
+                }
+                """;
         expectFailure(() -> FlywheelIrisVertexSourcePipeline.compose(
-                iris, flywheel, new FlywheelIrisVertexSourcePipeline.Options(false, true)),
+                colorSource, flywheel, new FlywheelIrisVertexSourcePipeline.Options(false, true)),
                 "gl_Color source must be rejected until Iris ColorModulator is preserved");
 
         String alreadyTransformed = iris.replace("gl_MultiTexCoord0", "iris_UV0");
