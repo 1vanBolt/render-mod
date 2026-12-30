@@ -53,7 +53,7 @@ public final class FlywheelVertexBuiltinRewriter {
                 "inverse(gl_ProjectionMatrix * gl_ModelViewMatrix) * flw_viewProjection * flw_vertexPos");
         replacements.put("gl_MultiTexCoord0", "vec4(flw_vertexTexCoord, 0.0, 1.0)");
         replacements.put("gl_Normal", "flw_vertexNormal");
-        replacements.put("gl_Color", useLightLut
+        replacements.put("gl_Color", useLightLut && !shadowPass
                 ? "flw_vertexColor * vec4(_flw_ao, _flw_ao, _flw_ao, 1.0)"
                 : "flw_vertexColor");
         if (!shadowPass) {
