@@ -9,7 +9,7 @@ This change adds three narrow primitives:
 1. `IrisIntermediateCompilation` assembles Flywheel source and preserves Flywheel's generated/file `#line` mappings, but returns an `IrisIntermediateGlShader` source token instead of calling OpenGL shader compilation.
 2. `IrisIntermediateShaderCache` mirrors Flywheel's component expansion and key caching while keeping those source tokens free of native GL objects.
 3. `IrisIntermediateProgramLinker` receives the vertex/fragment source tokens and delegates final program creation to an injected Iris `ShaderInstanceFactory`. The resulting `ShaderInstance` is wrapped by the existing `IrisShaderInstanceGlProgram`.
-4. `IrisIntermediateCompilationHarness` composes the custom shader cache and linker while retaining Flywheel's `KeyCompiler` contract and cache semantics.
+4. `IrisIntermediateCompilationHarness` subclasses Flywheel's concrete `CompilationHarness`, overriding `get()` and `delete()` so it can be installed into existing `PipelineCompiler` instances without changing their field type. A per-key factory provider binds the resolved Iris program role before each compile.
 
 ## Important linker distinction
 
