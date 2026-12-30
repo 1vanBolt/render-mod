@@ -79,12 +79,6 @@ public final class IrisFlywheelSamplerReservations {
         return Plan.flywheel(reserved, externalSamplers);
     }
 
-    private static void reserve(Set<Integer> reserved, List<ExternalSampler> samplers,
-                                int unit, String uniformName) {
-        reserved.add(unit);
-        samplers.add(new ExternalSampler(unit, uniformName));
-    }
-
     public static void registerExternalSamplers(int program, Set<Integer> reservedUnits,
                                                  SamplerHolder samplerHolder) {
         Objects.requireNonNull(samplerHolder, "samplerHolder");
