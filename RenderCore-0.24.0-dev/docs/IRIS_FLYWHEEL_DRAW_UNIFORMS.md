@@ -26,7 +26,7 @@ The required order is:
 
 Absent/optimized-out uniforms have location -1 and are skipped.
 
-The signed/unsigned exception is deliberately limited to Flywheel-specific uniforms and mirrors IrisFLW's Sable compatibility rule. It must not be generalized to unrelated shader uniforms. Sable's presence is checked through NeoForge's loaded-mod list.
+The signed/unsigned exception is deliberately limited to Flywheel-specific uniforms and mirrors IrisFLW's Sable compatibility rule. In addition to the packed base-vertex/material fields above, `IrisShaderInstanceGlProgram.setUInt` maps only `_flw_lightingSceneUniform` to `setInt` when Sable is loaded; Flywheel's environment setup can upload this field after program bind. It must not be generalized to unrelated shader uniforms. Sable's presence is checked through NeoForge's loaded-mod list.
 
 ## ShaderInstance safety
 
