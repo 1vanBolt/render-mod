@@ -53,10 +53,21 @@ public final class IrisFlywheelTier1SourceAttestor {
         INSTANCE_LAYOUT_MISMATCH
     }
 
-    public record Result(Set<Failure> failures, Set<String> verifiedResources) {
-        public Result {
-            failures = Set.copyOf(failures);
-            verifiedResources = Set.copyOf(verifiedResources);
+    public static final class Result {
+        private final Set<Failure> failures;
+        private final Set<String> verifiedResources;
+
+        private Result(Set<Failure> failures, Set<String> verifiedResources) {
+            this.failures = Set.copyOf(failures);
+            this.verifiedResources = Set.copyOf(verifiedResources);
+        }
+
+        public Set<Failure> failures() {
+            return failures;
+        }
+
+        public Set<String> verifiedResources() {
+            return verifiedResources;
         }
 
         public boolean sourceAttested() {
