@@ -1,10 +1,10 @@
 package dev.rendercore.engine.flywheel;
 
 import dev.engine_room.flywheel.api.material.Material;
-import dev.engine_room.flywheel.lib.material.SimpleMaterial;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.lang.reflect.Proxy;
 
 /** Verifies draw ordering, unavailable-program rejection, and finally cleanup. */
 public final class IrisFlywheelDrawSubmissionSmokeTest {
@@ -12,7 +12,9 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
     }
 
     public static void main(String[] args) {
-        Material material = SimpleMaterial.builder();
+        Material material = (Material) Proxy.newProxyInstance(
+                Material.class.getClassLoader(), new Class<?>[]{Material.class},
+                (proxy, method, args) -> null);
         verifySuccessfulOrder(material);
         verifyUnavailableProgramIsSkipped(material);
         verifyClearRunsAfterCallbackFailure(material);
