@@ -26,8 +26,6 @@ import java.util.regex.Pattern;
 public final class FlywheelVertexBuiltinRewriter {
     private static final Pattern VERSION = Pattern.compile(
             "(?m)^\\s*#version\\s+(\\d+)(?:\\s+\\w+)?[^\\r\\n]*(?:\\r?\\n|$)");
-    private static final Pattern EXTENSION_DIRECTIVE = Pattern.compile(
-            "(?m)^[\\t ]*#extension\\b[^\\r\\n]*(?:\\\\\\r?\\n[^\\r\\n]*)*(?:\\r?\\n|$)");
     private static final AutoHintedMatcher<Expression> FTRANSFORM =
             new AutoHintedMatcher<>("ftransform()", ParseShape.EXPRESSION);
 
@@ -74,17 +72,13 @@ public final class FlywheelVertexBuiltinRewriter {
             if (rewritten.contains("rendercore_flywheel_light_lut_enabled")) {
                 throw new IllegalArgumentException("Flywheel light-LUT marker already exists");
             }
-            // Iris' TransformPatcher accepts parsed #extension/#pragma directives
-            // but rejects unparsed directives such as #define. Keep the marker as
-            // a GLSL declaration, after every extension directive, so it cannot
-            // make a later #extension illegal.
+            // Iris' TransformPatcher explicitly accepts parsed #pragma directives
+            // and rejects unparsed directives such as #define. GLSL ignores unknown
+            // pragmas, so use a private pragma as metadata without introducing a
+            // non-preprocessor token before later #extension directives.
             int insertion = versionMatcher.end();
-            Matcher extensionMatcher = EXTENSION_DIRECTIVE.matcher(rewritten);
-            while (extensionMatcher.find(insertion)) {
-                insertion = extensionMatcher.end();
-            }
             rewritten = rewritten.substring(0, insertion)
-                    + "const int rendercore_flywheel_light_lut_enabled = 1;\n"
+                    + "#pragma rendercore_flywheel_light_lut_enabled\n"
                     + rewritten.substring(insertion);
         }
         return rewritten;
