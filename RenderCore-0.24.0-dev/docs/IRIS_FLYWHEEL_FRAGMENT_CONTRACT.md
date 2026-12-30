@@ -257,3 +257,16 @@ Relevant source files at this commit: [ProgramSource](https://github.com/IrisSha
 - Keep shadow role resolution and validation separate. The unknown-draw-buffer fallback differs between G-buffer and shadow creation.
 - Upload bridge uniforms only after the Iris `ShaderInstance.apply()` path has activated the program and performed its sampler/uniform setup; then perform the Flywheel draw and invoke Iris/Flywheel cleanup in a defined order.
 - Test missing/optimized-out uniforms explicitly. Uniform-name prefixing and fake overlay/light lookups make name-only preflight insufficient.
+
+## Critical cleanup hazard: Iris `ExtendedShader.clear()` changes the framebuffer
+
+At the release-aligned Iris source snapshot, `ExtendedShader.clear()` does more than clear uniforms/samplers: after clearing active Iris uniform and sampler state and restoring blend overrides, it calls `Minecraft.getInstance().getMainRenderTarget().bindWrite(false)`. Conversely, `ExtendedShader.apply()` activates the program, updates Iris state, and binds either the before-translucent or after-translucent framebuffer. In the shadow path, the same shadow framebuffer is passed for both arguments.
+
+This matters to the current RenderCore draw wrapper: PR #56's `IrisFlywheelDrawSubmission.submit()` calls `program.clear()` in a `finally` block for each submitted draw, and `IrisShaderInstanceGlProgram.clear()` delegates to `shaderInstance.clear()`. For Iris' `ExtendedShader`, that cleanup can therefore switch the active draw target back to Minecraft's main render target after a Flywheel draw, including while a shadow pass is in progress.
+
+This is a concrete framebuffer-state hazard from the source call path, not yet a demonstrated in-game regression. Do not treat Iris `clear()` as a harmless per-draw unbind. Before activating submission, choose and test an explicit policy:
+
+- Capture the framebuffer/viewport state established by Iris `apply()`, run the required Iris sampler/uniform cleanup, then restore the active render target and viewport; or
+- Defer Iris `clear()` to a lifecycle boundary where switching to the main target is correct, while ensuring no per-draw Iris state leaks between submissions.
+
+The chosen policy must be validated for ordinary G-buffer draws, multiple Flywheel materials in one render pass, shadow rendering, before/after-translucent transitions, exceptions, and shader reload. A simple test that only asserts `clear()` is called in `finally` is insufficient; it proves cleanup execution but not framebuffer preservation.
