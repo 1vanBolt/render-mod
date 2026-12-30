@@ -59,6 +59,12 @@ Even this neutral material remains rejected until both capabilities are explicit
 
 Those capability flags are false until a real adapter implements and tests them. A positive policy fixture only proves the pure policy's allow-list; it does not claim that a production bridge currently supplies those capabilities.
 
+## Exact source and layout attestation
+
+`IrisFlywheelTier1SourceAttestor` verifies the resolved source content, not only resource IDs. It checks SHA-256 fingerprints for the standard material vertex/fragment pair, neutral NONE fog, OFF cutout, smooth-when-embedded light shader, and the selected transformed/posed/oriented instance vertex shader. CRLF is normalized to LF; all other source bytes are preserved. It also checks a canonical instance-layout signature against the release layout. Missing resources, resource-pack overrides, unknown instance shaders, or layout drift fail closed.
+
+The adapter must pass the actual resolved resource contents after resource-pack resolution and a signature extracted from the actual `InstanceType.layout()`. Hardcoded `true` attestation flags are not acceptable. The exact source fingerprints are tied to Flywheel 1.0.7-48 commit `dbc2c6318e7626298948e6d75734350a2cd99044`; a Flywheel update requires a new audit and fixture update.
+
 ## Adapter integration contract
 
 The future adapter must:
