@@ -360,3 +360,44 @@ This keeps Iris' normal dynamic allocator intact and prevents collisions with sh
 - T3 crumbling and T7-T9 OIT are separate paths and remain rejected by Tier 1. They need their own explicit ownership/registration rules if implemented later.
 - If the required Flywheel instancing signature is partial, if the program lacks one of the expected uniforms, if the active texture-unit limit cannot accommodate the required reserved slots, or if the Mixin target descriptors differ, fail closed. Never silently assign a fixed unit.
 - Runtime validation must inspect the linked program's sampler uniforms, confirm Iris dynamic samplers skip T4-T6 as applicable, and assert that Flywheel's actual texture-buffer bindings remain on those slots through multiple draws and shader reload.
+
+## Fragment gate reality check: the current gate rejects the whole assembled Flywheel fragment program
+
+The current intermediate linker does not pass only a material callback to the factory. `IrisIntermediateCompilation` assembles Flywheel's complete fragment translation unit, and `IrisIntermediateProgramLinker` forwards that full source in `IntermediateProgramSources.fragmentSource`. At the exact Flywheel 1.0.7-48 source snapshot, `PipelineCompiler` builds that unit from:
+
+1. Flywheel's `internal/api_impl.frag`;
+2. the selected `MaterialShaders.fragmentSource()`;
+3. backend fragment components;
+4. the generated fog component;
+5. the selected `LightShader.source()`;
+6. either the selected cutout component or the default no-discard component;
+7. the selected pipeline fragment main.
+
+Therefore PR #57's current `IrisFlywheelFragmentStageGate.inspect()` rejects every normal compiled Flywheel fragment program: the source is necessarily non-empty even when the material-specific fragment callback is the default no-op. This is intentional and correct as a safety stop, but it is not yet a useful eligibility classifier.
+
+### Narrow Tier 1 classifier candidate
+
+A future gate should inspect the assembled translation unit structurally, not merely check whether the source is blank. The narrow candidate is:
+
+- Require the default material fragment callback to be present and have an empty body (`flw_materialFragment() { }`). Any statements, calls, discard, writes to fragment globals, or side effects reject.
+- Require the default `LightShaders.SMOOTH_WHEN_EMBEDDED` function body and default linear fog function to match their audited source forms. These functions must not be executed on top of the Iris shaderpack fragment; Iris remains the sole owner of shaderpack lighting/fog. A custom light or fog function rejects.
+- Require the default cutout-off path. Any active `_FLW_USE_DISCARD` path or non-default cutout predicate rejects.
+- Reject OIT defines/outputs, crumbling, debug-only fragment behavior, and custom material shader sources.
+- Preserve the Iris fragment as the sole final fragment entry point and output owner. Do not copy Flywheel's `main()`, `_flw_outputColor`, or common fragment main into the Iris program.
+- Treat Flywheel's common fragment calculations (diffuse, overlay, lightmap, fog and cutout) as semantics delegated to Iris only after verifying that the adapted vertex stage exposes the exact Iris inputs (texture coordinates, vertex color, overlay/light coordinates, normals, and any shaderpack-required extended terrain attributes).
+
+A source-name suffix or resource path alone is not a sufficient proof of the default shader: the assembled translation unit must be parsed and the relevant function bodies/defines checked. Prefer the already Jar-in-Jar GLSL AST parser used by the source pipeline, with explicit rejection of unknown syntax and duplicate/ambiguous definitions.
+
+### Why the gate must remain closed for now
+
+The current `FlywheelIrisVertexSourcePipeline` composes Flywheel vertex declarations and main-body statements into Iris' vertex shader, but the current factory deliberately does not compose Flywheel's fragment translation unit into Iris' fragment. The existing preflight does not yet prove that the resulting Iris varyings carry the final instanced vertex data with the exact semantics expected by arbitrary shaderpack fragment sources. A no-op material callback is necessary for Tier 1, but not sufficient.
+
+Before changing PR #57's gate, add fixtures for:
+- exact default material + default light + default fog + cutout off;
+- custom material fragment with a helper call;
+- custom light/fog callbacks;
+- cutout enabled;
+- OIT and crumbling variants;
+- shaderpack fragment fixtures consuming UV0, lightmap, overlay, vertex color, normal, tangent and mid-UV inputs.
+
+Then compile/link the Iris-owned fragment against the composed vertex on OpenGL 3.3 and compare a rendered fixture with vanilla Iris terrain for each supported input. Until that is proven, the current fail-closed gate is the correct behavior.
