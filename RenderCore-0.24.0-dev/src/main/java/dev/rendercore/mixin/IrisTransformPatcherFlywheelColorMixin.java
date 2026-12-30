@@ -2,7 +2,6 @@ package dev.rendercore.mixin;
 
 import dev.rendercore.engine.flywheel.IrisFlywheelPostTransformColorAdapter;
 import dev.rendercore.engine.flywheel.IrisFlywheelPostTransformColorAdapter.Result;
-import dev.rendercore.engine.flywheel.FlywheelVertexTemplateMerger;
 import net.irisshaders.iris.pipeline.transform.Patch;
 import net.irisshaders.iris.pipeline.transform.PatchShaderType;
 import net.irisshaders.iris.pipeline.transform.parameter.Parameters;
