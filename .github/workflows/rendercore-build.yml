@@ -16,8 +16,7 @@ on:
       - agent/iris-flywheel-draw-submission-guard
       - agent/iris-flywheel-fragment-stage-gate
       - agent/iris-flywheel-draw-uniforms
-      - agent/iris-flywheel-clear-state-restore
-      - agent/iris-flywheel-sampler-bridge
+      - agent/iris-flywheel-fragment-contract
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
