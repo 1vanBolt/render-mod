@@ -23,7 +23,6 @@ public final class IrisFlywheelSamplerReservations {
     public static final int LIGHT_SECTIONS_UNIT = 6;
 
     private static final String INSTANCES = "_flw_instances";
-    private static final String BASE_VERTEX = "_flw_baseVertex";
     private static final String BASE_INSTANCE = "_flw_baseInstance";
     private static final String LIGHT_LUT = "_flw_lightLut";
     private static final String LIGHT_SECTIONS = "_flw_lightSections";
@@ -45,20 +44,17 @@ public final class IrisFlywheelSamplerReservations {
     private static Plan inspect(Set<Integer> irisReservedUnits, UniformLookup uniforms) {
         Objects.requireNonNull(irisReservedUnits, "irisReservedUnits");
         boolean instances = uniforms.has(INSTANCES);
-        boolean baseVertex = uniforms.has(BASE_VERTEX);
         boolean baseInstance = uniforms.has(BASE_INSTANCE);
 
-        int signatureMarkers = (instances ? 1 : 0) + (baseVertex ? 1 : 0) + (baseInstance ? 1 : 0);
-        // A single coincidental shaderpack uniform name is not enough to claim
-        // Flywheel ownership. Two markers indicate a partial internal ABI and
-        // must fail closed; all three are required for instancing.
-        if (signatureMarkers < 2) {
+        // These two are the stable instancing ABI: the instance texture buffer
+        // is fetched using gl_InstanceID plus _flw_baseInstance. _flw_baseVertex
+        // is not required because some vertex templates can optimize it out.
+        if (!instances && !baseInstance) {
             return Plan.notFlywheel(irisReservedUnits);
         }
-
-        if (!(instances && baseVertex && baseInstance)) {
+        if (!(instances && baseInstance)) {
             return Plan.rejected(irisReservedUnits,
-                    "incomplete Flywheel instancing signature: expected _flw_instances, _flw_baseVertex and _flw_baseInstance");
+                    "incomplete Flywheel instancing signature: expected _flw_instances and _flw_baseInstance");
         }
 
         LinkedHashSet<Integer> reserved = new LinkedHashSet<>(irisReservedUnits);
