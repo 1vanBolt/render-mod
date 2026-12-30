@@ -70,7 +70,9 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
         ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
         String builder = "net.irisshaders.iris.gl.program.ProgramSamplers$Builder";
         return isFlywheelIrisRuntimePresent()
-                && hasClassResource(loader, "net.irisshaders.iris.pipeline.programs.ExtendedShader")
+                && hasInvocation(loader, "net.irisshaders.iris.pipeline.programs.ExtendedShader",
+                        "<init>", "net/irisshaders/iris/gl/program/ProgramSamplers", "builder",
+                        "(ILjava/util/Set;)Lnet/irisshaders/iris/gl/program/ProgramSamplers$Builder;")
                 && hasMethod(loader, "net.irisshaders.iris.gl.program.ProgramSamplers",
                         "builder", "(ILjava/util/Set;)Lnet/irisshaders/iris/gl/program/ProgramSamplers$Builder;", true)
                 && hasMethod(loader, builder,
@@ -78,6 +80,32 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                 && hasMethod(loader, builder, "addExternalSampler", "(I[Ljava/lang/String;)V", false)
                 && hasField(loader, builder, "program", "I")
                 && hasField(loader, builder, "reservedTextureUnits", "Lcom/google/common/collect/ImmutableSet;");
+    }
+
+    private static boolean hasInvocation(ClassLoader loader, String className, String methodName,
+                                           String owner, String invokedName, String descriptor) {
+        String resourceName = className.replace('.', '/') + ".class";
+        try (InputStream input = loader.getResourceAsStream(resourceName)) {
+            if (input == null) return false;
+            ClassNode node = new ClassNode();
+            new ClassReader(input).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            return node.methods.stream()
+                    .filter(method -> method.name.equals(methodName))
+                    .flatMap(method -> {
+                        java.util.List<org.objectweb.asm.tree.MethodInsnNode> calls = new java.util.ArrayList<>();
+                        for (org.objectweb.asm.tree.AbstractInsnNode instruction : method.instructions) {
+                            if (instruction instanceof org.objectweb.asm.tree.MethodInsnNode call) {
+                                calls.add(call);
+                            }
+                        }
+                        return calls.stream();
+                    })
+                    .anyMatch(call -> call.owner.equals(owner)
+                            && call.name.equals(invokedName)
+                            && call.desc.equals(descriptor));
+        } catch (IOException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
     }
 
     private static boolean hasClassResource(ClassLoader loader, String className) {
