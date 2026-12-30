@@ -38,7 +38,7 @@ public final class FlywheelVertexContextualBuiltinRewriterSmokeTest {
         require(IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(world),
                 "raw marker directive must be detectable by the post-transform bridge");
         require(!IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(
-                        "// #define rendercore_flywheel_light_lut_enabled 1\\nvoid main() {}"),
+                        "// #define rendercore_flywheel_light_lut_enabled 1\nvoid main() {}"),
                 "comment-only marker text must not enable light-LUT AO modulation");
 
         String shadow = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(
