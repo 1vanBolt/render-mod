@@ -74,10 +74,10 @@ public final class FlywheelVertexBuiltinRewriter {
             if (rewritten.contains("rendercore_flywheel_light_lut_enabled")) {
                 throw new IllegalArgumentException("Flywheel light-LUT marker already exists");
             }
-            // Iris has already parsed #extension directives at this stage and
-            // rejects unparsed directives such as #define. Keep the marker as a
-            // normal GLSL declaration, but place it after every extension directive
-            // so it cannot make a later #extension illegal.
+            // Iris' TransformPatcher accepts parsed #extension/#pragma directives
+            // but rejects unparsed directives such as #define. Keep the marker as
+            // a GLSL declaration, after every extension directive, so it cannot
+            // make a later #extension illegal.
             int insertion = versionMatcher.end();
             Matcher extensionMatcher = EXTENSION_DIRECTIVE.matcher(rewritten);
             while (extensionMatcher.find(insertion)) {
