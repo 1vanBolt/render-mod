@@ -63,12 +63,48 @@ public final class FlywheelIrisVertexRepackerSmokeTest {
             }
         }
 
+        verifyAllTangentByteValues();
+        verifyAllMidBlockByteValues();
+
         expectFailure(() -> FlywheelIrisVertexRepacker.repack(
                 source, 0, destination, 0, -1), "negative count must fail");
         expectFailure(() -> FlywheelIrisVertexRepacker.repack(
                 source, source.limit(), destination, 0, 1), "out-of-range source must fail");
         expectFailure(() -> FlywheelIrisVertexRepacker.repack(
                 source, 0, source, 0, 1), "in-place repacking must fail");
+    }
+
+    private static void verifyAllTangentByteValues() {
+        int count = 256;
+        ByteBuffer source = ByteBuffer.allocate(count * FlywheelIrisVertexRepacker.STRIDE);
+        ByteBuffer destination = ByteBuffer.allocate(count * FlywheelIrisVertexRepacker.STRIDE);
+        for (int i = 0; i < count; i++) {
+            source.put(i * FlywheelIrisVertexRepacker.STRIDE + 44, (byte) (i - 128));
+        }
+        FlywheelIrisVertexRepacker.repack(source, 0, destination, 0, count);
+        for (int i = 0; i < count; i++) {
+            int signed = (byte) (i - 128);
+            float unpacked = signed * (1.0f / 127.0f);
+            int expected = ((int) ((unpacked + 1.0f) * 127.0f)) & 0xFF;
+            int actual = Byte.toUnsignedInt(
+                    destination.get(i * FlywheelIrisVertexRepacker.STRIDE + 40));
+            require(actual == expected, "tangent quantization mismatch for byte " + signed);
+        }
+    }
+
+    private static void verifyAllMidBlockByteValues() {
+        int count = 256;
+        ByteBuffer source = ByteBuffer.allocate(count * FlywheelIrisVertexRepacker.STRIDE);
+        ByteBuffer destination = ByteBuffer.allocate(count * FlywheelIrisVertexRepacker.STRIDE);
+        for (int i = 0; i < count; i++) {
+            source.put(i * FlywheelIrisVertexRepacker.STRIDE + 48, (byte) i);
+        }
+        FlywheelIrisVertexRepacker.repack(source, 0, destination, 0, count);
+        for (int i = 0; i < count; i++) {
+            int actual = Byte.toUnsignedInt(
+                    destination.get(i * FlywheelIrisVertexRepacker.STRIDE + 44));
+            require(actual == ((i + 128) & 0xFF), "midBlock quantization mismatch for byte " + i);
+        }
     }
 
     private static void putFloat(ByteBuffer buffer, int offset, float value) {
