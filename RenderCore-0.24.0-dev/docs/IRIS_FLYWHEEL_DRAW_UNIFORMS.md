@@ -47,3 +47,20 @@ This helper is not yet a renderer. A future DrawManager must still:
 - Rebuild program wrappers when Iris pipeline generation changes and invalidate them before pipeline destruction.
 
 No runtime OpenGL test is claimed. The helper has only compile-level validation pending; target testing must use the 1.21.1 NeoForge + Iris 1.8.14 + Sodium + Sable/Veil configuration, then MakeUp shaderpack and Create/Aeronautics moving contraptions. Do not enable the backend until those tests pass.
+
+
+## DrawManager integration map
+
+The Flywheel 1.0.7 instancing manager is a useful control-flow reference, but it cannot be reused directly because its `InstancedDrawManager` fields are private and its stock program provider compiles standalone GL programs. A RenderCore manager should own the same lifecycle explicitly:
+
+| Flywheel phase | Required RenderCore behavior |
+| --- | --- |
+| `render(...)` preamble | Call `super.render`, update/delete empty instancers, sort draws, flush the mesh pool and light storage. |
+| frame binding | Bind `Uniforms`, the extended-format VAO, light/overlay textures and the instance light buffers. |
+| opaque submit | Resolve Iris program for instance/context/material/OIT-off/shadow role; skip sentinel or invalid wrapper; stage addition uniforms; `bind(shadow)`; `environment.setupDraw(program)`; material state; instance sampler; draw; clear in `finally`. |
+| OIT submit | Do not route through Flywheel's standalone OIT programs. Add Iris-owned depth-range/coefficient/evaluate/composite passes or keep this path disabled. |
+| crumbling | Preserve breaking texture selection and per-instance base index; bind `Samplers.CRUMBLING` and use the crumbling material/program role. |
+| delete | Release instancers, meshes, buffers and VAO; invalidate all Flywheel wrappers before Iris destroys the owning pipeline. |
+| fallback | Invalidate instancing programs and request a level renderer rebuild only when the fallback backend is known to be available. |
+
+A key blocker is the mesh pool: stock Flywheel emits its compact internal vertex layout, while Iris' extended TERRAIN layout is 52 bytes. The custom DrawManager must use a real extended vertex ingestion/repacker before submission; changing only the shader program wrapper is insufficient. Sable remains gated independently until its dedicated vertex template and embedded-light scene state are implemented.
