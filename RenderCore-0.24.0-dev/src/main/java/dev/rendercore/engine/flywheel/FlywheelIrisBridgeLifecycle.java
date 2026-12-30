@@ -42,7 +42,6 @@ public final class FlywheelIrisBridgeLifecycle {
 
     /** Called after Flywheel invalidates its cached pipeline compilers. */
     public static void onCompilerInvalidated() {
-        extendedVertexFormatActive = false;
         long generation = compilerInvalidationGeneration.incrementAndGet();
         lastEvent = "COMPILERS_INVALIDATED";
         invalidateProgramCaches("COMPILERS_INVALIDATED");
@@ -55,7 +54,6 @@ public final class FlywheelIrisBridgeLifecycle {
 
     /** Called after Iris constructs a new world rendering pipeline. */
     public static void onIrisPipelineCreated() {
-        extendedVertexFormatActive = false;
         long generation = irisPipelineGeneration.incrementAndGet();
         lastEvent = "IRIS_PIPELINE_CREATED";
         invalidateProgramCaches("IRIS_PIPELINE_CREATED");
@@ -65,7 +63,6 @@ public final class FlywheelIrisBridgeLifecycle {
 
     /** Called before Iris destroys the active world rendering pipeline. */
     public static void onIrisPipelineInvalidated() {
-        extendedVertexFormatActive = false;
         long generation = irisPipelineGeneration.incrementAndGet();
         lastEvent = "IRIS_PIPELINE_INVALIDATED";
         invalidateProgramCaches("IRIS_PIPELINE_INVALIDATED");
