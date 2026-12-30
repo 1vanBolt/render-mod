@@ -30,7 +30,7 @@ The signed/unsigned exception is deliberately limited to Flywheel-specific unifo
 
 ## ShaderInstance safety
 
-IrisFLW reports that Minecraft's `ShaderInstance.apply()` may dereference `MODEL_VIEW_MATRIX` even when the shaderpack optimized that uniform away. The constructor therefore installs the same identity-matrix fallback when the field is null. Iris still owns the ShaderInstance and GL program; the RenderCore wrapper never closes the shader or deletes the GL program.
+IrisFLW reports that Minecraft's `ShaderInstance.apply()` may dereference `MODEL_VIEW_MATRIX` even when the shaderpack optimized that uniform away. The constructor therefore installs the same identity-matrix fallback when the field is null. RenderCore declares the required NeoForge access transformer in `src/main/resources/META-INF/accesstransformer.cfg` (`protected-f net.minecraft.client.renderer.ShaderInstance MODEL_VIEW_MATRIX`), matching IrisFLW's access requirement. Iris still owns the ShaderInstance and GL program; the RenderCore wrapper never closes the shader or deletes the GL program.
 
 ## Activation blockers
 
