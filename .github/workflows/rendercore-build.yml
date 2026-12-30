@@ -21,6 +21,7 @@ on:
       - agent/iris-flywheel-vertex-interface-audit
       - agent/iris-flywheel-vertex-safety-guard
       - agent/iris-flywheel-colormodulator-bridge
+      - agent/iris-flywheel-final-stage-validation
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
