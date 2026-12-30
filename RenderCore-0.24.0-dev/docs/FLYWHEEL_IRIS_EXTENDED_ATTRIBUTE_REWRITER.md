@@ -15,7 +15,7 @@ The implementation follows the corresponding mapping behavior in Iris Flywheel C
 
 ## Preconditions and limits
 
-- Source must already have passed Iris/JCPP preprocessing.
+- Source must already have passed Iris/JCPP preprocessing.\n- Extended attributes must be scalar/vector declarations; matrix and duplicate declarations fail closed.
 - The pass assumes a compatible Flywheel extended vertex template has supplied the `_flw_*` symbols.
 - It does not itself inject those symbols or the Flywheel template main body.
 - It does not rewrite `gl_MultiTexCoord1`, `ftransform()`, texture matrices, shaderpack-specific light LUT, Sable/Veil compatibility, or normal/UV mutation propagation inside Flywheel's helper functions.
