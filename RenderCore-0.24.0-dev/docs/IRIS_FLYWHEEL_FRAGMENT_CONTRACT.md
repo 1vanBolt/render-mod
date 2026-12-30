@@ -324,3 +324,15 @@ Tier 1 must not blindly call the full Flywheel material-state routine after Iris
 - Add a negative fixture proving that an Iris per-buffer blend directive remains active after Flywheel material setup, plus tests for color/depth masks and shadow pass state.
 
 This is a source-derived ordering hazard in the current helper contract; whether a concrete caller invokes the full `MaterialRenderState.setup()` must be checked before activation. Until then, the material setup callback must be treated as potentially destructive to Iris-owned state.
+
+### Exact Flywheel instancing sampler ABI
+
+The release source further identifies the actual shader interface, not just unit constants:
+
+- `BufferTextureInstanceComponent` declares `uniform usamplerBuffer _flw_instances` and fetches per-instance texels with `texelFetch`.
+- `Pipelines.INSTANCING.onLink()` assigns `_flw_instances` to T4, `_flw_lightLut` to T5, and `_flw_lightSections` to T6.
+- `InstancedDrawManager` activates T4 before submitting the instance texture buffer.
+- `TextureBinder.bindLightAndOverlay()` binds the Minecraft overlay texture on T1 and lightmap on T2.
+- `MaterialRenderState.setupTexture()` binds the per-material diffuse texture on T0.
+
+This confirms the intended T0-T2 semantic mapping and narrows the Tier 1 instance-data requirement: an Iris-backed instancing program must declare/bind `_flw_instances` as a buffer sampler and reserve T4. If embedded light behavior is enabled, T5/T6 and their uniforms/bindings must also be bridged and reserved. The alternative Flywheel indirect pipeline uses an SSBO instance component rather than `_flw_instances`, so the active pipeline path must be detected and treated as a separate ABI; do not assume one path's sampler contract covers both.
