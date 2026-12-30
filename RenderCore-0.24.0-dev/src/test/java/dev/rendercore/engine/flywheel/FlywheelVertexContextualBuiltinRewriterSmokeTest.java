@@ -34,6 +34,10 @@ public final class FlywheelVertexContextualBuiltinRewriterSmokeTest {
         int firstExtensionDirective = world.indexOf("#extension GL_ARB_explicit_attrib_location : enable");
         int lastExtensionDirective = world.indexOf("#extension GL_ARB_shader_bit_encoding : enable");
         int shaderToken = world.indexOf("void main()");
+        System.out.println("LIGHT_LUT_MARKER_DIAGNOSTIC\\n" + world);
+        System.out.println("MARKER_INDICES version=" + versionDirective + " pragma=" + markerPragma
+                + " firstExtension=" + firstExtensionDirective + " lastExtension=" + lastExtensionDirective
+                + " shader=" + shaderToken);
         require(versionDirective < markerPragma && markerPragma < firstExtensionDirective
                         && firstExtensionDirective < lastExtensionDirective && lastExtensionDirective < shaderToken,
                 "light-LUT pragma marker must remain before extension directives and shader code");
