@@ -63,14 +63,15 @@ public final class FlywheelVertexBuiltinRewriter {
             // before Iris transforms the source so both observe effective Flywheel light.
             replacements.put("gl_MultiTexCoord2", "vec4(flw_vertexLight * 256.0, 0.0, 1.0)");
         }
+        if (useLightLut && !shadowPass
+                && IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(source)) {
+            throw new IllegalArgumentException("Flywheel light-LUT marker already exists");
+        }
         String rewritten = transform(source, replacements, true);
         if (useLightLut && !shadowPass) {
             Matcher versionMatcher = VERSION.matcher(rewritten);
             if (!versionMatcher.find()) {
                 throw new IllegalArgumentException("GLSL source must contain a #version directive");
-            }
-            if (IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(rewritten)) {
-                throw new IllegalArgumentException("Flywheel light-LUT marker already exists");
             }
             // Iris' TransformPatcher explicitly accepts parsed #pragma directives
             // and rejects unparsed directives such as #define. GLSL ignores unknown
