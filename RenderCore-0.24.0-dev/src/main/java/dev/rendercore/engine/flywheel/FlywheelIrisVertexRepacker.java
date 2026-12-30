@@ -10,7 +10,7 @@ import java.util.Objects;
  * Iris' extended fields are reordered and encoded for Flywheel's extended
  * attribute: mid-UV, tangent, mid-block, then mc_Entity.</p>
  *
- * <p>No allocation is performed. Absolute ByteBuffer access leaves positions
+ * <p>Tangent packing mirrors Iris' float arithmetic, including its truncation behavior.\n * Mid-block packing follows IrisFLW's byte-lane transform. No allocation is performed.\n * Absolute ByteBuffer access leaves positions
  * unchanged. This implementation is limited to the verified Iris TERRAIN /
  * Flywheel EXT_LAYOUT contract.</p>
  */
@@ -72,11 +72,14 @@ public final class FlywheelIrisVertexRepacker {
             // mc_midTexCoord: Iris offset 36 -> Flywheel extended float bits at 32.
             copy(source, src + IRIS_MID_UV, destination, dst + FLW_MID_UV, 8);
 
-            // at_tangent: signed normalized bytes [-127,127] -> unsigned [0,254].
-            // NormI8.unpack(component)+1 followed by NormI8.pack is a +127 shift.
+            // at_tangent: reproduce IrisFLW's NormI8.unpack + 1.0f + NormI8.pack
+            // operation exactly. It is not always equivalent to a byte-wise +127
+            // because the float multiply is truncated when packed.
             for (int component = 0; component < 4; component++) {
                 int signed = source.get(src + IRIS_TANGENT + component);
-                destination.put(dst + FLW_TANGENT + component, (byte) (signed + 127));
+                float unpacked = signed * (1.0f / 127.0f);
+                int encoded = ((int) ((unpacked + 1.0f) * 127.0f)) & 0xFF;
+                destination.put(dst + FLW_TANGENT + component, (byte) encoded);
             }
 
             // at_midBlock: shift XYZ byte lanes by +128; preserve emission in W.
