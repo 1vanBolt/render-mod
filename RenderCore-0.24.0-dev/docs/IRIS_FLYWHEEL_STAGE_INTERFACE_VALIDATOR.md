@@ -28,7 +28,7 @@ The current implementation rejects:
 - comma-separated declarations and complex declarators;
 - unsized, multidimensional, or non-literal arrays;
 - centroid/sample/invariant/precise qualifiers;
-- negative `location`/`component` values and `component` without an explicit `location`;
+- negative `location`/`component` values (the restricted parser accepts unsigned integer literals only) and `component` without an explicit `location`;
 - empty layout qualifiers and malformed layout-key separators, including a trailing comma;
 - unknown layout keys or qualifiers;
 - mismatched names/types/array sizes/interpolation/location;
