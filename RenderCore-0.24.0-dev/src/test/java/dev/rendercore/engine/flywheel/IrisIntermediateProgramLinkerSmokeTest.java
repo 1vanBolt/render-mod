@@ -24,15 +24,11 @@ public final class IrisIntermediateProgramLinkerSmokeTest {
                 new IrisIntermediateGlShader("#version 150\nout vec4 c; void main() { c = vec4(1.0); }",
                         ShaderType.FRAGMENT, "f");
 
-        try {
-            linker.link(List.of(vertex, fragment), ignored -> {
-                throw new AssertionError("pre-link callback must not run after Iris compilation");
-            });
-            throw new AssertionError("Iris rejection must fail closed");
-        } catch (IllegalStateException expected) {
-            require(expected.getMessage().contains("Iris rejected"),
-                    "unexpected failure reason: " + expected.getMessage());
-        }
+        var rejected = linker.link(List.of(vertex, fragment), ignored -> {
+            throw new AssertionError("pre-link callback must not run after Iris compilation");
+        });
+        require(rejected == IrisUnavailableGlProgram.INSTANCE,
+                "Iris rejection must return the no-op sentinel, not a standalone GL program");
 
         var sources = observed.get();
         require(sources != null, "shader factory was not invoked");
