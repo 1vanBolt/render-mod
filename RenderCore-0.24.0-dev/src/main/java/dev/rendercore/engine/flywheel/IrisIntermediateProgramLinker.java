@@ -23,28 +23,10 @@ public final class IrisIntermediateProgramLinker extends ProgramLinker {
 
     @Override
     public GlProgram link(List<GlShader> shaders, Consumer<GlProgram> preLink) {
-        IrisIntermediateGlShader vertex = null;
-        IrisIntermediateGlShader fragment = null;
-        for (GlShader shader : shaders) {
-            if (!(shader instanceof IrisIntermediateGlShader intermediate)) {
-                throw new IllegalStateException("Iris linker received a non-intermediate Flywheel shader");
-            }
-            if (intermediate.type == ShaderType.VERTEX) {
-                if (vertex != null) throw new IllegalStateException("Multiple Flywheel vertex stages");
-                vertex = intermediate;
-            } else if (intermediate.type == ShaderType.FRAGMENT) {
-                if (fragment != null) throw new IllegalStateException("Multiple Flywheel fragment stages");
-                fragment = intermediate;
-            } else {
-                throw new IllegalStateException("Unsupported Flywheel shader stage: " + intermediate.type);
-            }
-        }
-        if (vertex == null || fragment == null) {
-            throw new IllegalStateException("Iris linker requires exactly one vertex and one fragment stage");
-        }
-
+        IrisIntermediateStagePair stages = IrisIntermediateStagePair.inspect(shaders);
         Optional<GlProgram> shader = factory.create(
-                new IntermediateProgramSources(vertex.name(), vertex.source(), fragment.name(), fragment.source()));
+                new IntermediateProgramSources(stages.vertex().name(), stages.vertex().source(),
+                        stages.fragment().name(), stages.fragment().source()));
         if (shader.isEmpty()) {
             return IrisUnavailableGlProgram.INSTANCE;
         }
