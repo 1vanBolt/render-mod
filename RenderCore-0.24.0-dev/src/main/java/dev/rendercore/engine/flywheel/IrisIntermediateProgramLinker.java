@@ -48,9 +48,11 @@ public final class IrisIntermediateProgramLinker extends ProgramLinker {
                 new IntermediateProgramSources(vertex.name(), vertex.source(), fragment.name(), fragment.source()));
         ShaderInstance instance = shader.orElseThrow(
                 () -> new IllegalStateException("Iris rejected the Flywheel shader program"));
-        IrisShaderInstanceGlProgram program = new IrisShaderInstanceGlProgram(instance);
-        preLink.accept(program);
-        return program;
+        // Flywheel's preLink callback binds GL attribute/output locations before
+        // glLinkProgram(). Iris has already compiled/linked the ShaderInstance,
+        // using IrisVertexFormats and its own output directives, so replaying the
+        // callback here would be too late and could mutate the wrong GL program.
+        return new IrisShaderInstanceGlProgram(instance);
     }
 
     @FunctionalInterface
