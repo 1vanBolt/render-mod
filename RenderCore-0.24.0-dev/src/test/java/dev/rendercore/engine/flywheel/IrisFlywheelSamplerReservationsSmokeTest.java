@@ -57,6 +57,15 @@ public final class IrisFlywheelSamplerReservationsSmokeTest {
         require(plan.externalSamplers().size() == 2,
                 "active instance and light LUT samplers must be registered");
 
+        var sectionsOnly = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
+                Set.of("_flw_instances", "_flw_baseVertex", "_flw_baseInstance",
+                        "_flw_lightSections"));
+        require(sectionsOnly.reservedUnits().equals(Set.of(0, 1, 2, 4, 6)),
+                "T6 should be reserved independently when only the light-section sampler is active");
+        require(sectionsOnly.externalSamplers().size() == 2
+                        && sectionsOnly.externalSamplers().get(1).unit() == 6,
+                "active light-section sampler must be registered on T6");
+
         var full = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
                 Set.of("_flw_instances", "_flw_baseVertex", "_flw_baseInstance",
                         "_flw_lightLut", "_flw_lightSections"));
