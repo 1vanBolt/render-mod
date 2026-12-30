@@ -2,7 +2,7 @@
 
 ## Iris Flywheel Compat
 
-The Flywheel legacy vertex-input mapping expressions in RenderCore's AST vertex adapter are based on the corresponding compatibility mappings in Iris Flywheel Compat.
+The Flywheel legacy vertex-input mapping expressions in RenderCore's AST vertex adapter and the Iris-to-Flywheel extended vertex layout/repacking contract are based on the corresponding compatibility implementation in Iris Flywheel Compat.
 
 - Project: https://github.com/leon-o/iris-flw-compat
 - Reference revision: `d7a7ee55341910c8fef60aa54ed1c0e3f5e1a162`
