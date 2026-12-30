@@ -23,7 +23,8 @@ public final class IrisFlywheelPostTransformColorAdapter {
         DUPLICATE_FLYWHEEL_VERTEX_COLOR_OUTPUT,
         DUPLICATE_IRIS_COLOR_INPUT,
         IRIS_COLOR_REFERENCE_WITHOUT_INPUT,
-        MISSING_COLOR_MODULATOR
+        MISSING_COLOR_MODULATOR,
+        MISSING_AO_INPUT
     }
 
     public record Result(String source, Failure failure, String detail) {
@@ -38,7 +39,7 @@ public final class IrisFlywheelPostTransformColorAdapter {
         }
     }
 
-    public static Result adapt(String transformedVertexSource) {
+    public static Result adapt(String transformedVertexSource, boolean useLightLut) {
         if (transformedVertexSource == null || transformedVertexSource.isBlank()) {
             return rejected(transformedVertexSource == null ? "" : transformedVertexSource,
                     Failure.MISSING_FLYWHEEL_VERTEX_COLOR_OUTPUT, "vertex source is empty");
@@ -68,11 +69,19 @@ public final class IrisFlywheelPostTransformColorAdapter {
             return accepted(transformedVertexSource);
         }
 
+        String colorExpression = "flw_vertexColor";
+        if (useLightLut) {
+            if (!hasIdentifier(tokens, "_flw_ao")) {
+                return rejected(transformedVertexSource, Failure.MISSING_AO_INPUT,
+                        "light-LUT mode requires the _flw_ao input");
+            }
+            colorExpression = "flw_vertexColor * vec4(_flw_ao, _flw_ao, _flw_ao, 1.0)";
+        }
         Declaration input = irisInputs.get(0);
         String withoutIrisInput = transformedVertexSource.substring(0, input.start())
                 + transformedVertexSource.substring(input.end());
         String rewritten = GlslSourceTools.replaceIdentifiers(
-                withoutIrisInput, Map.of("iris_Color", "flw_vertexColor"));
+                withoutIrisInput, Map.of("iris_Color", colorExpression));
 
         List<GlslSourceTools.Token> rewrittenTokens = GlslSourceTools.tokenize(rewritten);
         if (hasIdentifier(rewrittenTokens, "iris_Color")) {
@@ -84,6 +93,11 @@ public final class IrisFlywheelPostTransformColorAdapter {
                     "Iris ColorModulator was not preserved after color input rebinding");
         }
         return accepted(rewritten);
+    }
+
+    public static boolean hasIdentifier(String source, String identifier) {
+        if (source == null) return false;
+        return hasIdentifier(GlslSourceTools.tokenize(source), identifier);
     }
 
     public static boolean hasFlywheelVertexAbi(String preTransformVertexSource) {
