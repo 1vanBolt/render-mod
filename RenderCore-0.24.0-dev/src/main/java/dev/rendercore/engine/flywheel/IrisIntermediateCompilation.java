@@ -5,14 +5,17 @@ import dev.engine_room.flywheel.backend.compile.core.ShaderResult;
 import dev.engine_room.flywheel.backend.gl.shader.ShaderType;
 import dev.engine_room.flywheel.backend.glsl.GlslVersion;
 import dev.engine_room.flywheel.backend.glsl.SourceComponent;
+import dev.engine_room.flywheel.backend.glsl.SourceFile;
+import dev.engine_room.flywheel.lib.util.StringUtil;
 
 /**
  * Mirrors Flywheel's source assembly while deferring actual shader compilation
- * to Iris. Every source-producing method is overridden so the captured source
- * stays byte-for-byte ordered with the base Compilation builder.
+ * to Iris. It preserves Flywheel's #line/file mapping so Iris diagnostics still
+ * point at the original component boundaries.
  */
 public final class IrisIntermediateCompilation extends Compilation {
     private final StringBuilder source = new StringBuilder();
+    private int generatedLines;
 
     @Override
     public void version(GlslVersion version) {
@@ -47,9 +50,20 @@ public final class IrisIntermediateCompilation extends Compilation {
     @Override
     public void appendComponent(SourceComponent component) {
         super.appendComponent(component);
-        source.append('\n').append("#line 0 0 // (intermediate) ")
-                .append(component.name()).append('\n').append(component.source());
+        String componentSource = component.source();
+        if (component instanceof SourceFile file) {
+            int fileId = nextFileId++;
+            source.append("\n#line 0 ").append(fileId).append(" // ")
+                    .append(file.name()).append('\n');
+        } else {
+            source.append("\n#line ").append(generatedLines)
+                    .append(" 0 // (generated) ").append(component.name()).append('\n');
+            generatedLines += StringUtil.countLines(componentSource);
+        }
+        source.append(componentSource);
     }
+
+    private int nextFileId = 1;
 
     @Override
     public ShaderResult compile(ShaderType shaderType, String name) {
