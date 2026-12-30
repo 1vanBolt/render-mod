@@ -51,7 +51,6 @@ dependencies {
 
     // These APIs are needed by standalone smoke-test compilation/execution.
     testImplementation "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:${project.flywheel_target_version}"
-    testImplementation "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
 
     // Iris 1.8.14 bundles glsl-transformer 3.0.0-pre3; compile against that exact AST API.
     // Tests include it directly so the transformer can be exercised without launching Minecraft.
