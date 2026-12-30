@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - rendercore-0.25.0-dev
+      - agent/flywheel-iris-ast-transformer
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
