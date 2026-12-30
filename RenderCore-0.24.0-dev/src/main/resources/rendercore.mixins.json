@@ -13,6 +13,8 @@
     "FlywheelMeshHelperMixin",
     "FlywheelMeshPoolMixin",
     "FlywheelPooledMeshMixin",
+    "IrisFlywheelSamplerReservationMixin",
+    "IrisProgramSamplersBuilderMixin",
     "IrisRenderingPipelineAccessorMixin",
     "IrisRenderingPipelineLifecycleMixin"
   ],
