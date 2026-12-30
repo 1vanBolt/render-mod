@@ -79,6 +79,8 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                         "indexPool", "Ldev/engine_room/flywheel/backend/engine/IndexPool;")
                 && hasMethod(loader, "dev.engine_room.flywheel.backend.engine.MeshPool",
                         "bind", "(Ldev/engine_room/flywheel/backend/gl/array/GlVertexArray;)V", false)
+                && hasMethod(loader, "dev.engine_room.flywheel.backend.engine.MeshPool",
+                        "alloc", "(Ldev/engine_room/flywheel/api/model/Mesh;)Ldev/engine_room/flywheel/backend/engine/MeshPool$PooledMesh;", false)
                 && hasMethod(loader, "dev.engine_room.flywheel.backend.engine.MeshPool$PooledMesh",
                         "byteSize", "()I", false)
                 && hasMethod(loader, "dev.engine_room.flywheel.backend.engine.MeshPool$PooledMesh",
