@@ -7,8 +7,8 @@ import java.util.List;
  *
  * <p>Input must be JCPP-expanded shaderpack source before Iris' TransformPatcher.
  * Already transformed Iris internals are rejected because the legacy builtin
- * rewrite would no longer see the original identifiers. Color modulation is
- * also rejected until the bridge can preserve Iris' ColorModulator semantics.</p>
+ * rewrite would no longer see the original identifiers. Legacy gl_Color is
+ * deliberately preserved for Iris' transform, then rebound by the post-transform adapter.</p>
  */
 public final class IrisFlywheelVertexSourceBoundary {
     private IrisFlywheelVertexSourceBoundary() {
