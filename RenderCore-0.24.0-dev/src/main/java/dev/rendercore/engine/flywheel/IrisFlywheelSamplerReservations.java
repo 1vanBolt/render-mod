@@ -18,10 +18,18 @@ import java.util.Set;
  * reserve their units and assign the linked sampler uniforms to those units.</p>
  */
 public final class IrisFlywheelSamplerReservations {
+    // Iris already reserves T0-T2 for albedo, overlay and lightmap. Flywheel's
+    // sampler2D uniforms can safely share those exact texture bindings.
+    public static final int DIFFUSE_UNIT = 0;
+    public static final int OVERLAY_UNIT = 1;
+    public static final int LIGHT_UNIT = 2;
     public static final int INSTANCE_BUFFER_UNIT = 4;
     public static final int LIGHT_LUT_UNIT = 5;
     public static final int LIGHT_SECTIONS_UNIT = 6;
 
+    private static final String DIFFUSE = "flw_diffuseTex";
+    private static final String OVERLAY = "flw_overlayTex";
+    private static final String LIGHT = "flw_lightTex";
     private static final String INSTANCES = "_flw_instances";
     private static final String BASE_INSTANCE = "_flw_baseInstance";
     private static final String LIGHT_LUT = "_flw_lightLut";
@@ -59,6 +67,17 @@ public final class IrisFlywheelSamplerReservations {
 
         LinkedHashSet<Integer> reserved = new LinkedHashSet<>(irisReservedUnits);
         List<ExternalSampler> externalSamplers = new ArrayList<>();
+
+        // Flywheel's material samplers are sampler2D and intentionally alias
+        // Iris' existing world units: diffuse/albedo T0, overlay T1, lightmap T2.
+        // ExtendedShader binds those texture slots before the draw, and the
+        // Flywheel material setup updates slot 0 to its material texture. Sharing
+        // a unit is legal here because both active uniforms use sampler2D and
+        // consume the same texture binding.
+        addAliasedSampler(uniforms, irisReservedUnits, externalSamplers, DIFFUSE_UNIT, DIFFUSE);
+        addAliasedSampler(uniforms, irisReservedUnits, externalSamplers, OVERLAY_UNIT, OVERLAY);
+        addAliasedSampler(uniforms, irisReservedUnits, externalSamplers, LIGHT_UNIT, LIGHT);
+
         // The instance buffer sampler is part of every instancing program.
         reserved.add(INSTANCE_BUFFER_UNIT);
         externalSamplers.add(new ExternalSampler(INSTANCE_BUFFER_UNIT, INSTANCES));
@@ -77,6 +96,16 @@ public final class IrisFlywheelSamplerReservations {
         }
 
         return Plan.flywheel(reserved, externalSamplers);
+    }
+
+    private static void addAliasedSampler(UniformLookup uniforms, Set<Integer> irisReservedUnits,
+                                          List<ExternalSampler> externalSamplers, int unit, String name) {
+        if (!uniforms.has(name)) return;
+        if (!irisReservedUnits.contains(unit)) {
+            throw new IllegalStateException("Iris world texture unit " + unit
+                    + " is not reserved for active Flywheel sampler " + name);
+        }
+        externalSamplers.add(new ExternalSampler(unit, name));
     }
 
     public static void registerExternalSamplers(int program, Set<Integer> reservedUnits,
