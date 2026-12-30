@@ -1,9 +1,13 @@
 package dev.rendercore.engine.flywheel;
 
 import io.github.douira.glsl_transformer.ast.node.Version;
+import io.github.douira.glsl_transformer.ast.query.Root;
 import io.github.douira.glsl_transformer.ast.query.RootSupplier;
+import io.github.douira.glsl_transformer.ast.query.match.AutoHintedMatcher;
+import io.github.douira.glsl_transformer.ast.node.expression.Expression;
 import io.github.douira.glsl_transformer.ast.transform.JobParameters;
 import io.github.douira.glsl_transformer.ast.transform.SingleASTTransformer;
+import io.github.douira.glsl_transformer.parser.ParseShape;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -14,33 +18,53 @@ import java.util.regex.Pattern;
 /**
  * AST-backed rewriting of legacy vertex built-ins used by Flywheel's vertex template.
  *
- * <p>This is deliberately a narrow first stage, not the complete Flywheel/Iris shader
- * merger. Input must already be preprocessed by Iris/JCPP: unresolved conditional
- * and macro directives are outside this parser boundary. It rewrites reference
- * expressions only; it does not inject Flywheel's vertex main body, remap extended
- * terrain attributes, or compile/link a program. Callers must supply replacement
- * expressions from a verified vertex-layout contract.</p>
- *
- * <p>The GLSL AST implementation is provided by Iris at runtime (Iris shades
- * glsl-transformer). Tests use the upstream library as a test dependency.</p>
+ * <p>Inputs must already be Iris/JCPP-preprocessed. This class only rewrites
+ * expressions; it does not inject the Flywheel template, remap extended terrain
+ * attributes, propagate tangent/UV mutations, or compile/link a program.</p>
  */
 public final class FlywheelVertexBuiltinRewriter {
     private static final Pattern VERSION = Pattern.compile(
             "(?m)^\\s*#version\\s+(\\d+)(?:\\s+\\w+)?[^\\r\\n]*(?:\\r?\\n|$)");
+    private static final AutoHintedMatcher<Expression> FTRANSFORM =
+            new AutoHintedMatcher<>("ftransform()", ParseShape.EXPRESSION);
 
     private FlywheelVertexBuiltinRewriter() {
     }
 
     /**
      * Rewrites only AST reference expressions, never comments, string-like tokens,
-     * or declarations. The input must be Iris/JCPP-preprocessed. An empty map is
-     * rejected to avoid accidentally treating an unconfigured pass as successful.
-     *
-     * @throws IllegalArgumentException when the source has no usable GLSL version
-     *                                  or the replacement map is invalid
-     * @throws RuntimeException when GLSL parsing or AST transformation fails
+     * or declarations. An empty map and invalid mappings fail closed.
      */
     public static String rewriteReferences(String source, Map<String, String> replacements) {
+        return transform(source, replacements, false);
+    }
+
+    /**
+     * Applies the contextual Flywheel/Iris legacy input mappings.
+     *
+     * @param shadowPass whether this program is compiled for the shadow pass
+     * @param useLightLut whether the active Iris material path uses the light LUT
+     */
+    public static String rewriteFlywheelBuiltins(String source,
+                                                  boolean shadowPass,
+                                                  boolean useLightLut) {
+        LinkedHashMap<String, String> replacements = new LinkedHashMap<>();
+        replacements.put("gl_Vertex",
+                "inverse(gl_ProjectionMatrix * gl_ModelViewMatrix) * flw_viewProjection * flw_vertexPos");
+        replacements.put("gl_MultiTexCoord0", "vec4(flw_vertexTexCoord, 0.0, 1.0)");
+        replacements.put("gl_Normal", "flw_vertexNormal");
+        replacements.put("gl_Color", useLightLut
+                ? "flw_vertexColor * vec4(_flw_ao, _flw_ao, _flw_ao, 1.0)"
+                : "flw_vertexColor");
+        if (!shadowPass) {
+            replacements.put("gl_MultiTexCoord1", "vec4(flw_vertexLight * 256.0, 0.0, 1.0)");
+        }
+        return transform(source, replacements, true);
+    }
+
+    private static String transform(String source,
+                                    Map<String, String> replacements,
+                                    boolean rewriteFtransform) {
         Objects.requireNonNull(source, "source");
         Objects.requireNonNull(replacements, "replacements");
         if (replacements.isEmpty()) {
@@ -67,14 +91,19 @@ public final class FlywheelVertexBuiltinRewriter {
         SingleASTTransformer<JobParameters> transformer = new SingleASTTransformer<>();
         transformer.setRootSupplier(RootSupplier.PREFIX_UNORDERED_ED_EXACT);
         transformer.getLexer().version = Version.fromNumber(version);
-        transformer.setTransformation((tree, root) -> root.indexBuildSession(() ->
-                stableReplacements.forEach((identifier, expression) ->
-                        root.replaceReferenceExpressions(transformer, identifier, expression))));
+        transformer.setTransformation((tree, root) -> root.indexBuildSession(() -> {
+            stableReplacements.forEach((identifier, expression) ->
+                    root.replaceReferenceExpressions(transformer, identifier, expression));
+            if (rewriteFtransform) {
+                root.replaceExpressionMatches(transformer, FTRANSFORM,
+                        "flw_viewProjection * flw_vertexPos");
+            }
+        }));
 
         return transformer.transform(source);
     }
 
-    /** Standard legacy vertex inputs mapped to Flywheel's per-instance interface. */
+    /** Baseline mappings without light-LUT, shadow, or ftransform context. */
     public static Map<String, String> standardMappings() {
         LinkedHashMap<String, String> mappings = new LinkedHashMap<>();
         mappings.put("gl_Vertex",
