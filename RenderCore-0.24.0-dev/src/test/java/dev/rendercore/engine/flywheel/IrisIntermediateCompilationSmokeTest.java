@@ -38,6 +38,19 @@ public final class IrisIntermediateCompilationSmokeTest {
         require(shader.handle() == 0, "intermediate token must not allocate a GL shader");
         shader.delete();
         require(shader.invalidated(), "deleting an intermediate token must invalidate its sentinel");
+
+        IrisIntermediateShaderCache cache = new IrisIntermediateShaderCache();
+        var cached = cache.compile(GlslVersion.V150, ShaderType.VERTEX, "cached",
+                ignored -> { }, List.of(component("cache_component", "void main() {}")));
+        require(cached instanceof IrisIntermediateGlShader,
+                "shader cache must return source token instead of a GL shader");
+        require(((IrisIntermediateGlShader) cached).source().contains("void main() {}"),
+                "shader cache must preserve assembled source");
+        require(cache.compile(GlslVersion.V150, ShaderType.VERTEX, "cached",
+                ignored -> { throw new AssertionError("cache hit must not rerun compiler callback"); },
+                List.of(component("cache_component", "void main() {}"))) == cached,
+                "shader cache must reuse the source token");
+        cache.delete();
     }
 
     private static SourceComponent component(String name, String source) {
