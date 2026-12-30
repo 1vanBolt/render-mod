@@ -8,15 +8,19 @@ public final class FlywheelIrisExtendedVertexViewSmokeTest {
     }
 
     public static void main(String[] args) {
-        long source = MemoryUtil.nmemAlloc(FlywheelIrisVertexRepacker.STRIDE * 2L);
-        long destination = MemoryUtil.nmemAlloc(FlywheelIrisVertexRepacker.STRIDE * 2L);
+        long source = MemoryUtil.nmemAlloc(FlywheelIrisVertexRepacker.STRIDE * 2L + 8L);
+        long destination = MemoryUtil.nmemAlloc(FlywheelIrisVertexRepacker.STRIDE * 2L + 8L);
         try {
-            MemoryUtil.memSet(source, 0xCC, FlywheelIrisVertexRepacker.STRIDE * 2L);
-            MemoryUtil.memSet(destination, 0xEE, FlywheelIrisVertexRepacker.STRIDE * 2L);
+            MemoryUtil.memSet(source, 0xCC, FlywheelIrisVertexRepacker.STRIDE * 2L + 8L);
+            MemoryUtil.memSet(destination, 0xEE, FlywheelIrisVertexRepacker.STRIDE * 2L + 8L);
 
             FlywheelIrisExtendedVertexDefaults.initialize(source, 2);
             assertNeutral(source, 0);
             assertNeutral(source, 1);
+            for (int i = 0; i < 8; i++) {
+                assertByte(source, FlywheelIrisVertexRepacker.STRIDE * 2 + i, 0xCC,
+                        "guard after final vertex");
+            }
 
             // A generic Flywheel mesh writes only the common 32-byte prefix.
             // Its writes must not disturb the preinitialized extension lane.
