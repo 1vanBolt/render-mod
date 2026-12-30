@@ -20,7 +20,7 @@ import java.util.Objects;
  * while the program is current. The caller must set per-draw values before
  * calling {@link #bind()}.</p>
  */
-public final class IrisShaderInstanceGlProgram extends GlProgram implements IrisFlywheelDrawSubmission.Program {
+public final class IrisShaderInstanceGlProgram extends GlProgram implements IrisFlywheelDrawSubmission.Program<Material> {
     private final ShaderInstance shaderInstance;
     private final IrisFlywheelDrawUniforms drawUniforms;
 
