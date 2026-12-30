@@ -258,6 +258,10 @@ public final class IrisFlywheelStageInterfaceValidator {
                                     "malformed layout qualifier separator");
                         }
                         p++;
+                        if (p >= close) {
+                            return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, null,
+                                    "layout qualifier must not end with a comma");
+                        }
                     }
                 }
                 i = close + 1;
