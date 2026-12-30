@@ -171,3 +171,8 @@ This proposal does not:
 - Enable the current fragment gate.
 - Register or activate the Flywheel backend.
 - Change user configs, installed mods, or the user's Minecraft instance.
+
+
+## Exact Iris target artifact
+
+The user's target is the NeoForge build `iris-neoforge-1.8.14-beta.1+mc1.21.1.jar`, Modrinth version ID `KduFYu4t` (Maven coordinate `maven.modrinth:YL57xq9U:KduFYu4t`). This is the artifact that must be used for final ABI/source validation. The upstream Iris source snapshot cited in this design note is not a substitute for inspecting this exact JAR and its matching source revision.
