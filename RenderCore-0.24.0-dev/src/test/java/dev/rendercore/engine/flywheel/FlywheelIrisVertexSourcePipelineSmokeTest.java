@@ -116,6 +116,8 @@ public final class FlywheelIrisVertexSourcePipelineSmokeTest {
                 colorSource, flywheel, new FlywheelIrisVertexSourcePipeline.Options(false, true)).source();
         require(colorComposed.contains("gl_Color"),
                 "legacy gl_Color must reach Iris TransformPatcher unchanged for ColorModulator preservation");
+        require(colorComposed.contains("rendercore_flywheel_light_lut_enabled"),
+                "light-LUT option must be carried through the Iris transform boundary");
 
         String alreadyTransformed = iris.replace("gl_MultiTexCoord0", "iris_UV0");
         expectFailure(() -> FlywheelIrisVertexSourcePipeline.compose(
