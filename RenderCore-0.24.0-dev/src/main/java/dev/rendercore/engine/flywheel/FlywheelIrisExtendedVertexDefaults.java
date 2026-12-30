@@ -32,7 +32,7 @@ public final class FlywheelIrisExtendedVertexDefaults {
             MemoryUtil.memPutByte(vertex + TANGENT_OFFSET + 3, (byte) 0xFE); // handedness +1
             MemoryUtil.memSet(vertex + MID_BLOCK_OFFSET, 0x80, 3); // zero mid-block XYZ
             MemoryUtil.memPutByte(vertex + MID_BLOCK_OFFSET + 3, (byte) 0); // emission
-            MemoryUtil.memPutLong(vertex + MC_ENTITY_OFFSET, 0L);
+            MemoryUtil.memPutInt(vertex + MC_ENTITY_OFFSET, 0);
         }
     }
 }
