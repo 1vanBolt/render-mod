@@ -24,12 +24,13 @@ public final class FlywheelIrisExtendedVertexViewSmokeTest {
             // meshes that only write DefaultVertexList's vanilla attributes.
             assertLane(sourceMemory, 32, 0x00, "midU low");
             assertLane(sourceMemory, 36, 0x00, "midV low");
-            assertLane(sourceMemory, 40, 0x7F, "tangent neutral");
+            assertLane(sourceMemory, 40, 0x7F, "tangent X neutral");
+            assertLane(sourceMemory, 43, 0xFE, "tangent handedness +1");
             assertLane(sourceMemory, 44, 0x80, "midBlock neutral");
             assertLane(sourceMemory, 47, 0x00, "emission neutral");
             assertLane(sourceMemory, 48, 0x00, "entity neutral");
-            assertLane(sourceMemory + FlywheelIrisVertexLayout.EXT_STRIDE, 40, 0x7F,
-                    "second vertex tangent neutral");
+            assertLane(sourceMemory + FlywheelIrisVertexLayout.EXT_STRIDE, 43, 0xFE,
+                    "second vertex tangent handedness +1");
 
             // MeshTree creates PosTexNormalVertexView meshes, which write only
             // Flywheel's common attributes and do not know Iris extension fields.
@@ -45,7 +46,8 @@ public final class FlywheelIrisExtendedVertexViewSmokeTest {
             vanillaMeshView.normalY(0, 1.0f);
             vanillaMeshView.normalZ(0, 0.0f);
             vanillaMeshView.writeAll(source);
-            assertLane(sourceMemory, 40, 0x7F, "generic MeshTree mesh tangent remains neutral");
+            assertLane(sourceMemory, 40, 0x7F, "generic MeshTree mesh tangent XYZ remains neutral");
+            assertLane(sourceMemory, 43, 0xFE, "generic MeshTree mesh tangent handedness remains +1");
             assertLane(sourceMemory, 44, 0x80, "generic MeshTree mesh midBlock remains neutral");
             assertLane(sourceMemory, 48, 0x00, "generic MeshTree mesh mc_Entity remains neutral");
 
