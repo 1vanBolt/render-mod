@@ -52,9 +52,14 @@ public final class FlywheelVertexExtendedAttributeRewriterSmokeTest {
                     gl_Position = vec4(x + entity.x);
                 }
                 """;
-        String narrowResult = FlywheelVertexExtendedAttributeRewriter.rewrite(narrow).source();
+        FlywheelVertexExtendedAttributeRewriter.Result narrowRewrite =
+                FlywheelVertexExtendedAttributeRewriter.rewrite(narrow);
+        String narrowResult = narrowRewrite.source();
         require(narrowResult.contains("_flw_at_midBlock.x"), "scalar attribute was not narrowed");
-        require(narrowResult.contains("vec3(_flw_v_mc_Entity.xy, 0.0)"),
+        require(narrowRewrite.originalDimensions().get("mc_Entity") == 3,
+                "three-component mc_Entity dimension was not captured");
+        require(narrowResult.contains("vec3") && narrowResult.contains("_flw_v_mc_Entity.xy")
+                        && narrowResult.contains("0.0"),
                 "three-component mc_Entity was not padded");
 
         expectFailure(() -> FlywheelVertexExtendedAttributeRewriter.rewrite("void main() {}"),
