@@ -78,23 +78,25 @@ public final class FlywheelVertexExtendedAttributeRewriter {
                         return;
                     }
 
-                    var matchingMember = declaration.getMembers().stream()
+                    var matchingMembers = declaration.getMembers().stream()
                             .filter(member -> EXTENDED_ATTRIBUTES.contains(member.getName().getName()))
-                            .findAny();
-                    if (matchingMember.isEmpty()) {
+                            .toList();
+                    if (matchingMembers.isEmpty()) {
                         return;
                     }
 
                     if (declaration.getType().getTypeSpecifier()
                             instanceof BuiltinNumericTypeSpecifier numericType) {
-                        String name = matchingMember.get().getName().getName();
                         int[] typeDimensions = numericType.type.getDimensions();
                         int dimension = typeDimensions.length > 0 ? typeDimensions[0] : 1;
-                        if (dimension < 1 || dimension > 4) {
-                            throw new IllegalArgumentException(
-                                    "unsupported vector dimension for " + name + ": " + dimension);
+                        for (var member : matchingMembers) {
+                            String name = member.getName().getName();
+                            if (dimension < 1 || dimension > 4) {
+                                throw new IllegalArgumentException(
+                                        "unsupported vector dimension for " + name + ": " + dimension);
+                            }
+                            dimensions.put(name, dimension);
                         }
-                        dimensions.put(name, dimension);
                     }
                     external.detachAndDelete();
                 });
