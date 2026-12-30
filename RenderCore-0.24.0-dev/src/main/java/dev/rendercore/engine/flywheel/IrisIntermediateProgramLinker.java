@@ -3,6 +3,7 @@ package dev.rendercore.engine.flywheel;
 import dev.engine_room.flywheel.backend.compile.core.ProgramLinker;
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 import dev.engine_room.flywheel.backend.gl.shader.GlShader;
+import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 import dev.engine_room.flywheel.backend.gl.shader.ShaderType;
 
 import java.util.List;
@@ -43,7 +44,7 @@ public final class IrisIntermediateProgramLinker extends ProgramLinker {
             throw new IllegalStateException("Iris linker requires exactly one vertex and one fragment stage");
         }
 
-        Optional<IrisShaderInstanceGlProgram> shader = factory.create(
+        Optional<GlProgram> shader = factory.create(
                 new IntermediateProgramSources(vertex.name(), vertex.source(), fragment.name(), fragment.source()));
         if (shader.isEmpty()) {
             return IrisUnavailableGlProgram.INSTANCE;
@@ -57,7 +58,7 @@ public final class IrisIntermediateProgramLinker extends ProgramLinker {
 
     @FunctionalInterface
     public interface ShaderInstanceFactory {
-        Optional<IrisShaderInstanceGlProgram> create(IntermediateProgramSources sources);
+        Optional<GlProgram> create(IntermediateProgramSources sources);
     }
 
     public record IntermediateProgramSources(
