@@ -26,9 +26,9 @@ Flywheel's public `BackendManager` only exposes the selected backend, on/off sta
 The built-in backend definitions are in `Backends`:
 
 - `INSTANCING` is supported only when instancing capability/programs are ready **and** `!ShadersModHelper.isShaderPackInUse()`.
-- `INDIRECT` is supported only when indirect capability/programs are ready **and** `!ShadersModHelper.isShaderPackInUse()` is false — i.e. it is disabled when no shaderpack? More precisely, its predicate is `GlCompat.SUPPORTS_INDIRECT && IndirectPrograms.allLoaded() && !ShadersModHelper.isShaderPackInUse()`.
+- `INDIRECT` is supported only when indirect capability/programs are ready **and** `!ShadersModHelper.isShaderPackInUse()`.
 
-Correction to avoid a misleading assumption: both built-in backends' predicates include `!ShadersModHelper.isShaderPackInUse()`. Therefore, when a shaderpack is active, **neither built-in GPU backend is supported**; Flywheel falls back to its off backend unless a separate compatibility backend is registered by another integration. Do not assume the stock indirect backend is currently active under Iris.
+Therefore, when a shaderpack is active, **neither built-in GPU backend is supported** by these predicates; Flywheel falls back to its off backend unless a separate compatibility backend is registered by another integration. Do not assume the stock indirect backend is currently active under Iris.
 
 A custom backend registration is possible, but it must supply a real `Engine`. The built-in `EngineImpl` accepts a `DrawManager`; the latter owns instancer creation/initialization, mesh pool, frame submission, crumbling, cleanup and fallback. Registering a high-priority `SimpleBackend` without a complete compatible engine/draw manager would not activate a functioning renderer.
 
