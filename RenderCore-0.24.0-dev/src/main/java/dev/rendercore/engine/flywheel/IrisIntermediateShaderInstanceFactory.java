@@ -1,0 +1,62 @@
+package dev.rendercore.engine.flywheel;
+
+import net.irisshaders.iris.gl.shader.StandardMacros;
+import net.irisshaders.iris.helpers.StringPair;
+import net.irisshaders.iris.shaderpack.preprocessor.JcppProcessor;
+import net.minecraft.client.renderer.ShaderInstance;
+
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * Builds an Iris linker factory for one resolved Flywheel program role.
+ * Both Iris and Flywheel vertex sources are passed through Iris/JCPP's
+ * environment preprocessing before the AST source-composition pipeline.
+ */
+public final class IrisIntermediateShaderInstanceFactory {
+    private IrisIntermediateShaderInstanceFactory() {
+    }
+
+    public static IrisIntermediateProgramLinker.ShaderInstanceFactory forResolvedProgram(
+            IrisProgramSourceResolver.ResolvedProgram resolved,
+            String derivedName,
+            FlywheelIrisVertexSourcePipeline.Options options) {
+        Objects.requireNonNull(resolved, "resolved");
+        if (derivedName == null || derivedName.isBlank()) {
+            throw new IllegalArgumentException("derivedName must not be blank");
+        }
+        Objects.requireNonNull(options, "options");
+        if (options.shadowPass() != resolved.shadowPass()) {
+            throw new IllegalArgumentException("shadow option does not match resolved Iris program");
+        }
+
+        return sources -> create(resolved, derivedName, options, sources);
+    }
+
+    private static Optional<ShaderInstance> create(
+            IrisProgramSourceResolver.ResolvedProgram resolved,
+            String derivedName,
+            FlywheelIrisVertexSourcePipeline.Options options,
+            IrisIntermediateProgramLinker.IntermediateProgramSources flywheelSources) {
+        if (flywheelSources == null || flywheelSources.vertexSource().isBlank()
+                || flywheelSources.fragmentSource().isBlank()) {
+            return Optional.empty();
+        }
+
+        try {
+            String irisVertex = resolved.source().getVertexSource().orElseThrow();
+            Iterable<StringPair> environmentDefines = StandardMacros.createStandardEnvironmentDefines();
+            String preprocessedIrisVertex =
+                    JcppProcessor.glslPreprocessSource(irisVertex, environmentDefines);
+            String preprocessedFlywheelVertex =
+                    JcppProcessor.glslPreprocessSource(flywheelSources.vertexSource(), environmentDefines);
+
+            String name = derivedName + "_" + flywheelSources.vertexName()
+                    + "_" + flywheelSources.fragmentName();
+            return IrisFlywheelShaderFactory.createFromPreprocessedSources(
+                    resolved, name, preprocessedIrisVertex, preprocessedFlywheelVertex, options);
+        } catch (LinkageError | RuntimeException exception) {
+            return Optional.empty();
+        }
+    }
+}
