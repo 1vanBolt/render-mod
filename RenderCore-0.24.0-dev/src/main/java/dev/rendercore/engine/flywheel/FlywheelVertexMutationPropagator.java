@@ -67,8 +67,11 @@ public final class FlywheelVertexMutationPropagator {
                         return;
                     }
 
-                    String mirroredAssignment = ASTPrinter.printSimple(statement)
-                            .replace("v." + memberName, replacementTarget);
+                    String statementSource = ASTPrinter.printSimple(statement);
+                    Pattern memberPattern = Pattern.compile(
+                            "\\bv\\." + Pattern.quote(memberName) + "\\b");
+                    String mirroredAssignment = memberPattern.matcher(statementSource)
+                            .replaceAll(Matcher.quoteReplacement(replacementTarget));
                     CompoundStatement compound = statement.getAncestor(CompoundStatement.class);
                     if (compound == null) {
                         throw new IllegalStateException("Flywheel mutation statement has no compound parent");
