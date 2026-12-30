@@ -78,7 +78,8 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
                     () -> { }, () -> { }, () -> { }, () -> { });
             throw new AssertionError("negative base vertex must be rejected");
         } catch (IllegalArgumentException expected) {
-            // Expected before bind or draw submission.
+            require(program.events.equals(List.of("clear")),
+                    "wrapper must clear when per-draw setup rejects offsets: " + program.events);
         }
     }
 
