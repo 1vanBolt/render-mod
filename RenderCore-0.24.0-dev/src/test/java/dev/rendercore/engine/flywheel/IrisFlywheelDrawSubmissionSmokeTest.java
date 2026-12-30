@@ -18,6 +18,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         verifyInvalidatedAfterBindIsSkipped(material);
         verifyClearRunsAfterCallbackFailure(material);
         verifyCleanupFailureIsSuppressedOnPrimaryFailure(material);
+        verifyCleanupFailurePropagatesWithoutPrimaryFailure(material);
         verifyInvalidOffsetsAreRejected(material);
     }
 
@@ -161,6 +162,26 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         }
         require(events.get(events.size() - 1).equals("clear"),
                 "cleanup must still be attempted after draw failure: " + events);
+    }
+
+    private static void verifyCleanupFailurePropagatesWithoutPrimaryFailure(Object material) {
+        List<String> events = new ArrayList<>();
+        RuntimeException clearFailure = new IllegalArgumentException("synthetic cleanup-only failure");
+        RecordingProgram program = new RecordingProgram(events, true, false, clearFailure);
+        try {
+            IrisFlywheelDrawSubmission.submit(
+                    program, material, 3, 1, false,
+                    () -> events.add("environment"),
+                    () -> events.add("material"),
+                    () -> events.add("restore-shaderpack-state"),
+                    () -> events.add("sampler"),
+                    () -> events.add("draw"));
+            throw new AssertionError("cleanup-only failure must propagate");
+        } catch (IllegalArgumentException expected) {
+            require(expected == clearFailure, "cleanup-only exception must be propagated unchanged");
+        }
+        require(events.get(events.size() - 1).equals("clear"),
+                "cleanup must be attempted after successful draw: " + events);
     }
 
     private static void verifyInvalidOffsetsAreRejected(Object material) {
