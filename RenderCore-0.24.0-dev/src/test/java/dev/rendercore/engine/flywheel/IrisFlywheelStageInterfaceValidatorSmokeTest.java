@@ -185,6 +185,18 @@ public final class IrisFlywheelStageInterfaceValidatorSmokeTest {
         expect(IrisFlywheelStageInterfaceValidator.Failure.UNSUPPORTED_DECLARATION,
                 """
                 #version 330
+                layout() out float value;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout() in float value;
+                void main() {}
+                """);
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.UNSUPPORTED_DECLARATION,
+                """
+                #version 330
                 layout(location = 0,) out float value;
                 void main() { gl_Position = vec4(0.0); }
                 """,
