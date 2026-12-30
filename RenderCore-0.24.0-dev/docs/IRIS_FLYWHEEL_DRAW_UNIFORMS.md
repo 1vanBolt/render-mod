@@ -2,52 +2,54 @@
 
 ## Scope
 
-`IrisFlywheelDrawUniforms` is the first concrete uniform upload layer for the future Iris-aware Flywheel instancing draw manager. It is intentionally separate from shader compilation and does not register or activate a backend.
+`IrisFlywheelDrawUniforms` uploads per-draw values to a program owned by Iris. It is not a DrawManager and does not submit meshes, bind textures, configure material render state, or restore global GL state.
 
-The required order is:
+`IrisShaderInstanceGlProgram` owns the wrapper lifecycle only. Iris retains ownership of the ShaderInstance and native GL program; wrapper deletion invalidates the Flywheel-facing handle but does not close or delete the Iris program.
 
-1. Resolve an Iris-owned `ShaderInstance` for the Flywheel program role.
-2. Stage material, mesh base vertex and base-instance index with `IrisShaderInstanceGlProgram.setAdditionUniform(...)`.
-3. Call `bind(shadowPass)`. This calls `ShaderInstance.apply()` first, then uploads Flywheel/Iris bridge uniforms while the Iris program is bound.
-4. Call the active Flywheel environment's `environment.setupDraw(program)` after bind. It supplies per-environment values such as `flw_ModelViewProjMat` and `_flw_lightingSceneUniform`; the Sable-specific `setUInt` override is needed here.
-5. Apply `MaterialRenderState`, bind the instance-buffer sampler and required light/overlay textures, then submit the Flywheel mesh/instance draw.
-6. Call `clear()` to restore Minecraft's shader binding convention.
+## Required call order
+
+A future Iris-aware instanced DrawManager must use this order for each draw:
+
+1. Resolve the program for the instance type, context shader, material, OIT mode and explicit shadow-pass state.
+2. Skip `IrisUnavailableGlProgram.INSTANCE` before any bind or mesh submission.
+3. Reject an `IrisShaderInstanceGlProgram` when `isAvailable()` is false.
+4. Call `setAdditionUniform(material, mesh.baseVertex(), baseInstance, shadowPass)`.
+5. Call `bind()`. This calls `ShaderInstance.apply()` first, then uploads the Iris/Flywheel bridge uniforms while the Iris program is current.
+6. Call the Flywheel environment's `setupDraw(program)` and material render-state setup.
+7. Bind the instance-buffer sampler and submit the draw.
+8. Call `clear()` in a `finally` block so the ShaderInstance is unbound and pending per-draw state is discarded.
+
+The order matters: uniform uploads before `ShaderInstance.apply()` would target whichever GL program happened to be current. The explicit shadow flag matters because Flywheel's `PipelineProgramKey` does not identify shadow rendering.
 
 ## Uniform contract
 
 | Uniform | Source | Upload |
 | --- | --- | --- |
-| `iris_ProjMat` | Iris G-buffer projection, or `ShadowRenderer.PROJECTION` for shadow | mat4 |
-| `iris_ModelViewMat` | Iris G-buffer model-view, or `ShadowRenderer.MODELVIEW` for shadow | mat4 |
+| `iris_ProjMat` | Iris G-buffer projection, or shadow projection | mat4 |
+| `iris_ModelViewMat` | Iris G-buffer model-view, or shadow model-view | mat4 |
 | `iris_NormalMat` | inverse-transpose of selected model-view | mat3 |
-| `_flw_baseVertex` | Flywheel mesh allocation base vertex | uint normally, int with Sable |
-| `_flw_baseInstance` | selected instance index | int |
-| `_flw_packedMaterial` | `MaterialEncoder.packUberShader` and `packProperties` | uvec2 normally, ivec2 with Sable |
-| `atlasSize` | active texture atlas dimensions; 2048×2048 fallback for non-atlas textures | ivec2 |
+| `atlasSize` | current material texture atlas dimensions | ivec2 |
+| `_flw_baseVertex` | Flywheel mesh base vertex | uint, or int with Sable |
+| `_flw_baseInstance` | Flywheel instance index | int |
+| `_flw_packedMaterial` | Flywheel packed uber-shader and material properties | uvec2, or ivec2 with Sable |
 
-Absent/optimized-out uniforms have location -1 and are skipped.
+Absent uniforms (location -1) are ignored, as required for shaderpack programs that optimize out unused values.
 
-The signed/unsigned exception is deliberately limited to Flywheel-specific uniforms and mirrors IrisFLW's Sable compatibility rule. In addition to the packed base-vertex/material fields above, `IrisShaderInstanceGlProgram.setUInt` maps only `_flw_lightingSceneUniform` to `setInt` when Sable is loaded; Flywheel's environment setup can upload this field after program bind. It must not be generalized to unrelated shader uniforms. Sable's presence is checked through NeoForge's loaded-mod list.
+## Sable handling
 
-## ShaderInstance safety
+The signed integer workaround is intentionally scoped to three Flywheel uniforms: base vertex, packed material, and `_flw_lightingSceneUniform` when Flywheel's environment setup uploads it through `GlProgram.setUInt`. It is selected when the Sable mod is loaded, matching the IrisFLW compatibility behavior for Veil's unsupported unsigned uniform path. Do not globalize this behavior to unrelated Iris or Flywheel uniforms.
 
-IrisFLW reports that Minecraft's `ShaderInstance.apply()` may dereference `MODEL_VIEW_MATRIX` even when the shaderpack optimized that uniform away. The constructor therefore installs the same identity-matrix fallback when the field is null. RenderCore declares the required NeoForge access transformer in `src/main/resources/META-INF/accesstransformer.cfg` (`protected-f net.minecraft.client.renderer.ShaderInstance MODEL_VIEW_MATRIX`), matching IrisFLW's access requirement. Iris still owns the ShaderInstance and GL program; the RenderCore wrapper never closes the shader or deletes the GL program.
+This does not yet implement Sable's embedded-light scene ID, scene matrix, render-origin, sky-light scale, or the boolean-return validation around Sable light fetch functions. The parent intermediate shader factory now fails closed while Sable is loaded; the signed upload path is preparatory only.
 
-## Activation blockers
+## ShaderInstance safety and wrapper lifecycle
 
-This helper is not yet a renderer. A future DrawManager must still:
+IrisFLW reports that Minecraft's `ShaderInstance.apply()` may dereference `MODEL_VIEW_MATRIX` even when the shaderpack optimized that uniform away. The wrapper installs the identity-matrix fallback when the field is null. RenderCore declares the required NeoForge access transformer in `src/main/resources/META-INF/accesstransformer.cfg` (`protected-f net.minecraft.client.renderer.ShaderInstance MODEL_VIEW_MATRIX`).
 
-- Skip `IrisUnavailableGlProgram.INSTANCE` before binding or drawing, and reject an `IrisShaderInstanceGlProgram` when `isAvailable()` is false. The wrapper's own `bind/clear` methods also fail closed after invalidation.
-- Call `setAdditionUniform` for every draw and pass the correct shadow flag to `bind(boolean)`.
-- Call `environment.setupDraw(program)` after every program bind and before submission; it supplies Flywheel's environment-specific matrices/lighting uniforms.
-- Bind Flywheel's instance buffer, light/overlay textures and per-environment state.
-- Preserve material render state and restore GL state on every exit path.
-- Implement or safely disable OIT passes.
-- Preserve crumbling texture selection and base-instance semantics.
-- Rebuild program wrappers when Iris pipeline generation changes and invalidate them before pipeline destruction.
+The wrapper never closes the Iris ShaderInstance or deletes its GL program. Its `delete()` invalidates only the Flywheel-facing handle. `isAvailable()` exposes that state, and `bind()/clear()` fail closed after invalidation. The DrawManager must still invalidate wrappers before Iris destroys the owning pipeline.
 
-No runtime OpenGL test is claimed. The helper has only compile-level validation pending; target testing must use the 1.21.1 NeoForge + Iris 1.8.14 + Sodium + Sable/Veil configuration, then MakeUp shaderpack and Create/Aeronautics moving contraptions. Do not enable the backend until those tests pass.
+## Atlas behavior
 
+For a `TextureAtlas`, the bridge reads the actual dimensions through Iris' `TextureAtlasAccessor`. Non-atlas textures use a 2048×2048 fallback, matching the existing IrisFLW reference behavior. This fallback is a compatibility default, not a general guarantee for arbitrary resource packs; a future DrawManager may want to make non-atlas dimensions explicit.
 
 ## DrawManager integration map
 
@@ -57,10 +59,24 @@ The Flywheel 1.0.7 instancing manager is a useful control-flow reference, but it
 | --- | --- |
 | `render(...)` preamble | Call `super.render`, update/delete empty instancers, sort draws, flush the mesh pool and light storage. |
 | frame binding | Bind `Uniforms`, the extended-format VAO, light/overlay textures and the instance light buffers. |
-| opaque submit | Resolve Iris program for instance/context/material/OIT-off/shadow role; skip sentinel or invalid wrapper; stage addition uniforms; `bind(shadow)`; `environment.setupDraw(program)`; material state; instance sampler; draw; clear in `finally`. |
+| opaque submit | Resolve Iris program for instance/context/material/OIT-off/shadow role; skip sentinel or invalid wrapper; stage addition uniforms; `bind()`; `environment.setupDraw(program)`; material state; instance sampler; draw; clear in `finally`. |
 | OIT submit | Do not route through Flywheel's standalone OIT programs. Add Iris-owned depth-range/coefficient/evaluate/composite passes or keep this path disabled. |
 | crumbling | Preserve breaking texture selection and per-instance base index; bind `Samplers.CRUMBLING` and use the crumbling material/program role. |
 | delete | Release instancers, meshes, buffers and VAO; invalidate all Flywheel wrappers before Iris destroys the owning pipeline. |
 | fallback | Invalidate instancing programs and request a level renderer rebuild only when the fallback backend is known to be available. |
 
 A key blocker is the mesh pool: stock Flywheel emits its compact internal vertex layout, while Iris' extended TERRAIN layout is 52 bytes. The custom DrawManager must use a real extended vertex ingestion/repacker before submission; changing only the shader program wrapper is insufficient. Sable remains gated independently until its dedicated vertex template and embedded-light scene state are implemented.
+
+## Explicit non-goals
+
+This bridge does not yet cover:
+
+- OIT depth-range, coefficient generation, transmittance/depth reconstruction, evaluation or composite passes.
+- Crumbling texture selection, blend override and progress-specific draw state.
+- Instance-buffer and Iris sampler-unit collision handling.
+- Flywheel light/overlay texture binding and material GL state.
+- Sable embedded-light scene uniforms.
+- Per-draw GL state snapshot/restore and exception-safe submission.
+- Shadow pass lifecycle capture and reset.
+
+The stock Flywheel DrawManager does not call this bridge. Do not install the intermediate compilation harness or enable a custom backend until a DrawManager owns all the paths above and skips the unavailable-program sentinel.
