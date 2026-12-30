@@ -1,14 +1,14 @@
 package dev.rendercore.mixin;
 
+import dev.rendercore.engine.flywheel.FlywheelIrisMeshAbiGate;
+
 import dev.engine_room.flywheel.backend.engine.IndexPool;
 import dev.engine_room.flywheel.backend.engine.MeshPool;
 import dev.engine_room.flywheel.backend.gl.array.GlVertexArray;
 import dev.engine_room.flywheel.backend.gl.buffer.GlBuffer;
 import dev.engine_room.flywheel.lib.vertex.VertexView;
 import dev.rendercore.engine.flywheel.FlywheelIrisBridgeLifecycle;
-import dev.rendercore.engine.flywheel.FlywheelIrisExtendedVertexLayout;
 import dev.rendercore.engine.flywheel.FlywheelIrisVertexLayout;
-import net.irisshaders.iris.api.v0.IrisApi;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
@@ -45,9 +45,6 @@ public abstract class FlywheelMeshPoolMixin {
     }
 
     private static boolean rendercore$extendedPathActive() {
-        return FlywheelIrisBridgeLifecycle.isExtendedVertexFormatActive()
-                && IrisApi.getInstance().isShaderPackInUse()
-                && FlywheelIrisExtendedVertexLayout.inspect()
-                == dev.rendercore.engine.flywheel.FlywheelExtendedVertexLayoutContract.Failure.NONE;
+        return FlywheelIrisMeshAbiGate.isReady();
     }
 }
