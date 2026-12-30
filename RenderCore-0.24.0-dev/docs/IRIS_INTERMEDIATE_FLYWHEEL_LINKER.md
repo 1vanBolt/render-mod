@@ -38,3 +38,16 @@ This is not yet connected to Flywheel's live `PipelineCompiler`, `InstancedDrawM
 The cache and harness are render-thread confined. Their invalidation must run on the render thread because the wrapper invalidates Flywheel handles and Iris owns actual shader destruction. Iris pipeline replacement must invalidate wrappers before the old pipeline is destroyed.
 
 No runtime tests on the target NeoForge 1.21.1 / Iris / MakeUp stack are claimed.
+
+## Next DrawManager binding contract
+
+The existing IrisFLW reference draw path demonstrates that `ShaderInstance.apply()` alone is insufficient. A real RenderCore DrawManager/program adapter must supply at least:
+
+- Iris G-buffer projection, model-view and derived normal matrices for world rendering; shadow projection/model-view matrices for shadow rendering.
+- Flywheel `_flw_baseVertex`, `_flw_baseInstance`, packed material uniforms and atlas dimensions.
+- Sable-aware signed/unsigned uniform types for `_flw_baseVertex` and `_flw_packedMaterial`; do not assume one GLSL integer representation for both Sable states.
+- The active environment's per-draw setup, instance-buffer sampler binding, diffuse/overlay/light textures, and Flywheel material GL state.
+- A separate crumbling path using the breaking texture and base-instance selection.
+- OIT's depth-range, coefficient-generation, evaluation and composite passes. These must be shaderpack-compatible; Flywheel's standalone OIT programs cannot be reused blindly with Iris.
+
+The draw loop must skip `IrisUnavailableGlProgram.INSTANCE` before binding or submitting a mesh. It must restore GL state on every exit path and invalidate cached Iris wrappers before their owning pipeline is destroyed.
