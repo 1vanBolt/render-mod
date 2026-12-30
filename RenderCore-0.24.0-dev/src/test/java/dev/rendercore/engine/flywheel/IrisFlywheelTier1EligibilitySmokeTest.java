@@ -23,6 +23,16 @@ public final class IrisFlywheelTier1EligibilitySmokeTest {
         require(!IrisFlywheelTier1Eligibility.inspectProgram(null).eligible(),
                 "null program descriptor must fail closed");
 
+        var mismatchedAttestation = IrisFlywheelTier1Eligibility.inspectProgram(
+                new IrisFlywheelTier1Eligibility.ProgramDescriptor(
+                        "flywheel:instance/posed.vert", "DEFAULT",
+                        "flywheel:light/smooth_when_embedded.glsl",
+                        "flywheel:material/default.vert", "flywheel:material/default.frag",
+                        false, false, "OFF", IrisFlywheelTier1SourceAttestorSmokeTest.attestedTransformed()));
+        require(mismatchedAttestation.failures().contains(
+                        IrisFlywheelTier1Eligibility.ProgramFailure.INSTANCE_LAYOUT_NOT_ATTESTED),
+                "attestation for transformed layout must not authorize posed instance layout");
+
         var neutral = IrisFlywheelTier1Eligibility.inspectMaterial(program, materialDescriptor(true, true));
         require(neutral.eligible(), "fully bridged neutral material should be eligible");
 
