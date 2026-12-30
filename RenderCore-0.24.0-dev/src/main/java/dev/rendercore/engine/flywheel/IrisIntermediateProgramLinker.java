@@ -1,6 +1,7 @@
 package dev.rendercore.engine.flywheel;
 
 import dev.engine_room.flywheel.backend.compile.core.ProgramLinker;
+import dev.rendercore.logging.RenderCoreLog;
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 import dev.engine_room.flywheel.backend.gl.shader.GlShader;
 import dev.engine_room.flywheel.backend.gl.shader.ShaderType;
@@ -23,11 +24,25 @@ public final class IrisIntermediateProgramLinker extends ProgramLinker {
 
     @Override
     public GlProgram link(List<GlShader> shaders, Consumer<GlProgram> preLink) {
-        IrisIntermediateStagePair stages = IrisIntermediateStagePair.inspect(shaders);
-        Optional<GlProgram> shader = factory.create(
-                new IntermediateProgramSources(stages.vertex().name(), stages.vertex().source(),
-                        stages.fragment().name(), stages.fragment().source()));
-        if (shader.isEmpty()) {
+        IrisIntermediateStagePair stages;
+        try {
+            stages = IrisIntermediateStagePair.inspect(shaders);
+        } catch (IllegalArgumentException invalidStages) {
+            RenderCoreLog.warn("Iris intermediate linker rejected Flywheel stage set: "
+                    + invalidStages.getMessage());
+            return IrisUnavailableGlProgram.INSTANCE;
+        }
+
+        Optional<GlProgram> shader;
+        try {
+            shader = factory.create(new IntermediateProgramSources(
+                    stages.vertex().name(), stages.vertex().source(),
+                    stages.fragment().name(), stages.fragment().source()));
+        } catch (LinkageError | RuntimeException failure) {
+            RenderCoreLog.error("Iris intermediate linker rejected Flywheel program", failure);
+            return IrisUnavailableGlProgram.INSTANCE;
+        }
+        if (shader == null || shader.isEmpty()) {
             return IrisUnavailableGlProgram.INSTANCE;
         }
         // Flywheel's preLink callback binds GL attribute/output locations before
