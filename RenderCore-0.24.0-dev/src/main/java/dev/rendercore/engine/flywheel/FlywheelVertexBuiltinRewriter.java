@@ -54,16 +54,30 @@ public final class FlywheelVertexBuiltinRewriter {
                 "inverse(gl_ProjectionMatrix * gl_ModelViewMatrix) * flw_viewProjection * flw_vertexPos");
         replacements.put("gl_MultiTexCoord0", "vec4(flw_vertexTexCoord, 0.0, 1.0)");
         replacements.put("gl_Normal", "flw_vertexNormal");
-        replacements.put("gl_Color", useLightLut && !shadowPass
-                ? "flw_vertexColor * vec4(_flw_ao, _flw_ao, _flw_ao, 1.0)"
-                : "flw_vertexColor");
+        // Keep gl_Color intact here. Iris' VanillaTransformer must first expand
+        // it to iris_Color * iris_ColorModulator; the post-transform adapter then
+        // rebinds only iris_Color to flw_vertexColor without losing modulation.
         if (!shadowPass) {
             replacements.put("gl_MultiTexCoord1", "vec4(flw_vertexLight * 256.0, 0.0, 1.0)");
             // Iris aliases gl_MultiTexCoord2 to gl_MultiTexCoord1. Rewrite both
             // before Iris transforms the source so both observe effective Flywheel light.
             replacements.put("gl_MultiTexCoord2", "vec4(flw_vertexLight * 256.0, 0.0, 1.0)");
         }
-        return transform(source, replacements, true);
+        String rewritten = transform(source, replacements, true);
+        if (useLightLut && !shadowPass) {
+            Matcher versionMatcher = VERSION.matcher(rewritten);
+            if (!versionMatcher.find()) {
+                throw new IllegalArgumentException("GLSL source must contain a #version directive");
+            }
+            if (rewritten.contains("rendercore_flywheel_light_lut_enabled")) {
+                throw new IllegalArgumentException("Flywheel light-LUT marker already exists");
+            }
+            int insertion = versionMatcher.end();
+            rewritten = rewritten.substring(0, insertion)
+                    + "const int rendercore_flywheel_light_lut_enabled = 1;\n"
+                    + rewritten.substring(insertion);
+        }
+        return rewritten;
     }
 
     private static String transform(String source,
@@ -114,7 +128,6 @@ public final class FlywheelVertexBuiltinRewriter {
                 "inverse(gl_ProjectionMatrix * gl_ModelViewMatrix) * flw_viewProjection * flw_vertexPos");
         mappings.put("gl_MultiTexCoord0", "vec4(flw_vertexTexCoord, 0.0, 1.0)");
         mappings.put("gl_Normal", "flw_vertexNormal");
-        mappings.put("gl_Color", "flw_vertexColor");
         return java.util.Collections.unmodifiableMap(mappings);
     }
 
