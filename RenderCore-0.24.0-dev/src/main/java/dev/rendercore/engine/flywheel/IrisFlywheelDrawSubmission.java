@@ -93,12 +93,18 @@ public final class IrisFlywheelDrawSubmission {
                     program.clear();
                 } catch (RuntimeException | Error cleanupFailure) {
                     if (primaryFailure != null) {
-                        primaryFailure.addSuppressed(cleanupFailure);
+                        suppress(primaryFailure, cleanupFailure);
                     } else {
                         throw cleanupFailure;
                     }
                 }
             }
+        }
+    }
+
+    private static void suppress(Throwable primaryFailure, Throwable secondaryFailure) {
+        if (primaryFailure != secondaryFailure) {
+            primaryFailure.addSuppressed(secondaryFailure);
         }
     }
 
@@ -109,7 +115,7 @@ public final class IrisFlywheelDrawSubmission {
             try {
                 restore.run();
             } catch (RuntimeException | Error restoreFailure) {
-                primaryFailure.addSuppressed(restoreFailure);
+                suppress(primaryFailure, restoreFailure);
             }
             throw primaryFailure;
         }

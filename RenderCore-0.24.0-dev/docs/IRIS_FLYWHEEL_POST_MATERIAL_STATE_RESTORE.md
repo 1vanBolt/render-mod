@@ -18,7 +18,7 @@ The extended `IrisFlywheelDrawSubmission.submit(..., shaderpackStateRestore, ...
 6. Geometry draw.
 7. Iris wrapper cleanup in `finally`.
 
-The restoration callback runs even when material setup throws after partially mutating state. If restoration also throws, its exception is attached as suppressed to the original material exception. The same primary-exception preservation applies to final Iris wrapper cleanup: a cleanup failure is suppressed when another failure is already in flight, and is propagated normally when it is the only failure.
+The restoration callback runs even when material setup throws after partially mutating state. If restoration also throws, its exception is attached as suppressed to the original material exception unless both callbacks throw the same exception object, in which case self-suppression is skipped so the primary failure remains intact. The same primary-exception preservation applies to final Iris wrapper cleanup: a cleanup failure is suppressed when another failure is already in flight, and is propagated normally when it is the only failure.
 
 ## Required callback contract
 
