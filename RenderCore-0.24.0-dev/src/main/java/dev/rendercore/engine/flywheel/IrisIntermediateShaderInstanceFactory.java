@@ -1,5 +1,6 @@
 package dev.rendercore.engine.flywheel;
 
+import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 import net.irisshaders.iris.gl.shader.StandardMacros;
 import net.irisshaders.iris.helpers.StringPair;
 import net.irisshaders.iris.shaderpack.preprocessor.JcppProcessor;
@@ -32,7 +33,7 @@ public final class IrisIntermediateShaderInstanceFactory {
         return sources -> create(resolved, derivedName, options, sources);
     }
 
-    private static Optional<IrisShaderInstanceGlProgram> create(
+    private static Optional<GlProgram> create(
             IrisProgramSourceResolver.ResolvedProgram resolved,
             String derivedName,
             FlywheelIrisVertexSourcePipeline.Options options,
