@@ -1,0 +1,81 @@
+package dev.rendercore.engine.flywheel;
+
+import java.util.Set;
+
+/** Pure checks for the active-uniform-driven Iris/Flywheel sampler ABI plan. */
+public final class IrisFlywheelSamplerReservationsSmokeTest {
+    private static final Set<Integer> IRIS_RESERVED = Set.of(0, 1, 2);
+
+    private IrisFlywheelSamplerReservationsSmokeTest() {
+    }
+
+    public static void main(String[] args) {
+        ignoresOrdinaryIrisPrograms();
+        reservesOnlyActiveInstancingSamplers();
+        reservesOptionalEmbeddedLightSamplersIndependently();
+        rejectsPartialFlywheelSignatures();
+        doesNotMutateIrisReservedSet();
+        System.out.println("IrisFlywheelSamplerReservationsSmokeTest: PASS");
+    }
+
+    private static void ignoresOrdinaryIrisPrograms() {
+        var plan = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
+                Set.of("colortex0", "depthtex0", "shadowtex0", "dhDepthTex"));
+        require(!plan.flywheelInstancing() && !plan.rejected(),
+                "ordinary Iris program must not be treated as Flywheel");
+        require(plan.reservedUnits().equals(IRIS_RESERVED),
+                "ordinary Iris reserved units must remain unchanged");
+        require(plan.externalSamplers().isEmpty(),
+                "ordinary Iris program must not register external Flywheel samplers");
+    }
+
+    private static void reservesOnlyActiveInstancingSamplers() {
+        var plan = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
+                Set.of("_flw_instances", "_flw_baseVertex", "_flw_packedMaterial",
+                        "colortex0", "shadowtex0", "dhDepthTex"));
+        require(plan.flywheelInstancing() && !plan.rejected(),
+                "complete instancing signature must be accepted");
+        require(plan.reservedUnits().equals(Set.of(0, 1, 2, 4)),
+                "only T4 should be reserved when embedded light samplers are inactive");
+        require(plan.externalSamplers().size() == 1
+                        && plan.externalSamplers().get(0).unit() == 4
+                        && plan.externalSamplers().get(0).uniformName().equals("_flw_instances"),
+                "instance texture buffer must be registered as external T4 sampler");
+    }
+
+    private static void reservesOptionalEmbeddedLightSamplersIndependently() {
+        var plan = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
+                Set.of("_flw_instances", "_flw_baseVertex", "_flw_packedMaterial",
+                        "_flw_lightLut"));
+        require(plan.reservedUnits().equals(Set.of(0, 1, 2, 4, 5)),
+                "only active T4/T5 samplers should be reserved");
+        require(plan.externalSamplers().size() == 2,
+                "active instance and light LUT samplers must be registered");
+
+        var full = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
+                Set.of("_flw_instances", "_flw_baseVertex", "_flw_packedMaterial",
+                        "_flw_lightLut", "_flw_lightSections"));
+        require(full.reservedUnits().equals(Set.of(0, 1, 2, 4, 5, 6)),
+                "full embedded-light ABI must reserve T4-T6");
+    }
+
+    private static void rejectsPartialFlywheelSignatures() {
+        var missingBase = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
+                Set.of("_flw_instances", "_flw_packedMaterial"));
+        require(missingBase.rejected(), "partial Flywheel ABI must fail closed");
+        var missingSampler = IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
+                Set.of("_flw_baseVertex", "_flw_packedMaterial"));
+        require(missingSampler.rejected(), "missing instance sampler must fail closed");
+    }
+
+    private static void doesNotMutateIrisReservedSet() {
+        IrisFlywheelSamplerReservations.inspect(IRIS_RESERVED,
+                Set.of("_flw_instances", "_flw_baseVertex", "_flw_packedMaterial"));
+        require(IRIS_RESERVED.equals(Set.of(0, 1, 2)),
+                "Iris immutable reserved set must not be mutated");
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
