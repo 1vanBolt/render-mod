@@ -55,6 +55,12 @@ dependencies {
     testImplementation 'io.github.douira:glsl-transformer:3.0.0-pre3'
     // Native address helper used by the direct-buffer repacker smoke test.
     testImplementation 'org.lwjgl:lwjgl:3.3.3'
+    // The native repacker smoke test exercises LWJGL's direct-memory helpers.
+    // Include all desktop classifiers so the same test works on CI Linux and local Windows/macOS.
+    testRuntimeOnly 'org.lwjgl:lwjgl:3.3.3:natives-windows'
+    testRuntimeOnly 'org.lwjgl:lwjgl:3.3.3:natives-linux'
+    testRuntimeOnly 'org.lwjgl:lwjgl:3.3.3:natives-macos'
+    testRuntimeOnly 'org.lwjgl:lwjgl:3.3.3:natives-macos-arm64'
 }
 
 sourceSets.main.resources {
