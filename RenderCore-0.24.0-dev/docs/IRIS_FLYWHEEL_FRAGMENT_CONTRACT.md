@@ -266,18 +266,18 @@ This matters to the current RenderCore draw wrapper: PR #56's `IrisFlywheelDrawS
 
 This is a concrete framebuffer-state hazard from the source call path, not yet a demonstrated in-game regression. Do not treat Iris `clear()` as a harmless per-draw unbind. Before activating submission, choose and test an explicit policy:
 
-- Capture the framebuffer/viewport state established by Iris `apply()`, run the required Iris sampler/uniform cleanup, then restore the active render target and viewport; or
+- Capture the currently bound framebuffer, run the required Iris sampler/uniform cleanup, then restore the previously bound framebuffer through Minecraft's GL state wrapper; or
 - Defer Iris `clear()` to a lifecycle boundary where switching to the main target is correct, while ensuring no per-draw Iris state leaks between submissions.
 
 The chosen policy must be validated for ordinary G-buffer draws, multiple Flywheel materials in one render pass, shadow rendering, before/after-translucent transitions, exceptions, and shader reload. A simple test that only asserts `clear()` is called in `finally` is insufficient; it proves cleanup execution but not framebuffer preservation.
 
-### Shadow-pass sequence makes this more than a cosmetic concern
+### Shadow-pass viewport clarification
 
-The same Iris source snapshot's `ShadowRenderer.renderShadows()` establishes the shadow viewport at the beginning of the pass, renders opaque terrain, resets the viewport after terrain (explicitly because Sodium may override it), then renders entities and block entities, flushes their buffers, copies pre-translucent depth, renders translucent terrain, and only at the end binds Minecraft's main render target and restores the window-sized viewport.
+The same Iris source snapshot's `ShadowRenderer.renderShadows()` establishes a shadow-sized viewport, renders opaque terrain, resets the viewport after terrain (explicitly because Sodium may override it), then renders entities and block entities before the pass-level cleanup.
 
-Therefore a per-draw `ExtendedShader.clear()` during the entity/block-entity portion is out of phase with the pass-level cleanup: it can bind the main target and reset the viewport before `ShadowRenderer` reaches its own end-of-pass restore. The next `ExtendedShader.apply()` rebinds the shadow framebuffer, but its source path does not re-establish the shadow viewport. This makes later shadow draws vulnerable to using the wrong viewport even if their framebuffer is rebound correctly.
+Important correction: Iris `ExtendedShader.clear()` calls `getMainRenderTarget().bindWrite(false)`. In Minecraft 1.21.1, the boolean is the `setViewport` argument; `false` means this call binds the main framebuffer **without requesting a viewport change**. Therefore the source path supports a framebuffer-binding hazard, but does **not** support the earlier claim that this particular clear call resets the shadow viewport. The next Iris `apply()` rebinds the pass framebuffer; the viewport should remain whatever the pass established unless another operation changes it.
 
-The exact viewport side effect of Minecraft's `RenderTarget.bindWrite(false)` should still be confirmed against the target runtime, but the ordering hazard is sufficiently concrete that per-draw delegation to Iris `clear()` must not be accepted without a runtime assertion of both draw-FBO binding and viewport after each Flywheel draw.
+The required regression assertion is therefore the active framebuffer binding after each Flywheel draw/cleanup. Viewport can be recorded as an additional invariant, but it must not be described as a known side effect of `bindWrite(false)`. The framebuffer guard should restore only the framebuffer binding, avoiding an unnecessary viewport query/update.
 
 ## Sampler-unit ownership hazard
 
