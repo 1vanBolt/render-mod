@@ -15,6 +15,7 @@ public final class IrisIntermediateCompilationSmokeTest {
     public static void main(String[] args) {
         IrisIntermediateCompilation compilation = new IrisIntermediateCompilation();
         compilation.version(GlslVersion.V150);
+        compilation.define(ShaderType.VERTEX.define);
         compilation.define("FLW_TEST");
         compilation.requireExtension("GL_ARB_explicit_attrib_location");
         compilation.appendComponent(component("generated_header", "struct TestVertex { vec3 pos; };"));
