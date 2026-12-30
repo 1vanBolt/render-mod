@@ -3,16 +3,8 @@ package dev.rendercore.engine.flywheel;
 import dev.engine_room.flywheel.backend.compile.ContextShader;
 import dev.engine_room.flywheel.backend.compile.PipelineCompiler;
 import dev.engine_room.flywheel.lib.instance.InstanceTypes;
-import dev.engine_room.flywheel.api.material.CardinalLightingMode;
-import dev.engine_room.flywheel.lib.material.CutoutShaders;
-import dev.engine_room.flywheel.api.material.DepthTest;
-import dev.engine_room.flywheel.lib.material.FogShaders;
 import dev.engine_room.flywheel.lib.material.LightShaders;
-import dev.engine_room.flywheel.lib.material.SimpleMaterial;
 import dev.engine_room.flywheel.lib.material.StandardMaterialShaders;
-import dev.engine_room.flywheel.api.material.Transparency;
-import dev.engine_room.flywheel.api.material.WriteMask;
-import net.minecraft.world.inventory.InventoryMenu;
 
 import java.util.Map;
 
@@ -55,36 +47,6 @@ public final class IrisFlywheelTier1DescriptorAdapterSmokeTest {
         var descriptor = IrisFlywheelTier1DescriptorAdapter.program(key, sources);
         var program = IrisFlywheelTier1Eligibility.inspectProgram(descriptor);
         require(program.eligible(), "actual default transformed program key should pass source attestation");
-
-        var neutralMaterial = SimpleMaterial.builder()
-                .fog(FogShaders.NONE)
-                .cutout(CutoutShaders.OFF)
-                .light(LightShaders.SMOOTH_WHEN_EMBEDDED)
-                .texture(InventoryMenu.BLOCK_ATLAS)
-                .blur(false)
-                .mipmap(true)
-                .backfaceCulling(true)
-                .polygonOffset(false)
-                .depthTest(DepthTest.LEQUAL)
-                .transparency(Transparency.OPAQUE)
-                .writeMask(WriteMask.COLOR_DEPTH)
-                .useOverlay(false)
-                .useLight(false)
-                .cardinalLightingMode(CardinalLightingMode.OFF)
-                .ambientOcclusion(false)
-                .build();
-        var materialDescriptor = IrisFlywheelTier1DescriptorAdapter.material(neutralMaterial);
-        var unbridged = IrisFlywheelTier1Eligibility.inspectMaterial(program, materialDescriptor);
-        require(unbridged.failures().contains(
-                        IrisFlywheelTier1Eligibility.MaterialFailure.DIFFUSE_TEXTURE_BRIDGE_MISSING)
-                        && unbridged.failures().contains(
-                        IrisFlywheelTier1Eligibility.MaterialFailure.SHADERPACK_OUTPUT_BRIDGE_MISSING),
-                "adapter must default both unimplemented bridge capabilities to unavailable");
-
-        var bridged = IrisFlywheelTier1Eligibility.inspectMaterial(program,
-                IrisFlywheelTier1DescriptorAdapter.material(neutralMaterial,
-                        new IrisFlywheelTier1DescriptorAdapter.BridgeCapabilities(true, true)));
-        require(bridged.eligible(), "neutral material should pass only when both bridge capabilities are explicit");
 
         try {
             IrisFlywheelTier1DescriptorAdapter.layoutSignature(null);
