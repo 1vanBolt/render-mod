@@ -33,7 +33,7 @@ The factory closure captures a resolved pipeline generation, but `IrisFlywheelSh
 
 ## PipelineCompiler installation seam — verified against Flywheel 1.0.7-48
 
-The exact Flywheel source revision associated with the target 1.0.7-48 line is `dbc2c6318e7626298948e6d75734350a2cd99044`. In that source:
+The Flywheel source revision used for the 1.0.7-48 release-line ABI audit is `dbc2c6318e7626298948e6d75734350a2cd99044`. The artifact-suffix-to-commit mapping has not been independently confirmed from published Maven metadata, so this is a source-revision reference for the target release line, not a claim that the suffix mapping is proven. In that source:
 
 - `PipelineCompiler` is final and stores a private `CompilationHarness<PipelineProgramKey>`.
 - Its package-private static `create(...)` builds a `Compile.ProgramStitcher<PipelineProgramKey>` and ends by calling `ProgramStitcher.harness(marker, sources)`.
