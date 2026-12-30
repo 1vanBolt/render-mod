@@ -6,9 +6,7 @@ import net.irisshaders.iris.gl.shader.StandardMacros;
 import net.irisshaders.iris.helpers.StringPair;
 import net.irisshaders.iris.shaderpack.preprocessor.JcppProcessor;
 
-import java.util.ArrayList;
 import java.util.Objects;
-import net.neoforged.fml.ModList;
 import java.util.Optional;
 
 /**
@@ -46,14 +44,18 @@ public final class IrisIntermediateShaderInstanceFactory {
             return Optional.empty();
         }
 
+        // Sable requires a dedicated Flywheel vertex template and additional
+        // lighting-scene uniforms. The current RenderCore source pipeline does
+        // not implement that ABI, so do not create a partially compatible program.
+        if (net.neoforged.fml.ModList.get().isLoaded("sable")) {
+            RenderCoreLog.warn("Iris/Flywheel shader creation is disabled while Sable is loaded; "
+                    + "the Sable lighting-scene and shader-template ABI is not implemented yet");
+            return Optional.empty();
+        }
+
         try {
             String irisVertex = resolved.source().getVertexSource().orElseThrow();
-            var environmentDefines = new ArrayList<>(StandardMacros.createStandardEnvironmentDefines());
-            if (ModList.get().isLoaded("sable")) {
-                // IrisFLW's Sable shader variant changes the signedness of selected
-                // Flywheel uniforms; the GL upload bridge mirrors that ABI.
-                environmentDefines.add(new StringPair("IRISFLW_SABLE_COMPAT", ""));
-            }
+            Iterable<StringPair> environmentDefines = StandardMacros.createStandardEnvironmentDefines();
             String preprocessedIrisVertex =
                     JcppProcessor.glslPreprocessSource(irisVertex, environmentDefines);
             String preprocessedFlywheelVertex =
