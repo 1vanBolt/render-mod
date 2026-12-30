@@ -1,10 +1,8 @@
 package dev.rendercore.engine.flywheel;
 
-import dev.engine_room.flywheel.api.material.Material;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.lang.reflect.Proxy;
 
 /** Verifies draw ordering, unavailable-program rejection, and finally cleanup. */
 public final class IrisFlywheelDrawSubmissionSmokeTest {
@@ -12,9 +10,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
     }
 
     public static void main(String[] args) {
-        Material material = (Material) Proxy.newProxyInstance(
-                Material.class.getClassLoader(), new Class<?>[]{Material.class},
-                (proxy, method, invocationArgs) -> null);
+        Object material = new Object();
         verifySuccessfulOrder(material);
         verifyUnavailableProgramIsSkipped(material);
         verifyInvalidatedAfterBindIsSkipped(material);
@@ -22,7 +18,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         verifyInvalidOffsetsAreRejected(material);
     }
 
-    private static void verifySuccessfulOrder(Material material) {
+    private static void verifySuccessfulOrder(Object material) {
         List<String> events = new ArrayList<>();
         RecordingProgram program = new RecordingProgram(events, true);
         boolean submitted = IrisFlywheelDrawSubmission.submit(
@@ -38,7 +34,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
                 "unexpected draw order: " + events);
     }
 
-    private static void verifyUnavailableProgramIsSkipped(Material material) {
+    private static void verifyUnavailableProgramIsSkipped(Object material) {
         List<String> events = new ArrayList<>();
         RecordingProgram program = new RecordingProgram(events, false);
         boolean submitted = IrisFlywheelDrawSubmission.submit(
@@ -52,7 +48,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         require(events.isEmpty(), "unavailable program must not touch GL-facing callbacks: " + events);
     }
 
-    private static void verifyInvalidatedAfterBindIsSkipped(Material material) {
+    private static void verifyInvalidatedAfterBindIsSkipped(Object material) {
         List<String> events = new ArrayList<>();
         RecordingProgram program = new RecordingProgram(events, true, true);
         boolean submitted = IrisFlywheelDrawSubmission.submit(
@@ -67,7 +63,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
                 "invalidated wrapper must skip all later callbacks and clear: " + events);
     }
 
-    private static void verifyClearRunsAfterCallbackFailure(Material material) {
+    private static void verifyClearRunsAfterCallbackFailure(Object material) {
         List<String> events = new ArrayList<>();
         RecordingProgram program = new RecordingProgram(events, true);
         try {
@@ -89,7 +85,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
                 "program clear must run after draw failure: " + events);
     }
 
-    private static void verifyInvalidOffsetsAreRejected(Material material) {
+    private static void verifyInvalidOffsetsAreRejected(Object material) {
         RecordingProgram program = new RecordingProgram(new ArrayList<>(), true);
         try {
             IrisFlywheelDrawSubmission.submit(program, material, -1, 0, false,
@@ -101,7 +97,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         }
     }
 
-    private static final class RecordingProgram implements IrisFlywheelDrawSubmission.Program {
+    private static final class RecordingProgram implements IrisFlywheelDrawSubmission.Program<Object> {
         private final List<String> events;
         private boolean available;
         private final boolean invalidateOnBind;
@@ -122,7 +118,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         }
 
         @Override
-        public void setAdditionUniform(Material material, int baseVertex, int baseInstance, boolean shadowPass) {
+        public void setAdditionUniform(Object material, int baseVertex, int baseInstance, boolean shadowPass) {
             if (baseVertex < 0 || baseInstance < 0) {
                 throw new IllegalArgumentException("negative base offset");
             }
