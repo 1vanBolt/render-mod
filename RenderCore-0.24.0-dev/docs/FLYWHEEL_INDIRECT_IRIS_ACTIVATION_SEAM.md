@@ -72,6 +72,8 @@ Reference:
 
 The indirect vertex shader computes `drawIndex = gl_DrawID + _flw_baseDraw`, reads `MeshDrawCommand` from the draw SSBO, unpacks material properties, and emits `flat out uvec2 _flw_packedMaterial`. The fragment shader reads that varying and unpacks fog/cutout/material state before calling the Flywheel fragment main.
 
+The current Flywheel `IndirectCullingGroup.submit` path calls `drawProgram.bind()` directly and does not call RenderCore's `IrisFlywheelDrawSubmission.submit` or `IrisShaderInstanceGlProgram.setAdditionUniform`. Consequently, the wrapper's `pendingMaterial` remains null on this path and its `IrisFlywheelDrawUniforms.apply` is not invoked. The helper is not just ABI-incomplete for indirect draws; it is also not wired into the indirect submission call site.
+
 Consequences for RenderCore:
 - `IrisFlywheelDrawUniforms.apply(Material, baseVertex, baseInstance, shadowPass)` does not reproduce this transport. It uploads a uniform named `_flw_packedMaterial`, but the indirect pipeline declares a **varying** with that name, not a uniform.
 - `baseInstance` is supplied by the indirect draw command and consumed through `gl_BaseInstance[ARB]`; it is not the wrapper's pending per-draw uniform.
