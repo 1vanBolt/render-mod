@@ -46,8 +46,16 @@ public final class IrisShaderInstanceGlProgram extends GlProgram {
     }
 
     public void bind(boolean shadowPass) {
+        if (isInvalid()) {
+            return;
+        }
         shaderInstance.apply();
         drawUniforms.apply(drawMaterial, meshBaseVertex, instanceIndex, shadowPass);
+    }
+
+    /** True only while this wrapper still references a live Iris-owned program. */
+    public boolean isAvailable() {
+        return !isInvalid();
     }
 
     /**
@@ -65,7 +73,9 @@ public final class IrisShaderInstanceGlProgram extends GlProgram {
 
     /** Mirrors Minecraft's ShaderInstance.clear() without transferring ownership. */
     public void clear() {
-        shaderInstance.clear();
+        if (!isInvalid()) {
+            shaderInstance.clear();
+        }
     }
 
     public ShaderInstance shaderInstance() {
