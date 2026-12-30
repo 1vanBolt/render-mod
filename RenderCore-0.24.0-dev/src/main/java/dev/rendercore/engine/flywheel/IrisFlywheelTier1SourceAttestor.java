@@ -34,13 +34,13 @@ public final class IrisFlywheelTier1SourceAttestor {
     private static final Map<String, InstanceContract> INSTANCE_CONTRACTS = Map.of(
             "flywheel:instance/transformed.vert", new InstanceContract(
                     "829b0c44e931fbbf004ad10e0bd146d9daaf099bb1232a741939789b5dabc609",
-                    "color:normalized_ubyte[4]|overlay:short[2]|light:ushort[2]|pose:float_mat4"),
+                    "size=76;align=4;color:normalized_ubyte[4]@0+4/0|overlay:short[2]@4+4/0|light:ushort[2]@8+4/0|pose:float_mat4@12+64/0"),
             "flywheel:instance/posed.vert", new InstanceContract(
                     "f6c0c2ba8d464d75823b76f00a54d9acf7b5f20d020d53a8889186036f7cd824",
-                    "color:normalized_ubyte[4]|overlay:short[2]|light:ushort[2]|pose:float_mat4|normal:float_mat3"),
+                    "size=112;align=4;color:normalized_ubyte[4]@0+4/0|overlay:short[2]@4+4/0|light:ushort[2]@8+4/0|pose:float_mat4@12+64/0|normal:float_mat3@76+36/0"),
             "flywheel:instance/oriented.vert", new InstanceContract(
                     "d11968fcfc8e79b10f0f2abf9155e805ae7f0c2df434f4bd27395f0182a7ab01",
-                    "color:normalized_ubyte[4]|overlay:short[2]|light:ushort[2]|position:float[3]|pivot:float[3]|rotation:float[4]")
+                    "size=52;align=4;color:normalized_ubyte[4]@0+4/0|overlay:short[2]@4+4/0|light:ushort[2]@8+4/0|position:float[3]@12+12/0|pivot:float[3]@24+12/0|rotation:float[4]@36+16/0")
     );
 
     private IrisFlywheelTier1SourceAttestor() {
