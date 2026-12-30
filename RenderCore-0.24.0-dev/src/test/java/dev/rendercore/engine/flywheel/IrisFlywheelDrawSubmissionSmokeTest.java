@@ -17,6 +17,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         verifyUnavailableProgramIsSkipped(material);
         verifyInvalidatedAfterBindIsSkipped(material);
         verifyClearRunsAfterCallbackFailure(material);
+        verifyCleanupFailureIsSuppressedOnPrimaryFailure(material);
         verifyInvalidOffsetsAreRejected(material);
     }
 
@@ -135,6 +136,33 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
                 "program clear must run after draw failure: " + events);
     }
 
+    private static void verifyCleanupFailureIsSuppressedOnPrimaryFailure(Object material) {
+        List<String> events = new ArrayList<>();
+        RuntimeException drawFailure = new IllegalStateException("synthetic draw failure");
+        RuntimeException clearFailure = new IllegalArgumentException("synthetic clear failure");
+        RecordingProgram program = new RecordingProgram(events, true, false, clearFailure);
+        try {
+            IrisFlywheelDrawSubmission.submit(
+                    program, material, 3, 1, false,
+                    () -> events.add("environment"),
+                    () -> events.add("material"),
+                    () -> events.add("restore-shaderpack-state"),
+                    () -> events.add("sampler"),
+                    () -> {
+                        events.add("draw");
+                        throw drawFailure;
+                    });
+            throw new AssertionError("draw failure must propagate");
+        } catch (IllegalStateException expected) {
+            require(expected == drawFailure, "primary draw exception must be preserved");
+            require(expected.getSuppressed().length == 1
+                            && expected.getSuppressed()[0] == clearFailure,
+                    "cleanup failure must be suppressed onto the primary draw exception");
+        }
+        require(events.get(events.size() - 1).equals("clear"),
+                "cleanup must still be attempted after draw failure: " + events);
+    }
+
     private static void verifyInvalidOffsetsAreRejected(Object material) {
         RecordingProgram program = new RecordingProgram(new ArrayList<>(), true);
         try {
@@ -151,15 +179,22 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         private final List<String> events;
         private boolean available;
         private final boolean invalidateOnBind;
+        private final RuntimeException clearFailure;
 
         private RecordingProgram(List<String> events, boolean available) {
-            this(events, available, false);
+            this(events, available, false, null);
         }
 
         private RecordingProgram(List<String> events, boolean available, boolean invalidateOnBind) {
+            this(events, available, invalidateOnBind, null);
+        }
+
+        private RecordingProgram(List<String> events, boolean available,
+                                 boolean invalidateOnBind, RuntimeException clearFailure) {
             this.events = events;
             this.available = available;
             this.invalidateOnBind = invalidateOnBind;
+            this.clearFailure = clearFailure;
         }
 
         @Override
@@ -184,6 +219,7 @@ public final class IrisFlywheelDrawSubmissionSmokeTest {
         @Override
         public void clear() {
             events.add("clear");
+            if (clearFailure != null) throw clearFailure;
         }
     }
 
