@@ -58,6 +58,9 @@ public final class FlywheelVertexBuiltinRewriter {
                 : "flw_vertexColor");
         if (!shadowPass) {
             replacements.put("gl_MultiTexCoord1", "vec4(flw_vertexLight * 256.0, 0.0, 1.0)");
+            // Iris aliases gl_MultiTexCoord2 to gl_MultiTexCoord1. Rewrite both
+            // before Iris transforms the source so both observe effective Flywheel light.
+            replacements.put("gl_MultiTexCoord2", "vec4(flw_vertexLight * 256.0, 0.0, 1.0)");
         }
         return transform(source, replacements, true);
     }
