@@ -348,14 +348,14 @@ The source audit identifies a narrower route than globally reserving every Flywh
 
 A targeted Mixin implementation can therefore use two small interception points:
 
-1. At the `ProgramSamplers.builder(program, reservedUnits)` call inside `ExtendedShader`, inspect the already-linked GL program's active uniforms. If the Flywheel instancing signature is present (`_flw_instances`, `_flw_baseVertex`, and `_flw_packedMaterial`), copy the Iris reserved set and add T4. Add T5 and/or T6 only when `_flw_lightLut` / `_flw_lightSections` are active. Pass the expanded set to the builder.
-2. At `ProgramSamplers.Builder.build()`, call `addExternalSampler(4, "_flw_instances")` and the matching T5/T6 registrations for active uniforms. The builder now accepts those external bindings because the units were reserved before Iris allocated any shaderpack samplers.
+1. At the `ProgramSamplers.builder(program, reservedUnits)` call inside `ExtendedShader`, inspect the already-linked GL program's active uniforms. If the Flywheel instancing signature is present (`_flw_instances`, `_flw_baseVertex`, and `_flw_packedMaterial`), copy the Iris reserved set and add T4, T5 and T6. This is required even if one of the light sampler uniforms is optimized out: `InstancedDrawManager.render()` calls `InstancedLight.bind()` before drawing, and that method binds both T5 and T6 unconditionally. Pass the expanded set to the builder.
+2. At `ProgramSamplers.Builder.build()`, call `addExternalSampler(4, "_flw_instances")` and add T5/T6 external uniform assignments only for active `_flw_lightLut` / `_flw_lightSections` uniforms. The builder now accepts those external bindings because T4-T6 were reserved before Iris allocated any shaderpack samplers. The units are always reserved for an instancing program, but only active sampler uniforms need an assignment.
 
 This keeps Iris' normal dynamic allocator intact and prevents collisions with shaderpack colortex/depth/shadow/custom/DH samplers. It also avoids consuming T4-T6 for non-Flywheel programs. The registration must occur before `build()`, not after the program has been applied.
 
 ### ABI separation and constraints
 
-- The OpenGL 3.3 instancing path uses texture-buffer samplers: T4 for instances, T5/T6 for optional embedded-light buffers. This is the target path for the user's OpenGL-first setup.
+- The OpenGL 3.3 instancing path uses texture-buffer samplers: T4 for instances, T5/T6 for embedded-light buffers. Flywheel binds all three units before the instancing draw loop, so all three units must be reserved even if an individual shader does not use one of the light samplers. This is the target path for the user's OpenGL-first setup.
 - The indirect path is a different ABI: `IndirectDrawManager` uses shader-storage buffers and `glBindBufferRange(GL_SHADER_STORAGE_BUFFER, ...)`; its `BufferBindings` are SSBO binding indices, not texture units. Do not apply the T4-T6 sampler reservation logic to that path.
 - T3 crumbling and T7-T9 OIT are separate paths and remain rejected by Tier 1. They need their own explicit ownership/registration rules if implemented later.
 - If the required Flywheel instancing signature is partial, if the program lacks one of the expected uniforms, if the active texture-unit limit cannot accommodate the required reserved slots, or if the Mixin target descriptors differ, fail closed. Never silently assign a fixed unit.
