@@ -252,3 +252,28 @@ tasks.register('flywheelVertexContextualBuiltinRewriterSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('flywheelVertexContextualBuiltinRewriterSmokeTest')
 }
+
+
+tasks.register('flywheelVertexExtendedAttributeRewriterSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelVertexExtendedAttributeRewriterSmokeTest'
+}
+
+tasks.register('flywheelVertexMutationPropagatorSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelVertexMutationPropagatorSmokeTest'
+}
+
+tasks.register('flywheelIrisVertexSourcePipelineSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelIrisVertexSourcePipelineSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelVertexExtendedAttributeRewriterSmokeTest')
+    dependsOn tasks.named('flywheelVertexMutationPropagatorSmokeTest')
+    dependsOn tasks.named('flywheelIrisVertexSourcePipelineSmokeTest')
+}

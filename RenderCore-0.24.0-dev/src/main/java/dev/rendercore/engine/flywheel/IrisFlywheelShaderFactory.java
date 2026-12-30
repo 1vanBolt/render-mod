@@ -87,6 +87,33 @@ public final class IrisFlywheelShaderFactory {
         }
     }
 
+    /**
+     * Composes preprocessed Iris/Flywheel vertex sources and delegates the final
+     * ShaderInstance creation to Iris. This is an explicit integration entry point;
+     * callers must still own Flywheel program acquisition, draw binding, and cleanup.
+     */
+    public static Optional<ShaderInstance> createFromPreprocessedSources(
+            IrisProgramSourceResolver.ResolvedProgram resolved,
+            String derivedName,
+            String irisVertexSource,
+            String preprocessedFlywheelTemplate,
+            FlywheelIrisVertexSourcePipeline.Options options) {
+        if (resolved == null || options == null
+                || options.shadowPass() != resolved.shadowPass()) {
+            return Optional.empty();
+        }
+        try {
+            FlywheelIrisVertexSourcePipeline.Result composed =
+                    FlywheelIrisVertexSourcePipeline.compose(
+                            irisVertexSource, preprocessedFlywheelTemplate, options);
+            return create(resolved, derivedName, composed.source());
+        } catch (LinkageError | RuntimeException exception) {
+            RenderCoreLog.warn("FlywheelIrisShaderFactory rejected preprocessed source composition: "
+                    + exception.getMessage());
+            return Optional.empty();
+        }
+    }
+
     private static void warnOnce(String message) {
         String previous = LAST_REPORTED_FAILURE.getAndSet(message);
         if (!message.equals(previous)) {
