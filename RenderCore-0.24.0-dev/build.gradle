@@ -296,3 +296,14 @@ tasks.register('flywheelIrisVertexRepackerSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('flywheelIrisVertexRepackerSmokeTest')
 }
+
+
+tasks.register('flywheelExtendedAttributeInputRewriterSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelExtendedAttributeInputRewriterSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelExtendedAttributeInputRewriterSmokeTest')
+}
