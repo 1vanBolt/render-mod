@@ -65,6 +65,7 @@ public final class IrisFlywheelStageInterfaceValidator {
         Map<String, Varying> vertexByName = new HashMap<>();
         Map<String, Varying> vertexByLocation = new HashMap<>();
         Map<String, Varying> fragmentNames = new HashMap<>();
+        Map<String, Varying> fragmentLocations = new HashMap<>();
         for (Varying output : vertex.varyings) {
             if (output.name().startsWith("gl_")) continue;
             if (vertexByName.putIfAbsent(output.name(), output) != null) {
@@ -86,6 +87,16 @@ public final class IrisFlywheelStageInterfaceValidator {
             if (input.name().startsWith("gl_")) continue;
             if (fragmentNames.putIfAbsent(input.name(), input) != null) {
                 return fail(Failure.DUPLICATE_VARYING, input.name(), "duplicate fragment input");
+            }
+            if (input.location() != null) {
+                for (int component = input.component();
+                     component < input.component() + locationComponentCount(input.type()); component++) {
+                    String occupied = input.location() + ":" + component;
+                    if (fragmentLocations.putIfAbsent(occupied, input) != null) {
+                        return fail(Failure.LOCATION_OVERLAP, input.name(),
+                                "fragment input overlaps an existing explicit location component " + occupied);
+                    }
+                }
             }
             Varying output = vertexByName.get(input.name());
             if (input.location() != null) {
