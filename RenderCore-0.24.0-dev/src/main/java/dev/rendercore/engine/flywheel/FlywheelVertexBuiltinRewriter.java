@@ -74,7 +74,7 @@ public final class FlywheelVertexBuiltinRewriter {
             }
             int insertion = versionMatcher.end();
             rewritten = rewritten.substring(0, insertion)
-                    + "const int rendercore_flywheel_light_lut_enabled = 1;\\n"
+                    + "const int rendercore_flywheel_light_lut_enabled = 1;\n"
                     + rewritten.substring(insertion);
         }
         return rewritten;
