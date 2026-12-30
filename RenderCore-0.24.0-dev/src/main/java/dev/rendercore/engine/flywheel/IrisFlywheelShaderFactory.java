@@ -107,7 +107,7 @@ public final class IrisFlywheelShaderFactory {
                     FlywheelIrisVertexSourcePipeline.compose(
                             irisVertexSource, preprocessedFlywheelTemplate, options);
             return create(resolved, derivedName, composed.source());
-        } catch (RuntimeException exception) {
+        } catch (LinkageError | RuntimeException exception) {
             RenderCoreLog.warn("FlywheelIrisShaderFactory rejected preprocessed source composition: "
                     + exception.getMessage());
             return Optional.empty();
