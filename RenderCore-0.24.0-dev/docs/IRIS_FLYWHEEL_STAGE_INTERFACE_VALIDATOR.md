@@ -13,7 +13,8 @@ The current validator accepts simple global declarations:
 - `flat`, `smooth`, and `noperspective` interpolation.
 - Scalar/vector/matrix built-in types from the explicit allow-list in the implementation.
 - One fixed-size, one-dimensional array.
-- Explicit `layout(location = N)` and `layout(component = N)`, with matching values on both stages.
+- Explicit `layout(location = N)` and `layout(component = N)` for non-array 32-bit scalar/vector varyings, with matching values on both stages.
+- Detects overlapping component ranges within the same explicit location. Disjoint component ranges remain valid.
 - Precision qualifiers are ignored for desktop GLSL interface matching.
 
 It checks that each non-built-in fragment input has a matching vertex output with compatible name/location, type, array length, interpolation, and explicit location/component. Integer and boolean varyings must use `flat`.
@@ -22,6 +23,7 @@ It checks that each non-built-in fragment input has a matching vertex output wit
 
 The current implementation rejects:
 - interface blocks and struct/custom varying types;
+- explicit locations on matrices, 64-bit types, or arrays until their multi-location footprint is modelled;
 - comma-separated declarations and complex declarators;
 - unsized, multidimensional, or non-literal arrays;
 - centroid/sample/invariant/precise qualifiers;
