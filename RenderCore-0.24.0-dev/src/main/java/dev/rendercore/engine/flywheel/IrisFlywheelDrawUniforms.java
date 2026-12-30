@@ -26,8 +26,9 @@ import java.util.Objects;
  * and material state setup.</p>
  *
  * <p>Sable's Veil compatibility path requires signed integer uploads for the
- * Flywheel base-vertex and packed-material uniforms. The normal Iris path uses
- * unsigned uploads. This switch is scoped to these Flywheel uniforms only.</p>
+ * Flywheel base-vertex and packed-material uniforms. The wrapper also redirects
+ * Flywheel's `_flw_lightingSceneUniform` upload when Sable is loaded. The normal
+ * Iris path uses unsigned uploads. This switch is scoped to these Flywheel uniforms only.</p>
  */
 public final class IrisFlywheelDrawUniforms {
     private static final int DEFAULT_ATLAS_SIZE = 2048;
