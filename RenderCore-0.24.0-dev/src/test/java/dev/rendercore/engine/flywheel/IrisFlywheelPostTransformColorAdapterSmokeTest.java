@@ -73,7 +73,7 @@ public final class IrisFlywheelPostTransformColorAdapterSmokeTest {
                         "flw_vertexColor * vec4(_flw_ao, _flw_ao, _flw_ao, 1.0) * iris_ColorModulator"),
                 "AO modulation must remain before Iris ColorModulator");
 
-        String missingAo = source.replace("uniform float _flw_ao;\\n", "");
+        String missingAo = source.replace("uniform float _flw_ao;\n", "");
         require(IrisFlywheelPostTransformColorAdapter.adapt(missingAo, true).failure()
                         == IrisFlywheelPostTransformColorAdapter.Failure.MISSING_AO_INPUT,
                 "light-LUT mode without AO input must fail closed");
@@ -87,7 +87,7 @@ public final class IrisFlywheelPostTransformColorAdapterSmokeTest {
                     gl_Position = vec4(0.0);
                 }
                 """;
-        var result = IrisFlywheelPostTransformColorAdapter.adapt(source);
+        var result = IrisFlywheelPostTransformColorAdapter.adapt(source, false);
         require(result.accepted() && result.source().equals(source),
                 "programs without Iris color input should pass unchanged");
     }
