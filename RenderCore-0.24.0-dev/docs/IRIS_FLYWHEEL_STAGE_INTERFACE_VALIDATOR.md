@@ -28,6 +28,7 @@ The current implementation rejects:
 - comma-separated declarations and complex declarators;
 - unsized, multidimensional, or non-literal arrays;
 - centroid/sample/invariant/precise qualifiers;
+- `component` without an explicit `location`;
 - unknown layout keys or qualifiers;
 - mismatched names/types/array sizes/interpolation/location;
 - integer/bool varyings without flat interpolation;
