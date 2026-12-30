@@ -13,9 +13,9 @@ A useful Tier 1 classifier must be **two-stage**: compile-key eligibility plus p
 The current linker forwards the full assembled Flywheel fragment translation unit. More importantly, Flywheel's `PipelineProgramKey` does not contain all material state:
 
 - It contains `instanceType`, `contextShader`, `light`, `materialShaders`, `useCutout`, `debugEnabled`, and `oit`.
-- It does **not** contain the material's fog shader, texture, overlay/light flags, cardinal-lighting mode, ambient occlusion, transparency, or write mask.
-- `PipelineCompiler.get(..., Material material, ...)` indexes `material.fog().source()` into the shared fog source table, but does not put that fog source into `PipelineProgramKey`.
-- The generated fog component is a switch over all currently indexed fog sources. The selected fog index is part of per-instance packed material data, not a unique program key.
+- It does **not** contain the material's fog shader, exact cutout shader, texture, overlay/light flags, cardinal-lighting mode, ambient occlusion, transparency, or write mask. `useCutout` is only a boolean indicating whether cutout is enabled; it is not the selected cutout source.
+- `PipelineCompiler.get(..., Material material, ...)` indexes both `material.fog().source()` and `material.cutout().source()` into shared source tables, but does not put either selected source into `PipelineProgramKey`.
+- The generated fog and cutout components are switches over all currently indexed sources. `MaterialEncoder.packUberShader()` packs both selected indices into `_flw_packedMaterial`; the per-instance material data selects the branch, not a unique program key.
 
 Therefore, a program-level allow decision can never prove that every later draw using that cached program has compatible material state. The draw path already receives a `Material` in `IrisFlywheelDrawSubmission.submit(...)`; that is the correct second checkpoint.
 
@@ -102,8 +102,8 @@ This must be a positive allow-list, not a deny-list of known bad IDs. A custom `
 The fog source is indexed globally and folded into an uber-switch shared by compiled programs. `PipelineProgramKey` does not retain the selected fog source. The draw-time packed material selects the fog branch through `_flw_uberFogIndex`.
 
 Consequences:
-- A program-level check cannot declare “linear fog supported” for all draws that share the same program.
-- The per-draw material must be checked before its packed fog index is uploaded/used.
+- A program-level check cannot declare “linear fog supported” or “cutout off” for all draws that share the same program.
+- The per-draw material must be checked before its packed fog/cutout indices are uploaded/used.
 - Tier 1 must either prove a specific fog mapping to Iris, or reject all fog callbacks other than an explicitly audited neutral callback. The current default `LINEAR` must not be assumed neutral.
 - If the bridge bypasses Flywheel fog and delegates fog to Iris, the packed fog branch must be proven not to execute; merely accepting the material while leaving the Flywheel fog call active would double-apply fog.
 
@@ -168,3 +168,10 @@ Do not change `IrisFlywheelFragmentStageGate` from unconditional rejection in th
 - No OIT, crumbling, shadow, Sable, or indirect SSBO support.
 - No installed-mod/config changes.
 - No claim of runtime Iris/MakeUp compatibility.
+
+
+## Additional packed-material confirmation
+
+The release `MaterialEncoder` confirms the split directly: `packUberShader(material)` packs both fog and cutout indices, while `packProperties(material)` packs transparency, write mask, overlay/light flags, cardinal-lighting mode, ambient occlusion, depth test, culling and polygon offset. This makes the per-draw `Material` gate mandatory even when the program key has already passed. The release `MaterialRenderState.setup()` also changes texture, culling, polygon offset, depth test, blend and write masks; it is not a harmless callback to run after Iris applies its shaderpack state.
+
+Source references: [MaterialEncoder](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/backend/java/dev/engine_room/flywheel/backend/engine/MaterialEncoder.java), [MaterialShaderIndices](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/backend/java/dev/engine_room/flywheel/backend/MaterialShaderIndices.java), and [MaterialRenderState](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/backend/java/dev/engine_room/flywheel/backend/engine/MaterialRenderState.java).
