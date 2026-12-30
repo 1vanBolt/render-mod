@@ -55,7 +55,8 @@ public final class IrisFlywheelTier1DescriptorAdapter {
         }
         IrisFlywheelTier1SourceAttestor.Result attestation =
                 IrisFlywheelTier1SourceAttestor.inspect(
-                        resolvedSourceContents, instanceShader, layoutSignature);
+                        resolvedSourceContents == null ? Map.of() : resolvedSourceContents,
+                        instanceShader, layoutSignature);
 
         return new IrisFlywheelTier1Eligibility.ProgramDescriptor(
                 instanceShader,
