@@ -83,6 +83,21 @@ A candidate narrow path may be considered only when all checks below pass:
 
 If Flywheel's standard material cannot be proven equivalent to the Iris terrain input contract, Tier 1 remains unavailable. Do not infer support merely because `StandardMaterialShaders.DEFAULT` is selected.
 
+### Important correction: Flywheel's builder defaults are not neutral
+
+Flywheel 1.0.7-48 `SimpleMaterial.Builder` defaults to:
+
+- `StandardMaterialShaders.DEFAULT`;
+- `FogShaders.LINEAR` (not `NONE`);
+- `CutoutShaders.OFF`;
+- `LightShaders.SMOOTH_WHEN_EMBEDDED` (not a no-op);
+- block atlas texture, `useOverlay=true`, `useLight=true`, `CardinalLightingMode.ENTITY`, and ambient occlusion enabled;
+- opaque transparency and color+depth write mask.
+
+Source: [Flywheel 1.0.7-48 SimpleMaterial](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/lib/java/dev/engine_room/flywheel/lib/material/SimpleMaterial.java), [FogShaders](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/lib/java/dev/engine_room/flywheel/lib/material/FogShaders.java), [LightShaders](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/lib/java/dev/engine_room/flywheel/lib/material/LightShaders.java), and [StandardMaterialShaders](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298948e6d75734350a2cd99044/common/src/lib/java/dev/engine_room/flywheel/lib/material/StandardMaterialShaders.java).
+
+Consequently, a Tier 1 gate that checks only the material vertex/fragment identifiers is insufficient. It must also inspect fog, light, cutout, texture, overlay/light flags, cardinal-lighting mode, ambient occlusion, transparency and write mask. In particular, Iris fog/light must not be double-applied against Flywheel's non-neutral default callbacks. Either implement a proven translation for these exact defaults or reject them. This means Tier 1 may initially support fewer materials than Create's common builder defaults; correctness takes priority over coverage.
+
 ### Tier 2 — extended material support
 
 Requires a deliberate adapter for each custom material family:
