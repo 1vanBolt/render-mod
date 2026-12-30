@@ -57,6 +57,7 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         programs.clear();
         shaderCache.delete();
         closed = true;
+        super.delete();
     }
 
     public void invalidate() {
