@@ -1,0 +1,59 @@
+package dev.rendercore.mixin;
+
+import dev.rendercore.engine.flywheel.IrisFlywheelPostTransformColorAdapter;
+import dev.rendercore.engine.flywheel.IrisFlywheelPostTransformColorAdapter.Result;
+import dev.rendercore.engine.flywheel.FlywheelVertexTemplateMerger;
+import net.irisshaders.iris.pipeline.transform.Patch;
+import net.irisshaders.iris.pipeline.transform.PatchShaderType;
+import net.irisshaders.iris.pipeline.transform.parameter.Parameters;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.EnumMap;
+import java.util.Map;
+
+/**
+ * Rebinds Iris' transformed iris_Color input after every Iris AST patch has
+ * completed, preserving the ColorModulator expression and EntityPatcher's
+ * raw iris_vertexColor passthrough.
+ */
+@Mixin(targets = "net.irisshaders.iris.pipeline.transform.TransformPatcher", remap = false)
+public abstract class IrisTransformPatcherFlywheelColorMixin {
+    @Inject(
+            method = "transformInternal(Ljava/lang/String;Ljava/util/Map;Lnet/irisshaders/iris/pipeline/transform/parameter/Parameters;)Ljava/util/Map;",
+            at = @At("RETURN"),
+            remap = false
+    )
+    private static void rendercore$adaptFlywheelVertexColor(
+            String name,
+            Map<PatchShaderType, String> inputs,
+            Parameters parameters,
+            CallbackInfoReturnable<Map<PatchShaderType, String>> cir) {
+        if (parameters == null || parameters.patch != Patch.VANILLA || inputs == null) return;
+
+        String originalVertex = inputs.get(PatchShaderType.VERTEX);
+        if (!IrisFlywheelPostTransformColorAdapter.hasFlywheelVertexAbi(originalVertex)) return;
+
+        Map<PatchShaderType, String> transformed = cir.getReturnValue();
+        if (transformed == null) {
+            throw new IllegalStateException("Iris returned no transformed stages for a Flywheel vertex program");
+        }
+        String transformedVertex = transformed.get(PatchShaderType.VERTEX);
+        if (transformedVertex == null) {
+            throw new IllegalStateException("Iris omitted the transformed vertex stage for a Flywheel program");
+        }
+
+        Result adapted = IrisFlywheelPostTransformColorAdapter.adapt(transformedVertex);
+        if (!adapted.accepted()) {
+            throw new IllegalStateException("Iris/Flywheel ColorModulator bridge rejected "
+                    + adapted.failure() + ": " + adapted.detail());
+        }
+
+        EnumMap<PatchShaderType, String> updated = new EnumMap<>(PatchShaderType.class);
+        updated.putAll(transformed);
+        updated.put(PatchShaderType.VERTEX, adapted.source());
+        cir.setReturnValue(updated);
+    }
+}
