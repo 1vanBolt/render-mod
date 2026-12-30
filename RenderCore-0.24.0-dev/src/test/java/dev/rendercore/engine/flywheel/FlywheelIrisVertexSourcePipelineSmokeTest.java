@@ -37,6 +37,12 @@ public final class FlywheelIrisVertexSourcePipelineSmokeTest {
                 vec4 _flw_at_midBlock;
                 vec4 _flw_mc_midTexCoord;
                 vec4 _flw_v_mc_Entity;
+                layout(location = 5) in ivec4 _flw_aExtended;
+                void _flw_layoutVertex() {
+                    _flw_mc_midTexCoord = vec4(intBitsToFloat(_flw_aExtended.xy), 0.0, 1.0);
+                    int pTangent = _flw_aExtended.z;
+                    int pMidBlock = _flw_aExtended.w;
+                }
                 struct FlwVertex {
                     vec3 normal;
                     vec2 texCoords;
@@ -66,6 +72,14 @@ public final class FlywheelIrisVertexSourcePipelineSmokeTest {
                 "Iris mc_Entity was not adapted");
         require(composed.contains("flw_vertexLight"),
                 "world light UV builtin was not adapted");
+        require(composed.contains("layout(location = 5) in vec4 _flw_aExtended;"),
+                "extended input was not converted to a float attribute");
+        require(composed.contains("floatBitsToInt(_flw_aExtended.z)"),
+                "packed tangent was not recovered from float bits");
+        require(composed.contains("floatBitsToInt(_flw_aExtended.w)"),
+                "packed mid-block was not recovered from float bits");
+        require(!composed.contains("intBitsToFloat(_flw_aExtended.xy)"),
+                "mid-UV should be consumed directly as float");
         require(compact(composed).contains("flw_vertexColor*vec4(_flw_ao"),
                 "world light-LUT color modulation was not applied");
         require(!composed.contains("in vec4 at_tangent"),
