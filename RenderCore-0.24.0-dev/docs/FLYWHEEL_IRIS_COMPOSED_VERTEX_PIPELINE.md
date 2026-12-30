@@ -14,7 +14,7 @@ Given an Iris shaderpack vertex stage and the matching preprocessed Flywheel ver
 4. **AST template merge** — inject Flywheel declarations and prepend its main-body statements into the adapted Iris main function.
 5. **Final preflight** — require a version directive, one unambiguous main definition, and a `gl_Position` token.
 
-If any stage fails, `compose` throws and returns no partially adapted source.
+If any stage fails, `compose` throws and returns no partially adapted source. Extended attributes mixed into one GLSL declaration with unrelated variables are rejected rather than deleting the unrelated declarations with the same AST node.
 
 ## Preconditions
 
