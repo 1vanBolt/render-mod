@@ -63,18 +63,23 @@ public final class FlywheelVertexBuiltinRewriter {
             // before Iris transforms the source so both observe effective Flywheel light.
             replacements.put("gl_MultiTexCoord2", "vec4(flw_vertexLight * 256.0, 0.0, 1.0)");
         }
+        if (useLightLut && !shadowPass
+                && IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(source)) {
+            throw new IllegalArgumentException("Flywheel light-LUT marker already exists");
+        }
         String rewritten = transform(source, replacements, true);
         if (useLightLut && !shadowPass) {
             Matcher versionMatcher = VERSION.matcher(rewritten);
             if (!versionMatcher.find()) {
                 throw new IllegalArgumentException("GLSL source must contain a #version directive");
             }
-            if (rewritten.contains("rendercore_flywheel_light_lut_enabled")) {
-                throw new IllegalArgumentException("Flywheel light-LUT marker already exists");
-            }
+            // Iris' TransformPatcher explicitly accepts parsed #pragma directives
+            // and rejects unparsed directives such as #define. GLSL ignores unknown
+            // pragmas, so use a private pragma as metadata without introducing a
+            // non-preprocessor token before later #extension directives.
             int insertion = versionMatcher.end();
             rewritten = rewritten.substring(0, insertion)
-                    + "const int rendercore_flywheel_light_lut_enabled = 1;\n"
+                    + "#pragma rendercore_flywheel_light_lut_enabled\n"
                     + rewritten.substring(insertion);
         }
         return rewritten;

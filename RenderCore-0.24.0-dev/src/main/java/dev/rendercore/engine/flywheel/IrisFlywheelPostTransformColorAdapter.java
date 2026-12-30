@@ -100,6 +100,16 @@ public final class IrisFlywheelPostTransformColorAdapter {
         return hasIdentifier(GlslSourceTools.tokenize(source), identifier);
     }
 
+    /**
+     * Checks the raw pre-transform source for RenderCore's private pragma marker.
+     * The GLSL tokenizer intentionally skips preprocessor directives.
+     */
+    public static boolean hasLightLutMarker(String source) {
+        if (source == null) return false;
+        return source.lines().anyMatch(line ->
+                line.trim().equals("#pragma rendercore_flywheel_light_lut_enabled"));
+    }
+
     public static boolean hasFlywheelVertexAbi(String preTransformVertexSource) {
         if (preTransformVertexSource == null) return false;
         List<GlslSourceTools.Token> tokens = GlslSourceTools.tokenize(preTransformVertexSource);
