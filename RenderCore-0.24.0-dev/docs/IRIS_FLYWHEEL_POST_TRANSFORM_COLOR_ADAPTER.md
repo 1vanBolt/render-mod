@@ -20,7 +20,7 @@ The final source map is copied into an EnumMap and returned to Iris before its s
 
 The previous world light-LUT path multiplied Flywheel vertex color by `vec4(_flw_ao, _flw_ao, _flw_ao, 1.0)`. That behavior must remain before Iris' ColorModulator.
 
-When `Options.useLightLut` is enabled for a non-shadow pass, the pre-transform rewriter inserts the private preprocessor marker `#define rendercore_flywheel_light_lut_enabled 1` immediately after the version directive. It deliberately remains a preprocessor directive rather than a global `const`: GLSL requires `#extension` directives to precede non-preprocessor tokens, and shaderpacks may place extensions after `#version`. A `#define` before those extensions does not introduce a shader-language token. The post-transform bridge detects this marker in the original raw stage source (the GLSL token scanner intentionally skips preprocessor directives). The post-transform Mixin detects that marker in the original stage source and maps `iris_Color` to:
+When `Options.useLightLut` is enabled for a non-shadow pass, the pre-transform rewriter inserts the private preprocessor marker `#define rendercore_flywheel_light_lut_enabled 1` immediately after the version directive. It deliberately remains a preprocessor directive rather than a global `const`: GLSL requires `#extension` directives to precede non-preprocessor tokens, and shaderpacks may place extensions after `#version`. A `#define` before those extensions does not introduce a shader-language token. The post-transform Mixin detects that marker in the original stage source and maps `iris_Color` to:
 
 `flw_vertexColor * vec4(_flw_ao, _flw_ao, _flw_ao, 1.0)`
 
