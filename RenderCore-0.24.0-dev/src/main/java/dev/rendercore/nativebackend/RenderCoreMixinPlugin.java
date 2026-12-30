@@ -35,6 +35,10 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.endsWith(".FlywheelPooledMeshMixin")) {
             return isFlywheelExtendedMeshRuntimePresent();
         }
+        if (mixinClassName.endsWith(".IrisFlywheelSamplerReservationMixin")
+                || mixinClassName.endsWith(".IrisProgramSamplersBuilderMixin")) {
+            return isIrisFlywheelSamplerRuntimePresent();
+        }
         if (mixinClassName.endsWith(".IrisRenderingPipelineAccessorMixin")) {
             ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
             ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
@@ -59,6 +63,30 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
         }
 
         return true;
+    }
+
+    private static boolean isIrisFlywheelSamplerRuntimePresent() {
+        ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+        ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
+        String builder = "net.irisshaders.iris.gl.program.ProgramSamplers$Builder";
+        return isFlywheelIrisRuntimePresent()
+                && hasClassResource(loader, "net.irisshaders.iris.pipeline.programs.ExtendedShader")
+                && hasMethod(loader, "net.irisshaders.iris.gl.program.ProgramSamplers",
+                        "builder", "(ILjava/util/Set;)Lnet/irisshaders/iris/gl/program/ProgramSamplers$Builder;", true)
+                && hasMethod(loader, builder,
+                        "build", "()Lnet/irisshaders/iris/gl/program/ProgramSamplers;", false)
+                && hasMethod(loader, builder, "addExternalSampler", "(I[Ljava/lang/String;)V", false)
+                && hasField(loader, builder, "program", "I")
+                && hasField(loader, builder, "reservedTextureUnits", "Lcom/google/common/collect/ImmutableSet;");
+    }
+
+    private static boolean hasClassResource(ClassLoader loader, String className) {
+        String resourceName = className.replace('.', '/') + ".class";
+        try (InputStream input = loader.getResourceAsStream(resourceName)) {
+            return input != null;
+        } catch (IOException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
     }
 
     private static boolean isFlywheelExtendedMeshRuntimePresent() {
