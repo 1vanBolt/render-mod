@@ -18,8 +18,9 @@ import java.util.regex.Pattern;
 /**
  * AST-backed rewriting of legacy vertex built-ins used by Flywheel's vertex template.
  *
- * <p>Inputs must already be Iris/JCPP-preprocessed. This class only rewrites
- * expressions; it does not inject the Flywheel template, remap extended terrain
+ * <p>Input must be JCPP-expanded but pre-Iris-TransformPatcher, with legacy
+ * built-ins intact. This class only rewrites expressions; it does not inject the Flywheel template,
+ * remap extended terrain
  * attributes, propagate tangent/UV mutations, or compile/link a program.</p>
  */
 public final class FlywheelVertexBuiltinRewriter {
