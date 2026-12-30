@@ -227,6 +227,10 @@ public final class IrisFlywheelStageInterfaceValidator {
                 int close = find(tokens, i + 1, directionIndex, ")");
                 if (close < 0) return Declaration.failed(Failure.UNSUPPORTED_DECLARATION,
                         null, "unterminated layout qualifier");
+                if (close == i + 2) {
+                    return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, null,
+                            "empty layout qualifier");
+                }
                 for (int p = i + 2; p < close;) {
                     String key = tokens.get(p).text();
                     if (p + 2 >= close || !"=".equals(tokens.get(p + 1).text())) {
