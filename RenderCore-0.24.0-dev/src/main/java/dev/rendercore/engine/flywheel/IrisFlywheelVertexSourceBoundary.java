@@ -24,8 +24,9 @@ public final class IrisFlywheelVertexSourceBoundary {
     public record Result(Failure failure, String identifier) {
         public Result {
             if (failure == null) throw new IllegalArgumentException("failure is required");
-            if ((failure == Failure.NONE) != (identifier == null)) {
-                throw new IllegalArgumentException("identifier is only present for a rejection");
+            if ((failure == Failure.NONE && identifier != null)
+                    || (failure == Failure.ALREADY_IRIS_TRANSFORMED && identifier == null)) {
+                throw new IllegalArgumentException("transformed-source rejections require the offending identifier");
             }
         }
 
