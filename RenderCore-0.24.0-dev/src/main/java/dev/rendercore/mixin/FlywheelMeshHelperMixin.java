@@ -12,7 +12,6 @@ import dev.rendercore.engine.flywheel.IrisFlywheelExtendedVertexLayout;
 import dev.rendercore.logging.RenderCoreLog;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.irisshaders.iris.vertices.IrisVertexFormats;
-import org.lwjgl.system.MemoryUtil;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
