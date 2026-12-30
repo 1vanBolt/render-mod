@@ -1,6 +1,7 @@
 package dev.rendercore.engine.flywheel;
 
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
+import dev.rendercore.logging.RenderCoreLog;
 import net.irisshaders.iris.gl.shader.StandardMacros;
 import net.irisshaders.iris.helpers.StringPair;
 import net.irisshaders.iris.shaderpack.preprocessor.JcppProcessor;
@@ -57,6 +58,7 @@ public final class IrisIntermediateShaderInstanceFactory {
                     resolved, name, preprocessedIrisVertex, preprocessedFlywheelVertex, options)
                     .map(IrisShaderInstanceGlProgram::new);
         } catch (LinkageError | RuntimeException exception) {
+            RenderCoreLog.error("Iris intermediate shader source preprocessing/composition failed", exception);
             return Optional.empty();
         }
     }
