@@ -69,7 +69,7 @@ public final class FlywheelVertexBuiltinRewriter {
             if (!versionMatcher.find()) {
                 throw new IllegalArgumentException("GLSL source must contain a #version directive");
             }
-            if (rewritten.contains("rendercore_flywheel_light_lut_enabled")) {
+            if (IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(rewritten)) {
                 throw new IllegalArgumentException("Flywheel light-LUT marker already exists");
             }
             // Iris' TransformPatcher explicitly accepts parsed #pragma directives
