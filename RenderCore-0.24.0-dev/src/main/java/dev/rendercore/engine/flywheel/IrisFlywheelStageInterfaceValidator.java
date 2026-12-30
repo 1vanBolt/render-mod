@@ -28,6 +28,7 @@ public final class IrisFlywheelStageInterfaceValidator {
         ARRAY_MISMATCH,
         INTERPOLATION_MISMATCH,
         LOCATION_MISMATCH,
+        LOCATION_OVERLAP,
         INTEGER_VARYING_REQUIRES_FLAT
     }
 
@@ -70,10 +71,13 @@ public final class IrisFlywheelStageInterfaceValidator {
                 return fail(Failure.DUPLICATE_VARYING, output.name(), "duplicate vertex output");
             }
             if (output.location() != null) {
-                String key = output.location() + ":" + output.component();
-                if (vertexByLocation.putIfAbsent(key, output) != null) {
-                    return fail(Failure.DUPLICATE_VARYING, output.name(),
-                            "duplicate vertex output location " + key);
+                for (int component = output.component();
+                     component < output.component() + locationComponentCount(output.type()); component++) {
+                    String key = output.location() + ":" + component;
+                    if (vertexByLocation.putIfAbsent(key, output) != null) {
+                        return fail(Failure.LOCATION_OVERLAP, output.name(),
+                                "vertex output overlaps an existing explicit location component " + key);
+                    }
                 }
             }
         }
@@ -126,6 +130,16 @@ public final class IrisFlywheelStageInterfaceValidator {
     private static boolean sameLocation(Varying output, Varying input) {
         return java.util.Objects.equals(output.location(), input.location())
                 && output.component() == input.component();
+    }
+
+    private static int locationComponentCount(String type) {
+        return switch (type) {
+            case "float", "int", "uint", "bool" -> 1;
+            case "vec2", "ivec2", "uvec2", "bvec2" -> 2;
+            case "vec3", "ivec3", "uvec3", "bvec3" -> 3;
+            case "vec4", "ivec4", "uvec4", "bvec4" -> 4;
+            default -> 0;
+        };
     }
 
     private static boolean isIntegerVarying(String type) {
@@ -280,6 +294,17 @@ public final class IrisFlywheelStageInterfaceValidator {
         if (cursor >= tokens.size() || !";".equals(tokens.get(cursor).text())) {
             return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, name,
                     "comma declarations, interface blocks and complex declarators are unsupported");
+        }
+        if (location != null) {
+            int occupiedComponents = locationComponentCount(type);
+            if (occupiedComponents == 0 || arrayLength != 0) {
+                return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, name,
+                        "explicit locations currently support only non-array 32-bit scalar/vector varyings");
+            }
+            if (component + occupiedComponents > 4) {
+                return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, name,
+                        "explicit component range crosses the declared location");
+            }
         }
         return Declaration.success(new Varying(name, type, interpolation,
                 arrayLength, location, component));
