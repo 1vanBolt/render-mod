@@ -36,7 +36,7 @@ IrisFLW reports that Minecraft's `ShaderInstance.apply()` may dereference `MODEL
 
 This helper is not yet a renderer. A future DrawManager must still:
 
-- Skip `IrisUnavailableGlProgram.INSTANCE` before binding or drawing.
+- Skip `IrisUnavailableGlProgram.INSTANCE` before binding or drawing, and reject an `IrisShaderInstanceGlProgram` when `isAvailable()` is false. The wrapper's own `bind/clear` methods also fail closed after invalidation.
 - Call `setAdditionUniform` for every draw and pass the correct shadow flag to `bind(boolean)`.
 - Bind Flywheel's instance buffer, light/overlay textures and per-environment state.
 - Preserve material render state and restore GL state on every exit path.
