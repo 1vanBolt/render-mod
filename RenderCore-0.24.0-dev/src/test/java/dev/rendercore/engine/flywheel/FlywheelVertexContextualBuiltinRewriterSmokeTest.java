@@ -30,19 +30,17 @@ public final class FlywheelVertexContextualBuiltinRewriterSmokeTest {
         require(world.contains("rendercore_flywheel_light_lut_enabled"),
                 "light-LUT mode marker is missing");
         int versionDirective = world.indexOf("#version");
+        int markerPragma = world.indexOf("#pragma rendercore_flywheel_light_lut_enabled");
         int firstExtensionDirective = world.indexOf("#extension GL_ARB_explicit_attrib_location : enable");
         int lastExtensionDirective = world.indexOf("#extension GL_ARB_shader_bit_encoding : enable");
-        int markerDeclaration = world.indexOf("const int rendercore_flywheel_light_lut_enabled = 1;");
         int shaderToken = world.indexOf("void main()");
-        require(versionDirective < firstExtensionDirective && firstExtensionDirective < lastExtensionDirective
-                        && lastExtensionDirective < markerDeclaration && markerDeclaration < shaderToken,
-                "light-LUT marker declaration must follow every #extension directive and precede shader code");
-        require(IrisFlywheelPostTransformColorAdapter.hasIdentifier(
-                        world, "rendercore_flywheel_light_lut_enabled"),
-                "light-LUT marker declaration must be detectable by the post-transform bridge");
-        require(!IrisFlywheelPostTransformColorAdapter.hasIdentifier(
-                        "// rendercore_flywheel_light_lut_enabled\nvoid main() {}",
-                        "rendercore_flywheel_light_lut_enabled"),
+        require(versionDirective < markerPragma && markerPragma < firstExtensionDirective
+                        && firstExtensionDirective < lastExtensionDirective && lastExtensionDirective < shaderToken,
+                "light-LUT pragma marker must remain before extension directives and shader code");
+        require(IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(world),
+                "raw light-LUT pragma marker must be detectable by the post-transform bridge");
+        require(!IrisFlywheelPostTransformColorAdapter.hasLightLutMarker(
+                        "// #pragma rendercore_flywheel_light_lut_enabled\nvoid main() {}"),
                 "comment-only marker text must not enable light-LUT AO modulation");
 
         String shadow = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(
