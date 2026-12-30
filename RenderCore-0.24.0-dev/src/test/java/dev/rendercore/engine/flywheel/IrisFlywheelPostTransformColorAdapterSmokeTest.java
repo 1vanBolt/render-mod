@@ -1,0 +1,114 @@
+package dev.rendercore.engine.flywheel;
+
+/** Source fixtures for the post-Iris ColorModulator-preserving vertex color bridge. */
+public final class IrisFlywheelPostTransformColorAdapterSmokeTest {
+    private IrisFlywheelPostTransformColorAdapterSmokeTest() {
+    }
+
+    public static void main(String[] args) {
+        preservesColorModulatorAndEntityPassthrough();
+        preservesAlphaTestVariant();
+        acceptsProgramsWithoutColorInput();
+        rejectsMissingOrAmbiguousInputs();
+    }
+
+    private static void preservesColorModulatorAndEntityPassthrough() {
+        String source = """
+                #version 330 core
+                out vec4 flw_vertexColor;
+                in vec4 iris_Color;
+                uniform vec4 iris_ColorModulator;
+                out vec4 iris_vertexColor;
+                void main() {
+                    vec4 modulated = iris_Color * iris_ColorModulator;
+                    iris_vertexColor = iris_Color;
+                    gl_Position = vec4(modulated.xyz, 1.0);
+                }
+                """;
+        var result = IrisFlywheelPostTransformColorAdapter.adapt(source);
+        require(result.accepted(), "valid Iris/Flywheel color source should be accepted");
+        require(!result.source().contains("in vec4 iris_Color;"),
+                "Iris color input declaration must be removed");
+        require(result.source().contains("flw_vertexColor * iris_ColorModulator"),
+                "ColorModulator multiplication must be preserved");
+        require(result.source().contains("iris_vertexColor = flw_vertexColor;"),
+                "Iris entity/overlay passthrough must use Flywheel's raw effective vertex color");
+        require(result.source().contains("uniform vec4 iris_ColorModulator;"),
+                "Iris ColorModulator uniform must remain declared");
+    }
+
+    private static void preservesAlphaTestVariant() {
+        String source = """
+                #version 330 core
+                out vec4 flw_vertexColor;
+                in vec4 iris_Color;
+                uniform vec4 iris_ColorModulator;
+                void main() {
+                    vec4 color = vec4((iris_Color * iris_ColorModulator).rgb, iris_ColorModulator.a);
+                    gl_Position = color;
+                }
+                """;
+        var result = IrisFlywheelPostTransformColorAdapter.adapt(source);
+        require(result.accepted(), "alpha-test source should be accepted");
+        require(result.source().contains(
+                        "vec4((flw_vertexColor * iris_ColorModulator).rgb, iris_ColorModulator.a)"),
+                "Iris alpha-test color modulation expression must remain structurally intact");
+    }
+
+    private static void acceptsProgramsWithoutColorInput() {
+        String source = """
+                #version 330 core
+                out vec4 flw_vertexColor;
+                void main() {
+                    gl_Position = vec4(0.0);
+                }
+                """;
+        var result = IrisFlywheelPostTransformColorAdapter.adapt(source);
+        require(result.accepted() && result.source().equals(source),
+                "programs without Iris color input should pass unchanged");
+    }
+
+    private static void rejectsMissingOrAmbiguousInputs() {
+        String missingFlywheel = """
+                #version 330 core
+                in vec4 iris_Color;
+                void main() { gl_Position = iris_Color; }
+                """;
+        require(IrisFlywheelPostTransformColorAdapter.adapt(missingFlywheel).failure()
+                        == IrisFlywheelPostTransformColorAdapter.Failure.MISSING_FLYWHEEL_VERTEX_COLOR_OUTPUT,
+                "missing Flywheel color output must fail closed");
+
+        String duplicateIris = """
+                #version 330 core
+                out vec4 flw_vertexColor;
+                in vec4 iris_Color;
+                in vec4 iris_Color;
+                void main() { gl_Position = iris_Color; }
+                """;
+        require(IrisFlywheelPostTransformColorAdapter.adapt(duplicateIris).failure()
+                        == IrisFlywheelPostTransformColorAdapter.Failure.DUPLICATE_IRIS_COLOR_INPUT,
+                "duplicate Iris color declarations must fail closed");
+
+        String referenceWithoutInput = """
+                #version 330 core
+                out vec4 flw_vertexColor;
+                void main() { gl_Position = iris_Color; }
+                """;
+        require(IrisFlywheelPostTransformColorAdapter.adapt(referenceWithoutInput).failure()
+                        == IrisFlywheelPostTransformColorAdapter.Failure.IRIS_COLOR_REFERENCE_WITHOUT_INPUT,
+                "unbound Iris color reference must fail closed");
+
+        String commentOnly = """
+                #version 330 core
+                out vec4 flw_vertexColor;
+                // in vec4 iris_Color;
+                void main() { gl_Position = vec4(0.0); }
+                """;
+        require(IrisFlywheelPostTransformColorAdapter.adapt(commentOnly).accepted(),
+                "comment-only Iris color mention must not affect declaration matching");
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
