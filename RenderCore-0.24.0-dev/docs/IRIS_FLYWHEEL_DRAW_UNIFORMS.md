@@ -1,0 +1,47 @@
+# Iris/Flywheel per-draw uniform bridge
+
+## Scope
+
+`IrisFlywheelDrawUniforms` is the first concrete uniform upload layer for the future Iris-aware Flywheel instancing draw manager. It is intentionally separate from shader compilation and does not register or activate a backend.
+
+The required order is:
+
+1. Resolve an Iris-owned `ShaderInstance` for the Flywheel program role.
+2. Stage material, mesh base vertex and base-instance index with `IrisShaderInstanceGlProgram.setAdditionUniform(...)`.
+3. Call `bind(shadowPass)`. This calls `ShaderInstance.apply()` first, then uploads Flywheel/Iris bridge uniforms while the Iris program is bound.
+4. Submit the Flywheel mesh/instance draw.
+5. Call `clear()` to restore Minecraft's shader binding convention.
+
+## Uniform contract
+
+| Uniform | Source | Upload |
+| --- | --- | --- |
+| `iris_ProjMat` | Iris G-buffer projection, or `ShadowRenderer.PROJECTION` for shadow | mat4 |
+| `iris_ModelViewMat` | Iris G-buffer model-view, or `ShadowRenderer.MODELVIEW` for shadow | mat4 |
+| `iris_NormalMat` | inverse-transpose of selected model-view | mat3 |
+| `_flw_baseVertex` | Flywheel mesh allocation base vertex | uint normally, int with Sable |
+| `_flw_baseInstance` | selected instance index | int |
+| `_flw_packedMaterial` | `MaterialEncoder.packUberShader` and `packProperties` | uvec2 normally, ivec2 with Sable |
+| `atlasSize` | active texture atlas dimensions; 2048×2048 fallback for non-atlas textures | ivec2 |
+
+Absent/optimized-out uniforms have location -1 and are skipped.
+
+The signed/unsigned exception is deliberately limited to Flywheel-specific uniforms and mirrors IrisFLW's Sable compatibility rule. It must not be generalized to unrelated shader uniforms. Sable's presence is checked through NeoForge's loaded-mod list.
+
+## ShaderInstance safety
+
+IrisFLW reports that Minecraft's `ShaderInstance.apply()` may dereference `MODEL_VIEW_MATRIX` even when the shaderpack optimized that uniform away. The constructor therefore installs the same identity-matrix fallback when the field is null. Iris still owns the ShaderInstance and GL program; the RenderCore wrapper never closes the shader or deletes the GL program.
+
+## Activation blockers
+
+This helper is not yet a renderer. A future DrawManager must still:
+
+- Skip `IrisUnavailableGlProgram.INSTANCE` before binding or drawing.
+- Call `setAdditionUniform` for every draw and pass the correct shadow flag to `bind(boolean)`.
+- Bind Flywheel's instance buffer, light/overlay textures and per-environment state.
+- Preserve material render state and restore GL state on every exit path.
+- Implement or safely disable OIT passes.
+- Preserve crumbling texture selection and base-instance semantics.
+- Rebuild program wrappers when Iris pipeline generation changes and invalidate them before pipeline destruction.
+
+No runtime OpenGL test is claimed. The helper has only compile-level validation pending; target testing must use the 1.21.1 NeoForge + Iris 1.8.14 + Sodium + Sable/Veil configuration, then MakeUp shaderpack and Create/Aeronautics moving contraptions. Do not enable the backend until those tests pass.
