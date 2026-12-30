@@ -13,7 +13,7 @@ public final class IrisFlywheelTier1SourceAttestorSmokeTest {
         sources.put("flywheel:instance/transformed.vert", transformedSource());
         var valid = IrisFlywheelTier1SourceAttestor.inspect(sources,
                 "flywheel:instance/transformed.vert",
-                "color:normalized_ubyte[4]|overlay:short[2]|light:ushort[2]|pose:float_mat4");
+                "size=76;align=4;color:normalized_ubyte[4]@0+4/0|overlay:short[2]@4+4/0|light:ushort[2]@8+4/0|pose:float_mat4@12+64/0");
         require(valid.verified(), "exact release source and instance layout should attest");
         require(valid.verifiedResources().size() == 6,
                 "all five common resources and selected instance source should be verified");
@@ -26,7 +26,7 @@ public final class IrisFlywheelTier1SourceAttestorSmokeTest {
                 "void flw_materialFragment() { flw_fragColor = vec4(1.0); }\n");
         var overridden = IrisFlywheelTier1SourceAttestor.inspect(altered,
                 "flywheel:instance/transformed.vert",
-                "color:normalized_ubyte[4]|overlay:short[2]|light:ushort[2]|pose:float_mat4");
+                "size=76;align=4;color:normalized_ubyte[4]@0+4/0|overlay:short[2]@4+4/0|light:ushort[2]@8+4/0|pose:float_mat4@12+64/0");
         require(overridden.failures().contains(IrisFlywheelTier1SourceAttestor.Failure.SOURCE_HASH_MISMATCH),
                 "resource-pack override must fail the source fingerprint check");
 
@@ -35,7 +35,7 @@ public final class IrisFlywheelTier1SourceAttestorSmokeTest {
         missing.remove("flywheel:fog/none.glsl");
         var missingResult = IrisFlywheelTier1SourceAttestor.inspect(missing,
                 "flywheel:instance/transformed.vert",
-                "color:normalized_ubyte[4]|overlay:short[2]|light:ushort[2]|pose:float_mat4");
+                "size=76;align=4;color:normalized_ubyte[4]@0+4/0|overlay:short[2]@4+4/0|light:ushort[2]@8+4/0|pose:float_mat4@12+64/0");
         require(missingResult.failures().contains(IrisFlywheelTier1SourceAttestor.Failure.MISSING_SOURCE),
                 "missing neutral fog source must fail attestation");
 
@@ -60,7 +60,7 @@ public final class IrisFlywheelTier1SourceAttestorSmokeTest {
         sources.put("flywheel:instance/transformed.vert", transformedSource());
         return IrisFlywheelTier1SourceAttestor.inspect(sources,
                 "flywheel:instance/transformed.vert",
-                "color:normalized_ubyte[4]|overlay:short[2]|light:ushort[2]|pose:float_mat4");
+                "size=76;align=4;color:normalized_ubyte[4]@0+4/0|overlay:short[2]@4+4/0|light:ushort[2]@8+4/0|pose:float_mat4@12+64/0");
     }
 
     static Map<String, String> commonSources() {
