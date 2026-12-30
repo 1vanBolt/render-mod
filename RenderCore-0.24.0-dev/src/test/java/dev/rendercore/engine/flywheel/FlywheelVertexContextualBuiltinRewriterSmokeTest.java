@@ -31,8 +31,8 @@ public final class FlywheelVertexContextualBuiltinRewriterSmokeTest {
         require(!shadow.contains("ftransform()"), "shadow ftransform was not rewritten");
         require(shadow.contains("gl_MultiTexCoord1"),
                 "shadow path must preserve gl_MultiTexCoord1");
-        require(shadow.contains("flw_vertexColor * vec4(_flw_ao"),
-                "light-LUT color modulation should remain context-controlled");
+        require(!shadow.contains("_flw_ao"),
+                "shadow path must not use the light-LUT color multiplier");
 
         String noLightLut = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(
                 source, false, false);
