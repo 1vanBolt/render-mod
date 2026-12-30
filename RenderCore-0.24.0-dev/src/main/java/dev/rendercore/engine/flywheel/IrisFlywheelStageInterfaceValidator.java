@@ -63,6 +63,7 @@ public final class IrisFlywheelStageInterfaceValidator {
 
         Map<String, Varying> vertexByName = new HashMap<>();
         Map<String, Varying> vertexByLocation = new HashMap<>();
+        Map<String, Varying> fragmentNames = new HashMap<>();
         for (Varying output : vertex.varyings) {
             if (output.name().startsWith("gl_")) continue;
             if (vertexByName.putIfAbsent(output.name(), output) != null) {
@@ -79,6 +80,9 @@ public final class IrisFlywheelStageInterfaceValidator {
 
         for (Varying input : fragment.varyings) {
             if (input.name().startsWith("gl_")) continue;
+            if (fragmentNames.putIfAbsent(input.name(), input) != null) {
+                return fail(Failure.DUPLICATE_VARYING, input.name(), "duplicate fragment input");
+            }
             Varying output = vertexByName.get(input.name());
             if (input.location() != null) {
                 String key = input.location() + ":" + input.component();
@@ -224,8 +228,10 @@ public final class IrisFlywheelStageInterfaceValidator {
                 interpolation = value;
                 i++;
             } else if ("centroid".equals(value) || "sample".equals(value)
-                    || "invariant".equals(value) || "precise".equals(value)
-                    || "highp".equals(value) || "mediump".equals(value) || "lowp".equals(value)) {
+                    || "invariant".equals(value) || "precise".equals(value)) {
+                return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, null,
+                        "unsupported interpolation/qualifier " + value);
+            } else if ("highp".equals(value) || "mediump".equals(value) || "lowp".equals(value)) {
                 i++;
             } else {
                 return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, null,
@@ -241,9 +247,21 @@ public final class IrisFlywheelStageInterfaceValidator {
         }
         String type = tokens.get(cursor++).text();
         String name = tokens.get(cursor++).text();
+        if ("{".equals(name)) {
+            return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, type,
+                    "interface blocks are not supported");
+        }
         if (!isIdentifier(type) || !isIdentifier(name)) {
             return Declaration.failed(Failure.MALFORMED_DECLARATION, name,
                     "varying type/name must be identifiers");
+        }
+        if (!isSupportedType(type)) {
+            return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, name,
+                    "unsupported varying type " + type);
+        }
+        if (location == null && component != 0) {
+            return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, name,
+                    "component requires an explicit location");
         }
         int arrayLength = 0;
         if (cursor < tokens.size() && "[".equals(tokens.get(cursor).text())) {
@@ -282,6 +300,19 @@ public final class IrisFlywheelStageInterfaceValidator {
 
     private static boolean isIdentifier(String value) {
         return !value.isEmpty() && (value.charAt(0) == '_' || Character.isLetter(value.charAt(0)));
+    }
+
+    private static boolean isSupportedType(String type) {
+        return switch (type) {
+            case "float", "double", "int", "uint", "bool",
+                    "vec2", "vec3", "vec4", "dvec2", "dvec3", "dvec4",
+                    "ivec2", "ivec3", "ivec4", "uvec2", "uvec3", "uvec4",
+                    "bvec2", "bvec3", "bvec4",
+                    "mat2", "mat3", "mat4", "mat2x2", "mat2x3", "mat2x4",
+                    "mat3x2", "mat3x3", "mat3x4", "mat4x2", "mat4x3", "mat4x4",
+                    "dmat2", "dmat3", "dmat4" -> true;
+            default -> false;
+        };
     }
 
     private static boolean isPrecision(String value) {
