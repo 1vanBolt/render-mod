@@ -203,3 +203,18 @@ This proposal does not:
 ## Exact Iris target artifact
 
 The user's target is the NeoForge build `iris-neoforge-1.8.14-beta.1+mc1.21.1.jar`, Modrinth version ID `KduFYu4t` (Maven coordinate `maven.modrinth:YL57xq9U:KduFYu4t`). This is the artifact that must be used for final ABI/source validation. The upstream Iris source snapshot cited in this design note is not a substitute for inspecting this exact JAR and its matching source revision.
+
+## Reproducible target artifact fingerprint
+
+The exact NeoForge artifact can be independently identified without relying on a filename alone:
+
+- Modrinth project: `YL57xq9U`
+- Modrinth version: `KduFYu4t`
+- Filename: `iris-neoforge-1.8.14-beta.1+mc1.21.1.jar`
+- Published size: `2,540,723` bytes
+- SHA-1: `1bd129cf7bce65d6b1c0543045f0620c98a0f885`
+- SHA-512: `33fddb430e16222902eac75b8b3d57c381b0f3cc729f3b56c4628df12ca108f23a0b11e2feb167923d6d14d1fc7e8ee1a977ec421b19d1951bdca74c4092b9c5`
+- Published download: [Modrinth CDN artifact](https://cdn.modrinth.com/data/YL57xq9U/versions/KduFYu4t/iris-neoforge-1.8.14-beta.1%2Bmc1.21.1.jar)
+- Alternate published mirror: [CurseForge CDN artifact](https://edge.forgecdn.net/files/8242/804/iris-neoforge-1.8.14-beta.1%2bmc1.21.1.jar)
+
+These values are a provenance/fingerprint record from the published version metadata, **not** evidence that the JAR's bytecode or bundled source has been inspected. Before implementation, acquire the artifact, verify its size and digest, inventory the relevant classes/resources, and record the exact class/member descriptors and shader transformation call path. Do not treat a matching filename or Maven coordinate as ABI proof.
