@@ -29,6 +29,8 @@ public final class IrisFlywheelStageInterfaceValidator {
         INTERPOLATION_MISMATCH,
         LOCATION_MISMATCH,
         LOCATION_OVERLAP,
+        DUPLICATE_LAYOUT_QUALIFIER,
+        DUPLICATE_INTERPOLATION_QUALIFIER,
         INTEGER_VARYING_REQUIRES_FLAT
     }
 
@@ -210,8 +212,10 @@ public final class IrisFlywheelStageInterfaceValidator {
     private static Declaration parseDeclaration(List<GlslSourceTools.Token> tokens,
                                                  int start, int directionIndex) {
         String interpolation = "smooth";
+        boolean interpolationSpecified = false;
         Integer location = null;
         int component = 0;
+        boolean componentSpecified = false;
         int i = start;
         while (i < directionIndex) {
             String value = tokens.get(i).text();
@@ -223,6 +227,10 @@ public final class IrisFlywheelStageInterfaceValidator {
                 int close = find(tokens, i + 1, directionIndex, ")");
                 if (close < 0) return Declaration.failed(Failure.UNSUPPORTED_DECLARATION,
                         null, "unterminated layout qualifier");
+                if (close == i + 2) {
+                    return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, null,
+                            "empty layout qualifier");
+                }
                 for (int p = i + 2; p < close;) {
                     String key = tokens.get(p).text();
                     if (p + 2 >= close || !"=".equals(tokens.get(p + 1).text())) {
@@ -232,9 +240,20 @@ public final class IrisFlywheelStageInterfaceValidator {
                     Integer number = integer(tokens.get(p + 2).text());
                     if (number == null) return Declaration.failed(Failure.UNSUPPORTED_DECLARATION,
                             null, "layout value must be an integer literal");
-                    if ("location".equals(key)) location = number;
-                    else if ("component".equals(key)) component = number;
-                    else return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, null,
+                    if ("location".equals(key)) {
+                        if (location != null) {
+                            return Declaration.failed(Failure.DUPLICATE_LAYOUT_QUALIFIER, null,
+                                    "duplicate location layout qualifier");
+                        }
+                        location = number;
+                    } else if ("component".equals(key)) {
+                        if (componentSpecified) {
+                            return Declaration.failed(Failure.DUPLICATE_LAYOUT_QUALIFIER, null,
+                                    "duplicate component layout qualifier");
+                        }
+                        component = number;
+                        componentSpecified = true;
+                    } else return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, null,
                                 "unsupported layout key " + key);
                     p += 3;
                     if (p < close) {
@@ -243,14 +262,20 @@ public final class IrisFlywheelStageInterfaceValidator {
                                     "malformed layout qualifier separator");
                         }
                         p++;
+                        if (p >= close) {
+                            return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, null,
+                                    "layout qualifier must not end with a comma");
+                        }
                     }
                 }
                 i = close + 1;
-            } else if ("flat".equals(value)) {
-                interpolation = "flat";
-                i++;
-            } else if ("smooth".equals(value) || "noperspective".equals(value)) {
+            } else if ("flat".equals(value) || "smooth".equals(value) || "noperspective".equals(value)) {
+                if (interpolationSpecified) {
+                    return Declaration.failed(Failure.DUPLICATE_INTERPOLATION_QUALIFIER, null,
+                            "multiple interpolation qualifiers are not supported");
+                }
                 interpolation = value;
+                interpolationSpecified = true;
                 i++;
             } else if ("centroid".equals(value) || "sample".equals(value)
                     || "invariant".equals(value) || "precise".equals(value)) {
@@ -284,7 +309,7 @@ public final class IrisFlywheelStageInterfaceValidator {
             return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, name,
                     "unsupported varying type " + type);
         }
-        if (location == null && component != 0) {
+        if (location == null && componentSpecified) {
             return Declaration.failed(Failure.UNSUPPORTED_DECLARATION, name,
                     "component requires an explicit location");
         }

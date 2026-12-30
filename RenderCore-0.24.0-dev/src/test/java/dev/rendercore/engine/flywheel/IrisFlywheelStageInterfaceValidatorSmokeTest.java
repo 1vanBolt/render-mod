@@ -157,6 +157,102 @@ public final class IrisFlywheelStageInterfaceValidatorSmokeTest {
                 in vec2 value;
                 void main() {}
                 """);
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.DUPLICATE_LAYOUT_QUALIFIER,
+                """
+                #version 330
+                layout(location = 0, location = 1) out vec2 value;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout(location = 0) in vec2 value;
+                void main() {}
+                """);
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.DUPLICATE_LAYOUT_QUALIFIER,
+                """
+                #version 330
+                layout(location = 0, component = 0, component = 1) out vec2 value;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout(location = 0, component = 0) in vec2 value;
+                void main() {}
+                """);
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.UNSUPPORTED_DECLARATION,
+                """
+                #version 330
+                layout() out float value;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout() in float value;
+                void main() {}
+                """);
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.UNSUPPORTED_DECLARATION,
+                """
+                #version 330
+                layout(location = 0,) out float value;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout(location = 0) in float value;
+                void main() {}
+                """);
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.UNSUPPORTED_DECLARATION,
+                """
+                #version 330
+                layout(location = -1) out float value;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout(location = -1) in float value;
+                void main() {}
+                """);
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.UNSUPPORTED_DECLARATION,
+                """
+                #version 330
+                layout(location = 0, component = -1) out float value;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout(location = 0, component = -1) in float value;
+                void main() {}
+                """);
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.UNSUPPORTED_DECLARATION,
+                """
+                #version 330
+                layout(component = 0) out float value;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                layout(component = 0) in float value;
+                void main() {}
+                """);
+
+        expect(IrisFlywheelStageInterfaceValidator.Failure.DUPLICATE_INTERPOLATION_QUALIFIER,
+                """
+                #version 330
+                flat noperspective out vec2 value;
+                void main() { gl_Position = vec4(0.0); }
+                """,
+                """
+                #version 330
+                flat in vec2 value;
+                void main() {}
+                """);
     }
 
     private static void expect(IrisFlywheelStageInterfaceValidator.Failure expected,
