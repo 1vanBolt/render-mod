@@ -10,6 +10,9 @@
     "GameRendererMixin",
     "FlywheelFlwProgramsMixin",
     "FlywheelPipelineCompilerMixin",
+    "FlywheelMeshHelperMixin",
+    "FlywheelMeshPoolMixin",
+    "FlywheelPooledMeshMixin",
     "IrisRenderingPipelineAccessorMixin",
     "IrisRenderingPipelineLifecycleMixin"
   ],

@@ -30,6 +30,11 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                 || mixinClassName.endsWith(".FlywheelPipelineCompilerMixin")) {
             return isFlywheelIrisRuntimePresent();
         }
+        if (mixinClassName.endsWith(".FlywheelMeshHelperMixin")
+                || mixinClassName.endsWith(".FlywheelMeshPoolMixin")
+                || mixinClassName.endsWith(".FlywheelPooledMeshMixin")) {
+            return isFlywheelExtendedMeshRuntimePresent();
+        }
         if (mixinClassName.endsWith(".IrisRenderingPipelineAccessorMixin")) {
             ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
             ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
@@ -54,6 +59,32 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
         }
 
         return true;
+    }
+
+    private static boolean isFlywheelExtendedMeshRuntimePresent() {
+        ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+        ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
+        return isFlywheelIrisRuntimePresent()
+                && hasMethod(loader, "dev.engine_room.flywheel.lib.model.baked.MeshHelper",
+                        "blockVerticesToMesh",
+                        "(Lcom/mojang/blaze3d/vertex/MeshData;Ljava/lang/String;)Ldev/engine_room/flywheel/lib/model/SimpleQuadMesh;",
+                        true)
+                && hasMethod(loader, "dev.engine_room.flywheel.backend.engine.MeshPool",
+                        "<init>", "()V", false)
+                && hasField(loader, "dev.engine_room.flywheel.backend.engine.MeshPool",
+                        "vertexView", "Ldev/engine_room/flywheel/lib/vertex/VertexView;")
+                && hasField(loader, "dev.engine_room.flywheel.backend.engine.MeshPool",
+                        "vbo", "Ldev/engine_room/flywheel/backend/gl/buffer/GlBuffer;")
+                && hasField(loader, "dev.engine_room.flywheel.backend.engine.MeshPool",
+                        "indexPool", "Ldev/engine_room/flywheel/backend/engine/IndexPool;")
+                && hasMethod(loader, "dev.engine_room.flywheel.backend.engine.MeshPool",
+                        "bind", "(Ldev/engine_room/flywheel/backend/gl/array/GlVertexArray;)V", false)
+                && hasMethod(loader, "dev.engine_room.flywheel.backend.engine.MeshPool",
+                        "alloc", "(Ldev/engine_room/flywheel/api/model/Mesh;)Ldev/engine_room/flywheel/backend/engine/MeshPool$PooledMesh;", false)
+                && hasMethod(loader, "dev.engine_room.flywheel.backend.engine.MeshPool$PooledMesh",
+                        "byteSize", "()I", false)
+                && hasMethod(loader, "dev.engine_room.flywheel.backend.engine.MeshPool$PooledMesh",
+                        "vertexCount", "()I", false);
     }
 
     private static boolean isFlywheelIrisRuntimePresent() {

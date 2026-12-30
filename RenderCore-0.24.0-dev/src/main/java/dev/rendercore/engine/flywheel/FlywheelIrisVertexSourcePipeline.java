@@ -56,8 +56,11 @@ public final class FlywheelIrisVertexSourcePipeline {
         String withBuiltins = FlywheelVertexBuiltinRewriter.rewriteFlywheelBuiltins(
                 extended.source(), options.shadowPass(), options.useLightLut());
 
+        String floatCompatibleTemplate =
+                FlywheelExtendedAttributeInputRewriter.rewrite(preprocessedFlywheelTemplate);
+
         String flywheelWithMutations =
-                FlywheelVertexMutationPropagator.propagate(preprocessedFlywheelTemplate);
+                FlywheelVertexMutationPropagator.propagate(floatCompatibleTemplate);
 
         String composed = FlywheelVertexTemplateMerger.mergeDeclarationsAndMainBody(
                 withBuiltins, flywheelWithMutations);

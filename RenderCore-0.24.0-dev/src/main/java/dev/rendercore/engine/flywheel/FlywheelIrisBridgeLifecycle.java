@@ -22,6 +22,7 @@ public final class FlywheelIrisBridgeLifecycle {
     private static final AtomicLong compilerInvalidationGeneration = new AtomicLong();
     private static final AtomicLong irisPipelineGeneration = new AtomicLong();
     private static volatile String lastEvent = "NOT_SEEN";
+    private static volatile boolean extendedVertexFormatActive;
 
     private FlywheelIrisBridgeLifecycle() {
     }
@@ -88,6 +89,22 @@ public final class FlywheelIrisBridgeLifecycle {
                 RenderCoreLog.error("FlywheelIrisBridge program cache invalidation failed | event=" + event, failure);
             }
         }
+    }
+
+    /**
+     * Enables the extended 52-byte mesh ABI only after a future Iris-aware
+     * Flywheel backend has completed all capability gates and before it creates
+     * its MeshPools. Defaults to false. Disabling it is only safe after every
+     * extended MeshPool has been disposed; shader reload notifications do not
+     * toggle this flag because doing so could mismatch existing pool allocations.
+     */
+    public static void setExtendedVertexFormatActive(boolean active) {
+        extendedVertexFormatActive = active;
+        RenderCoreLog.info("FlywheelIrisBridge | extendedVertexFormatActive=" + active);
+    }
+
+    public static boolean isExtendedVertexFormatActive() {
+        return extendedVertexFormatActive;
     }
 
     public static Snapshot snapshot() {

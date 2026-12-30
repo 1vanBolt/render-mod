@@ -8,6 +8,8 @@ on:
       - agent/flywheel-iris-shader-pipeline
       - agent/flywheel-iris-ast-transformer
       - agent/flywheel-iris-contextual-builtins
+      - agent/flywheel-iris-mesh-layout-contract
+      - agent/flywheel-iris-extended-mesh-ingestion
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
