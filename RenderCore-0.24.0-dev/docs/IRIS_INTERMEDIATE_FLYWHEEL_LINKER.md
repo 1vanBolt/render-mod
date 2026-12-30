@@ -74,3 +74,8 @@ The existing IrisFLW reference draw path demonstrates that `ShaderInstance.apply
 - OIT's depth-range, coefficient-generation, evaluation and composite passes. These must be shaderpack-compatible; Flywheel's standalone OIT programs cannot be reused blindly with Iris.
 
 The draw loop must skip `IrisUnavailableGlProgram.INSTANCE` before binding or submitting a mesh. It must restore GL state on every exit path and invalidate cached Iris wrappers before their owning pipeline is destroyed.
+
+
+### Sable boundary
+
+When Sable is loaded, the intermediate vertex preprocessing now adds the IrisFLW-compatible `IRISFLW_SABLE_COMPAT` define. This only enables conditional source branches that explicitly consume that define; it is not a claim of complete Sable lighting integration. The current RenderCore source composition does not yet port IrisFLW's Sable lighting-scene ID/matrix, render-origin and sky-light-scale handling, nor its `flw_light` / `flw_lightFetch` return-value guards. Until those semantics are implemented and tested, Sable shaderpack rendering must remain fail-closed rather than treating signed integer uniform uploads alone as full compatibility.
