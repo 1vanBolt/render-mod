@@ -85,17 +85,23 @@ public final class FlywheelVertexExtendedAttributeRewriter {
                         return;
                     }
 
-                    if (declaration.getType().getTypeSpecifier()
-                            instanceof BuiltinNumericTypeSpecifier numericType) {
-                        int[] typeDimensions = numericType.type.getDimensions();
-                        int dimension = typeDimensions.length > 0 ? typeDimensions[0] : 1;
-                        for (var member : matchingMembers) {
-                            String name = member.getName().getName();
-                            if (dimension < 1 || dimension > 4) {
-                                throw new IllegalArgumentException(
-                                        "unsupported vector dimension for " + name + ": " + dimension);
-                            }
-                            dimensions.put(name, dimension);
+                    if (!(declaration.getType().getTypeSpecifier()
+                            instanceof BuiltinNumericTypeSpecifier numericType)) {
+                        throw new IllegalArgumentException("extended vertex attributes must use scalar/vector types");
+                    }
+                    int[] typeDimensions = numericType.type.getDimensions();
+                    if (typeDimensions.length > 1) {
+                        throw new IllegalArgumentException("matrix extended vertex attributes are unsupported");
+                    }
+                    int dimension = typeDimensions.length > 0 ? typeDimensions[0] : 1;
+                    for (var member : matchingMembers) {
+                        String name = member.getName().getName();
+                        if (dimension < 1 || dimension > 4) {
+                            throw new IllegalArgumentException(
+                                    "unsupported vector dimension for " + name + ": " + dimension);
+                        }
+                        if (dimensions.putIfAbsent(name, dimension) != null) {
+                            throw new IllegalArgumentException("duplicate extended vertex attribute declaration: " + name);
                         }
                     }
                     external.detachAndDelete();
