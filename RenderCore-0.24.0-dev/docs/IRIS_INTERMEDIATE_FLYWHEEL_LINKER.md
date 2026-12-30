@@ -31,6 +31,29 @@ A caller must provide a `ShaderInstanceFactory` tied to a specific active Iris p
 
 The factory closure captures a resolved pipeline generation, but `IrisFlywheelShaderFactory.create` rechecks active pipeline identity and generation immediately before creation. It must still be rebuilt when the program role or active pipeline changes.
 
+## PipelineCompiler installation seam — verified against Flywheel 1.0.7-48
+
+The exact Flywheel source revision associated with the target 1.0.7-48 line is `dbc2c6318e7626298948e6d75734350a2cd99044`. In that source:
+
+- `PipelineCompiler` is final and stores a private `CompilationHarness<PipelineProgramKey>`.
+- Its package-private static `create(...)` builds a `Compile.ProgramStitcher<PipelineProgramKey>` and ends by calling `ProgramStitcher.harness(marker, sources)`.
+- `ProgramStitcher` implements `CompilationHarness.KeyCompiler`; its `compile(key, loader, shaderCache, programLinker)` method compiles both stages through the supplied cache and links them through the supplied linker.
+- `PipelineProgramKey` exposes `contextShader()` and `light()`, which are sufficient to derive the non-shadow Flywheel program role and the light-LUT vertex rewrite mode.
+
+This gives a narrow future installation seam: a version-gated Mixin redirect of the `ProgramStitcher.harness(String, ShaderSources)` invocation inside `PipelineCompiler.create`. The redirect can pass the original stitcher directly as the `KeyCompiler` to `IrisIntermediateCompilationHarness`; it does not need reflection into Flywheel's private harness fields or a copied implementation of Flywheel's large pipeline builder.
+
+The per-key role mapping is:
+
+- `ContextShader.DEFAULT` → `FlywheelProgramRole.BLOCK`
+- `ContextShader.EMBEDDED` → `FlywheelProgramRole.EMBEDDED`
+- `ContextShader.CRUMBLING` → `FlywheelProgramRole.CRUMBLING`
+
+The IrisFLW reference's `useLightLut` rule is also derivable from public Flywheel key data: true for `LightShaders.FLAT` and `LightShaders.SMOOTH`, or for `LightShaders.SMOOTH_WHEN_EMBEDDED` when the context is `EMBEDDED`; false otherwise. This is a material/light-mode decision, not a Sable-presence toggle.
+
+Important boundary: `PipelineProgramKey` does not carry a shadow-pass flag. Shadow program resolution must remain a separate explicit path; do not infer shadow rendering from a material or context enum.
+
+**Do not install or activate this harness on its own.** The stock Flywheel DrawManager does not yet supply Iris G-buffer/shadow matrices, Flywheel per-draw material/base-instance uniforms, the correct texture state, or OIT integration. A harness-only redirect would hand an Iris-owned program to a draw path that is not yet Iris-aware. Keep the installation gated until the custom DrawManager is implemented and its sentinel skip, uniform binding, state restoration, and shadow/OIT behavior are connected.
+
 ## Deliberate limitations
 
 This is not yet connected to Flywheel's live `PipelineCompiler`, `InstancedDrawManager`, `IndirectDrawManager` or backend registration. No custom DrawManager exists yet, and no shaderpack-aware per-draw material, matrix, lighting, shadow or OIT state is supplied. The harness is a reusable compilation primitive, not an activated renderer.
