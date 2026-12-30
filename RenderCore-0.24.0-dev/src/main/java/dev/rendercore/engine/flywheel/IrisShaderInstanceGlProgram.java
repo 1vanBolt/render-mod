@@ -1,5 +1,6 @@
 package dev.rendercore.engine.flywheel;
 
+import dev.engine_room.flywheel.api.material.Material;
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 import net.minecraft.client.renderer.ShaderInstance;
 
@@ -15,15 +16,35 @@ import java.util.Objects;
  */
 public final class IrisShaderInstanceGlProgram extends GlProgram {
     private final ShaderInstance shaderInstance;
+    private final IrisFlywheelDrawUniforms drawUniforms;
+    private Material drawMaterial;
+    private int meshBaseVertex;
+    private int instanceIndex;
 
     public IrisShaderInstanceGlProgram(ShaderInstance shaderInstance) {
         super(Objects.requireNonNull(shaderInstance, "shaderInstance").getId());
         this.shaderInstance = shaderInstance;
+        this.drawUniforms = new IrisFlywheelDrawUniforms(shaderInstance);
+    }
+
+    /**
+     * Stages per-draw state. The values are uploaded after Iris binds the
+     * ShaderInstance, immediately before the Flywheel draw submission.
+     */
+    public void setAdditionUniform(Material material, int baseVertex, int baseInstance) {
+        this.drawMaterial = material;
+        this.meshBaseVertex = baseVertex;
+        this.instanceIndex = baseInstance;
     }
 
     @Override
     public void bind() {
+        bind(false);
+    }
+
+    public void bind(boolean shadowPass) {
         shaderInstance.apply();
+        drawUniforms.apply(drawMaterial, meshBaseVertex, instanceIndex, shadowPass);
     }
 
     /** Mirrors Minecraft's ShaderInstance.clear() without transferring ownership. */
