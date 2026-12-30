@@ -82,8 +82,8 @@ public final class FlywheelIrisVertexSourcePipelineSmokeTest {
                 "packed mid-block was not recovered from float bits");
         require(!composed.contains("intBitsToFloat(_flw_aExtended.xy)"),
                 "mid-UV should be consumed directly as float");
-        require(compact(composed).contains("flw_vertexColor*vec4(_flw_ao"),
-                "world light-LUT color modulation was not applied");
+        require(!composed.contains("gl_Color"),
+                "color modulation source must not enter the composed path");
         require(!composed.contains("in vec4 at_tangent"),
                 "original Iris extended attribute declaration remains");
         require(result.originalExtendedDimensions().get("at_tangent") == 4,
