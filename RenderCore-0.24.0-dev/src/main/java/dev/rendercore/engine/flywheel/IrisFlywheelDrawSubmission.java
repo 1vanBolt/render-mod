@@ -44,10 +44,10 @@ public final class IrisFlywheelDrawSubmission {
             return false;
         }
 
-        boolean preparationAttempted = false;
+        boolean bindAttempted = false;
         try {
-            preparationAttempted = true;
             program.setAdditionUniform(material, baseVertex, baseInstance, shadowPass);
+            bindAttempted = true;
             program.bind();
             if (!program.isAvailable()) {
                 return false;
@@ -59,7 +59,7 @@ public final class IrisFlywheelDrawSubmission {
             draw.run();
             return true;
         } finally {
-            if (preparationAttempted) {
+            if (bindAttempted) {
                 program.clear();
             }
         }
