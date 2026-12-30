@@ -3,6 +3,7 @@ package dev.rendercore.engine.flywheel;
 import dev.engine_room.flywheel.api.material.Material;
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 import net.minecraft.client.renderer.ShaderInstance;
+import net.neoforged.fml.ModList;
 
 import java.util.Objects;
 
@@ -17,6 +18,7 @@ import java.util.Objects;
 public final class IrisShaderInstanceGlProgram extends GlProgram {
     private final ShaderInstance shaderInstance;
     private final IrisFlywheelDrawUniforms drawUniforms;
+    private final boolean signedFlywheelUniforms;
     private Material drawMaterial;
     private int meshBaseVertex;
     private int instanceIndex;
@@ -25,6 +27,7 @@ public final class IrisShaderInstanceGlProgram extends GlProgram {
         super(Objects.requireNonNull(shaderInstance, "shaderInstance").getId());
         this.shaderInstance = shaderInstance;
         this.drawUniforms = new IrisFlywheelDrawUniforms(shaderInstance);
+        this.signedFlywheelUniforms = ModList.get().isLoaded("sable");
     }
 
     /**
@@ -45,6 +48,19 @@ public final class IrisShaderInstanceGlProgram extends GlProgram {
     public void bind(boolean shadowPass) {
         shaderInstance.apply();
         drawUniforms.apply(drawMaterial, meshBaseVertex, instanceIndex, shadowPass);
+    }
+
+    /**
+     * Sable exposes Flywheel's lighting scene uniform as a signed integer.
+     * Keep this compatibility exception scoped to the exact Flywheel uniform.
+     */
+    @Override
+    public void setUInt(String glslName, int value) {
+        if (signedFlywheelUniforms && "_flw_lightingSceneUniform".equals(glslName)) {
+            setInt(glslName, value);
+            return;
+        }
+        super.setUInt(glslName, value);
     }
 
     /** Mirrors Minecraft's ShaderInstance.clear() without transferring ownership. */
