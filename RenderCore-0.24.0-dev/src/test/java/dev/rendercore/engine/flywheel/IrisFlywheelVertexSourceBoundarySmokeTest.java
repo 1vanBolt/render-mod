@@ -29,10 +29,7 @@ public final class IrisFlywheelVertexSourceBoundarySmokeTest {
                 #version 400
                 void main() { vec4 c = gl_Color; gl_Position = gl_Vertex + c; }
                 """);
-        require(!color.accepted(), "gl_Color must be rejected until ColorModulator is preserved");
-        require(color.failure()
-                        == IrisFlywheelVertexSourceBoundary.Failure.COLOR_MODULATION_UNSUPPORTED,
-                "color source should report unsupported modulation");
+        require(color.accepted(), "legacy gl_Color must remain intact for Iris ColorModulator transformation");
 
         var empty = IrisFlywheelVertexSourceBoundary.inspect(" // only comment");
         require(!empty.accepted(), "comment-only source must be rejected as empty executable source");
