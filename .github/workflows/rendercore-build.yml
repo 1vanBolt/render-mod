@@ -7,6 +7,7 @@ on:
       - rendercore-0.25.0-dev
       - agent/flywheel-iris-ast-transformer
       - agent/flywheel-iris-contextual-builtins
+      - agent/flywheel-iris-extended-mesh-ingestion
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
