@@ -42,11 +42,13 @@ public final class FlywheelInstancingKeyPolicySmokeTest {
                     false, mode, false, false), OIT_UNSUPPORTED, BLOCK);
         }
         expect(snapshot(true, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
-                true, "OFF", false, false, true), SHADOW_PASS_UNSUPPORTED, BLOCK);
-        expect(snapshot(true, EMBEDDED, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
-                false, "OFF", false, false), EMBEDDED_CONTEXT_UNSUPPORTED, EMBEDDED);
-        expect(snapshot(true, CRUMBLING, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
-                false, "OFF", false, false), CRUMBLING_CONTEXT_UNSUPPORTED, CRUMBLING);
+                false, "OFF", false, true), SHADOW_PASS_UNSUPPORTED, BLOCK);
+        expect(snapshot(true, FlywheelInstancingKeySnapshotPolicy.Context.EMBEDDED,
+                DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT, false, "OFF", false, false),
+                EMBEDDED_CONTEXT_UNSUPPORTED, FlywheelInstancingKeySnapshotPolicy.Role.EMBEDDED);
+        expect(snapshot(true, FlywheelInstancingKeySnapshotPolicy.Context.CRUMBLING,
+                DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT, false, "OFF", false, false),
+                CRUMBLING_CONTEXT_UNSUPPORTED, FlywheelInstancingKeySnapshotPolicy.Role.CRUMBLING);
         expect(snapshot(true, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
                 false, null, false, false), UNKNOWN_OIT_MODE, BLOCK);
     }
