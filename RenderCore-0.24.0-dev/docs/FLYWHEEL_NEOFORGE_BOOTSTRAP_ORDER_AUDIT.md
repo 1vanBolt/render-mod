@@ -221,6 +221,10 @@ Use priority 499 as a provisional coexistence value, not as a guaranteed final c
 - [NeoForge Flywheel entrypoint](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/neoforge/src/main/java/dev/engine_room/flywheel/impl/FlywheelNeoForge.java)
 - [Minecraft registry freeze hook](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/neoforge/src/main/java/dev/engine_room/flywheel/impl/mixin/MinecraftMixin.java)
 - [Built-in backend priorities](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/backend/java/dev/engine_room/flywheel/backend/Backends.java)
+- [Engine contract](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/api/java/dev/engine_room/flywheel/api/backend/Engine.java)
+- [VisualizationContext contract](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/api/java/dev/engine_room/flywheel/api/visualization/VisualizationContext.java)
+- [InstancerProvider contract](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/api/java/dev/engine_room/flywheel/api/instance/InstancerProvider.java)
+- [VisualizationManagerImpl lifecycle](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/main/java/dev/engine_room/flywheel/impl/visualization/VisualizationManagerImpl.java)
 
 ### Colorwheel
 - [ClrwlBackend source](https://github.com/djefrey/Colorwheel/blob/1.21.1/dev/common/src/main/java/dev/djefrey/colorwheel/ClrwlBackend.java)
