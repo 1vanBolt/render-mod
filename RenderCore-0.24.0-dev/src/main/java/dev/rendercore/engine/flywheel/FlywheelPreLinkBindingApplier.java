@@ -207,11 +207,13 @@ public final class FlywheelPreLinkBindingApplier {
      */
     private static boolean hasSupportedDirectiveLayout(String source, int versionEnd) {
         Matcher matcher = ANY_DIRECTIVE.matcher(source);
+        int prefixEnd = versionEnd;
         while (matcher.find()) {
             String name = matcher.group(1);
             if ("version".equals(name)) continue;
             if (!Set.of("extension", "define", "undef", "pragma").contains(name)) return false;
-            if (!source.substring(versionEnd, matcher.start()).isBlank()) return false;
+            if (!source.substring(prefixEnd, matcher.start()).isBlank()) return false;
+            prefixEnd = matcher.end();
         }
         return true;
     }
