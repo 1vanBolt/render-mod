@@ -3,7 +3,6 @@ package dev.rendercore.engine.flywheel;
 import io.github.douira.glsl_transformer.ast.node.Identifier;
 import io.github.douira.glsl_transformer.ast.node.TranslationUnit;
 import io.github.douira.glsl_transformer.ast.node.Version;
-import io.github.douira.glsl_transformer.ast.node.declaration.DeclarationMember;
 import io.github.douira.glsl_transformer.ast.node.declaration.TypeAndInitDeclaration;
 import io.github.douira.glsl_transformer.ast.node.expression.LiteralExpression;
 import io.github.douira.glsl_transformer.ast.node.external_declaration.DeclarationExternalDeclaration;
@@ -25,7 +24,6 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * Isolated AST prototype for applying captured Flywheel pre-link locations before
@@ -137,12 +135,12 @@ public final class FlywheelPreLinkBindingApplier {
         List<Target> matches = new ArrayList<>();
         for (var external : topLevelDeclarations(tree)) {
             if (!(external.getDeclaration() instanceof TypeAndInitDeclaration declaration)) continue;
-            for (DeclarationMember member : declaration.getMembers()) {
+            for (var member : declaration.getMembers()) {
                 if (!member.getName().getName().equals(name)) continue;
                 if (declaration.getMembers().size() != 1 || !hasStageStorage(declaration.getType(), stage)) {
                     return null;
                 }
-                matches.add(new Target(member, declaration.getType(), binding));
+                matches.add(new Target(declaration.getType(), binding));
             }
         }
         return matches.size() == 1 ? matches.get(0) : null;
@@ -246,8 +244,7 @@ public final class FlywheelPreLinkBindingApplier {
         UNSUPPORTED_DIRECTIVE_LAYOUT, AST_TRANSFORM_FAILED
     }
 
-    private record Target(DeclarationMember member, FullySpecifiedType type,
-                          FlywheelPreLinkBindingRecorder.Binding binding) {
+    private record Target(FullySpecifiedType type, FlywheelPreLinkBindingRecorder.Binding binding) {
     }
 
     public record Result(boolean accepted, Failure failure, String source) {
