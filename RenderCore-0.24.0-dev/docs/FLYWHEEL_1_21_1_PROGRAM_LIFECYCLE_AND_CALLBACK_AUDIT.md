@@ -2,7 +2,7 @@
 
 ## Evidence boundary
 
-RenderCore targets `dev.engine-room.flywheel:flywheel-neoforge-1.21.1:1.0.7-48`. The source cross-check below was read from the upstream Flywheel 1.21.1 release-line source revision `dbc2c6318e7626298948e6d75734350a2cd99044`. The new `FlywheelTargetBytecodeSmokeTest` additionally inspects the class bytes loaded from the resolved test-runtime dependency. It verifies the narrow pre-link and program-deletion call chains listed below; it does not prove artifact provenance or every method in the source audit.
+RenderCore targets `dev.engine-room.flywheel:flywheel-neoforge-1.21.1:1.0.7-48`. The source cross-check below was read from the upstream Flywheel 1.21.1 release-line source revision `dbc2c6318e7626298948e6d75734350a2cd99044`. The new `FlywheelTargetBytecodeSmokeTest` additionally inspects class bytes loaded from the resolved test-runtime dependency. It verifies the target `PipelineCompiler` registers `ProgramStitcher.preLink` and contains the exact six vertex and seven fragment-output bindings; `ProgramStitcher.compile` forwards the pre-link lambda before `ProgramLinker.link` and reaches post-link afterward; `ProgramLinker.linkInternal` invokes the callback before `glLinkProgram`; and the cached-program deletion path reaches `GlProgram.deleteInternal` / `glDeleteProgram`. It does not prove artifact provenance or every method in the source audit.
 
 Upstream files inspected:
 - `common/src/backend/java/dev/engine_room/flywheel/backend/compile/core/ProgramLinker.java`
@@ -64,7 +64,7 @@ RenderCore's Iris wrapper inherits Flywheel's uniform-block and sampler helper m
 
 ## Required next steps before enabling
 
-1. Complete bytecode inspection of `PipelineCompiler` and any remaining cache/compiler paths not covered by the smoke test.
+1. Complete any additional bytecode checks needed for lifecycle paths not covered by the current smoke test.
 2. Prove the final Iris vertex shader's input locations match all six Flywheel attribute bindings, including extended layout variants.
 3. Keep Flywheel fragment-output/OIT bindings out of the current Iris fragment stage. If a future backend owns Flywheel fragment shaders, separately prove its active output/draw-buffer mapping for every OIT mode.
 4. Trace the post-link uniform-block bindings, six sampler assignments, `pipeline.onLink`, and `contextShader.onLink` under Iris' program bind/apply semantics.
