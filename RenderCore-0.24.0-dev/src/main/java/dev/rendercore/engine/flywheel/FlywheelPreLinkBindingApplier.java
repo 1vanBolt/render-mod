@@ -210,8 +210,12 @@ public final class FlywheelPreLinkBindingApplier {
         int prefixEnd = versionEnd;
         while (matcher.find()) {
             String name = matcher.group(1);
-            if ("version".equals(name)) continue;
-            if (!Set.of("extension", "define", "undef", "pragma").contains(name)) return false;
+            if ("version".equals(name)) {
+                if (matcher.end() != versionEnd) return false;
+                continue;
+            }
+            if (matcher.start() < versionEnd
+                    || !Set.of("extension", "define", "undef", "pragma").contains(name)) return false;
             if (!source.substring(prefixEnd, matcher.start()).isBlank()) return false;
             prefixEnd = matcher.end();
         }
