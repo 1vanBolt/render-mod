@@ -116,6 +116,7 @@ public final class FlywheelPreLinkBindingApplier {
             }
             return Result.accept(transformed);
         } catch (RuntimeException exception) {
+            exception.printStackTrace();
             return Result.reject(Failure.AST_TRANSFORM_FAILED);
         }
     }
