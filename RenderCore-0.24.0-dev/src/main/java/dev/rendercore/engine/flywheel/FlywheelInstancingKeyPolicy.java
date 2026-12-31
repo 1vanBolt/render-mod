@@ -68,7 +68,7 @@ public final class FlywheelInstancingKeyPolicy {
     public record Decision(PipelineProgramKey key, FlywheelProgramRole role,
                            Rejection rejection) {
         public Decision {
-            if ((rejection == Rejection.NONE) != (key != null && role != null)) {
+            if (rejection == Rejection.NONE && (key == null || role == null)) {
                 throw new IllegalArgumentException("accepted decision requires a key and role");
             }
         }
