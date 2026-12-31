@@ -12,6 +12,7 @@ public final class FlywheelPreLinkBindingApplierSmokeTest {
         rejectsConflictsAndAmbiguity();
         rejectsMultiDeclaratorLocationCollisions();
         preservesPreprocessorDirectives();
+        rejectsUnsafeDirectiveRelocation();
         rejectsMissingDeclarationsAndUnsupportedVersions();
         System.out.println("FlywheelPreLinkBindingApplierSmokeTest: PASS");
     }
@@ -132,6 +133,20 @@ public final class FlywheelPreLinkBindingApplierSmokeTest {
         require(result.source().contains("#define RC_TEMP 1"), "define directive must survive AST printing");
         require(result.source().contains("#undef RC_TEMP"), "undef directive must survive AST printing");
         require(result.source().contains("#pragma optimize(on)"), "pragma directive must survive AST printing");
+    }
+
+    private static void rejectsUnsafeDirectiveRelocation() {
+        String source = """
+                #version 330
+                in vec3 _flw_aPos;
+                #define RC_LATE 1
+                void main() { gl_Position = vec4(_flw_aPos, 1.0); }
+                """;
+        var result = FlywheelPreLinkBindingApplier.apply(source,
+                bindings("_flw_aPos", 4, "_flw_outputColor", 0), FlywheelPreLinkBindingApplier.Stage.VERTEX);
+        require(!result.accepted()
+                        && result.failure() == FlywheelPreLinkBindingApplier.Failure.UNSUPPORTED_DIRECTIVE_LAYOUT,
+                "mid-shader preprocessor directive must not be relocated to the prefix");
     }
 
     private static void rejectsMissingDeclarationsAndUnsupportedVersions() {
