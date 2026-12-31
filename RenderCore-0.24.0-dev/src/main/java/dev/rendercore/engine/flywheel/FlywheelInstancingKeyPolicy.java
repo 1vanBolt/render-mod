@@ -15,8 +15,14 @@ import java.util.Optional;
  * for every known Flywheel context so unsupported paths can be diagnosed
  * without accidentally being routed to the ordinary block shader.</p>
  *
- * <p>The complete PipelineProgramKey remains Flywheel's cache key. This class
- * never collapses material, light, or instance-type variants into one entry.</p>
+ * <p>The first candidate is restricted to Flywheel's audited default material
+ * shader pair and smooth-when-embedded light shader. The complete
+ * PipelineProgramKey remains Flywheel's cache key; this class never collapses
+ * material, light, or instance-type variants into one entry.</p>
+ *
+ * <p>Acceptance is only a shader-key preflight. It does not certify per-material
+ * blend/depth/overlay/light uniforms, fog composition, or final GL linkage; those
+ * remain separate gates before a backend may claim support.</p>
  */
 public final class FlywheelInstancingKeyPolicy {
     private FlywheelInstancingKeyPolicy() {
