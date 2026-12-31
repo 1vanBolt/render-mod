@@ -51,6 +51,9 @@ public final class FlywheelTargetBytecodeSmokeTest {
                 "target ProgramStitcher passes a lambda that reads its stored preLink callback");
         require(preLinkLambda < linkerCall,
                 "target ProgramStitcher constructs its preLink callback before delegating to ProgramLinker");
+        int postLinkLambda = invokedLambdaFieldIndex(stitcher, compile, "postLink");
+        require(postLinkLambda > linkerCall,
+                "target ProgramStitcher constructs its postLink callback after ProgramLinker returns");
     }
 
     private static int invokedLambdaFieldIndex(ClassNode owner, MethodNode caller, String fieldName) {
