@@ -54,6 +54,9 @@ dependencies {
     // Flywheel's shader/program classes reference Minecraft's bundled fastutil at runtime.
     // Keep the exact Minecraft 1.21.1 version on the standalone smoke-test classpath.
     testImplementation 'it.unimi.dsi:fastutil:8.5.12'
+    // Flywheel's GL shader classes initialize Mojang LogUtils even in source-only harness tests.
+    // Match the exact com.mojang:logging version declared by Minecraft 1.21.1 metadata.
+    testImplementation 'com.mojang:logging:1.2.7'
 
     // Iris 1.8.14 bundles glsl-transformer 3.0.0-pre3; compile against that exact AST API.
     // Tests include it directly so the transformer can be exercised without launching Minecraft.
