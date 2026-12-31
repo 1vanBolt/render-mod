@@ -60,16 +60,31 @@ The target callback is known from the audited source to contain only these bindi
 - invokes `pipeline.onLink()` and `contextShader.onLink(program)`;
 - unbinds the program.
 
-RenderCore's Iris wrapper inherits Flywheel's uniform-block and sampler helper methods while overriding `bind()` to call `ShaderInstance.apply()`. The callback is therefore reached by the existing `ProgramStitcher`, but the exact behavior must be checked against Iris' post-link uniform/sampler ownership and binding semantics. A Java call being made is not proof that the GL state is equivalent.
+RenderCore's `IrisShaderInstanceGlProgram` wraps `ShaderInstance.getId()`, overrides `bind()` to call `ShaderInstance.apply()`, and inherits Flywheel's uniform-block/sampler helpers. In the target Iris source, `ShaderInstance` creation is delegated through `ShaderCreator.create(...)`; Iris builds a `ProgramSamplers` set for its own program and applies those bindings when the shader is used.
+
+The target Flywheel callback's concrete post-link work is:
+
+- `Uniforms.setUniformBlockBindings` assigns five Flywheel UBO blocks: frame, fog, options, player, and level.
+- `program.bind()` makes the returned program current. For RenderCore's wrapper this runs `ShaderInstance.apply()`.
+- Six common sampler uniforms are assigned: `flw_diffuseTex`, `flw_overlayTex`, `flw_lightTex`, `_flw_depthRange`, `_flw_coefficients`, and `_flw_blueNoise`.
+- The instancing `Pipeline.onLink` additionally assigns `_flw_instances`, `_flw_lightLut`, and `_flw_lightSections`; the indirect pipeline callback is empty.
+- `ContextShader.CRUMBLING` additionally assigns `_flw_crumblingTex`; DEFAULT and EMBEDDED have no extra post-link action.
+- Finally, Flywheel calls `GlProgram.unbind()`.
+
+The GL ordering itself is coherent for the wrapper: uniform-block bindings are set by program handle before `bind()`; sampler values are written after `ShaderInstance.apply()` has made that program current; then Flywheel unbinds. However, this is not yet a compatibility proof. The final Iris fragment stage is still the shaderpack fragment, so Flywheel fragment-only sampler names may resolve to `-1` and become no-ops. The three instancing samplers are expected to be used by the composed Flywheel vertex stage, but their actual active locations and texture-unit ownership must be verified against the final composed shader. Also, Iris may reapply its own sampler state on subsequent `ShaderInstance.apply()` calls; the Flywheel sampler assignments must survive that path.
+
+The five UBO binding points do not themselves bind or update the Flywheel UBO buffers. The eventual DrawManager must bind/update the correct Flywheel uniform buffers every frame/draw, in addition to the Iris/Flywheel per-draw matrices and material uniforms. A Java callback being invoked is not proof that the GL state or texture/UBO contents are equivalent.
 
 ## Required next steps before enabling
 
 1. Complete any additional bytecode checks needed for lifecycle paths not covered by the current smoke test.
 2. Prove the final Iris vertex shader's input locations match all six Flywheel attribute bindings, including extended layout variants.
 3. Keep Flywheel fragment-output/OIT bindings out of the current Iris fragment stage. If a future backend owns Flywheel fragment shaders, separately prove its active output/draw-buffer mapping for every OIT mode.
-4. Trace the post-link uniform-block bindings, six sampler assignments, `pipeline.onLink`, and `contextShader.onLink` under Iris' program bind/apply semantics.
-5. Add a guarded runtime probe for the post-link state before enabling the backend.
-6. Keep the existing backend gate closed until all of the above and OpenGL integration validation pass.
+4. Verify active sampler locations/units for the three instancing samplers and prove their values survive repeated Iris `ShaderInstance.apply()` calls; confirm fragment-only samplers are harmless no-ops.
+5. Verify the five Flywheel UBO buffers are bound and updated on the actual DrawManager path, not merely assigned program block indices.
+6. Trace `pipeline.onLink` and `contextShader.onLink` under Iris' program bind/apply semantics.
+7. Add a guarded runtime probe for the post-link state before enabling the backend.
+8. Keep the existing backend gate closed until all of the above and OpenGL integration validation pass.
 
 ## Current status
 
