@@ -12,8 +12,6 @@ on:
       - agent/flywheel-iris-extended-mesh-ingestion
       - agent/flywheel-iris-shaderinstance-glprogram
       - agent/flywheel-iris-intermediate-linker
-      - agent/flywheel-iris-api-contract-audit
-      - agent/flywheel-neoforge-bootstrap-order-audit
       - agent/flywheel-iris-meshpool-default-attributes
       - agent/iris-flywheel-draw-submission-guard
       - agent/iris-flywheel-fragment-stage-gate
