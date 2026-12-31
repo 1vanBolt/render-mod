@@ -127,7 +127,8 @@ public final class FlywheelPreLinkBindingApplier {
                 .toList();
     }
 
-    private static Target findTarget(TranslationUnit tree, String name, Stage stage,\n                                     FlywheelPreLinkBindingRecorder.Binding binding) {
+    private static Target findTarget(TranslationUnit tree, String name, Stage stage,
+                                     FlywheelPreLinkBindingRecorder.Binding binding) {
         List<Target> matches = new ArrayList<>();
         for (var external : topLevelDeclarations(tree)) {
             if (!(external.getDeclaration() instanceof TypeAndInitDeclaration declaration)) continue;
