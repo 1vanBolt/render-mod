@@ -21,6 +21,10 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
     private final CompilationHarness.KeyCompiler<K> compiler;
     private final Function<? super K, IrisIntermediateProgramLinker.ShaderInstanceFactory> factoryProvider;
     private final CompilationHarness<K> fallbackHarness;
+    // Keep the invalidator strongly reachable here; the lifecycle registry holds
+    // only a weak reference so discarded PipelineCompilers are not retained.
+    @SuppressWarnings("unused")
+    private final Runnable cacheInvalidator;
     private final IrisIntermediateShaderCache shaderCache = new IrisIntermediateShaderCache();
     private final Map<K, GlProgram> programs = new HashMap<>();
 
@@ -34,6 +38,8 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         this.compiler = Objects.requireNonNull(compiler, "compiler");
         this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
         this.fallbackHarness = null;
+        this.cacheInvalidator = this::invalidate;
+        FlywheelIrisBridgeLifecycle.registerProgramInvalidator(cacheInvalidator);
     }
 
     /**
@@ -52,6 +58,8 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         this.compiler = Objects.requireNonNull(compiler, "compiler");
         this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
         this.fallbackHarness = Objects.requireNonNull(fallbackHarness, "fallbackHarness");
+        this.cacheInvalidator = this::invalidate;
+        FlywheelIrisBridgeLifecycle.registerProgramInvalidator(cacheInvalidator);
     }
 
     /**
@@ -81,10 +89,12 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         this.compiler = Objects.requireNonNull(compiler, "compiler");
         this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
         this.fallbackHarness = Objects.requireNonNull(fallbackHarness, "fallbackHarness");
+        this.cacheInvalidator = this::invalidate;
+        FlywheelIrisBridgeLifecycle.registerProgramInvalidator(cacheInvalidator);
     }
 
     @Override
-    public GlProgram get(K key) {
+    public synchronized GlProgram get(K key) {
         Objects.requireNonNull(key, "key");
         GlProgram cached = programs.get(key);
         if (cached != null) return cached;
@@ -128,7 +138,7 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
      * get() again, so delete must not permanently close this harness.
      */
     @Override
-    public void delete() {
+    public synchronized void delete() {
         clearCachedPrograms();
         super.delete();
         if (fallbackHarness != null) {
@@ -137,7 +147,7 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
     }
 
     /** Clears this harness' Iris-owned caches while preserving future get() calls. */
-    public void invalidate() {
+    public synchronized void invalidate() {
         clearCachedPrograms();
     }
 
