@@ -30,7 +30,8 @@ In addition to the reflective ABI/member-presence test, `FlywheelTargetBytecodeS
 
 - `Compile$ProgramStitcher.compile` reads its stored `preLink` callback before delegating to `ProgramLinker.link`;
 - `ProgramLinker.linkInternal` invokes the supplied `Consumer.accept` before `GL20.glLinkProgram`;
-- `GlProgram.bindAttribLocation` and `bindFragDataLocation` delegate to the expected LWJGL OpenGL entry points.
+- `GlProgram.bindAttribLocation` and `bindFragDataLocation` delegate to the expected LWJGL OpenGL entry points;
+- `CompilationHarness.delete` iterates cached programs through `GlObject.delete`, `GlObject.delete` dispatches native deletion before invalidating its handle, and `GlProgram.deleteInternal` delegates to `GL20.glDeleteProgram`.
 
 This proves those narrow bytecode properties for the jar actually resolved on the smoke-test runtime classpath. It does not prove the artifact's provenance, suffix-to-source-commit mapping, shader declaration contract, or the correctness of a live Iris integration. Keep those claims separate.
 
