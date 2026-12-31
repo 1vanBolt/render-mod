@@ -164,15 +164,30 @@ Therefore RenderCore must keep the backend unsupported until its capability deci
 
 The initial registration-only probe remains correct to keep `supported() == false`.
 
-## 7. Recommended implementation sequence
+## 7. Existing harness lifecycle bug to fix before wiring
 
-1. Add a source-level Mixin redirect for the `ProgramStitcher.harness` call inside `PipelineCompiler.create`, gated to the `instancing` marker and the exact supported Flywheel/Iris versions.
-2. Add fixture tests proving the redirect chooses the Iris harness only for instancing and leaves indirect on the original harness.
-3. Add a key-to-role resolver test matrix for DEFAULT, EMBEDDED, CRUMBLING, shadow, OIT, cutout, and debug keys.
-4. Verify that Flywheel's source reload creates the custom harness for instancing and that `PipelineCompiler.deleteAll()` disposes it correctly.
-5. Wire a capability predicate that remains false until the full required material/pass coverage is proven.
-6. Only then replace the registration probe's guarded factory with the stock `EngineImpl + InstancedDrawManager` factory.
-7. Test Create visuals, moving blocks/entities, light updates, render-origin changes, crumbling, OIT, world unload, Iris pipeline replacement, MakeUp, and DH in the target modpack.
+The current `IrisIntermediateCompilationHarness.delete()` sets `closed = true`, and later `get()` throws from `ensureOpen()`. That does not match Flywheel's `CompilationHarness` lifecycle.
+
+Flywheel's `PipelineCompiler.deleteAll()` iterates the live compiler set and calls `PipelineCompiler.delete()`, which calls `harness.delete()`. This method is also invoked by `MaterialShaderIndices.Index.index(source)` when a newly encountered fog or cutout shader source is added. The same `PipelineCompiler` remains referenced by its `InstancingPrograms` / `IndirectPrograms` owner, and subsequent draws can call `get()` on that same harness after the cache clear. Flywheel's base `CompilationHarness.delete()` clears its shader cache/program map but does not permanently close the harness.
+
+Therefore, before connecting the Iris harness:
+- Make `IrisIntermediateCompilationHarness.delete()` preserve Flywheel's reusable clear semantics.
+- Clear/delete cached Iris programs and intermediate shader objects, but do not permanently reject later `get()` calls.
+- Keep a separate terminal-disposal path only if a real owner lifecycle is introduced and can prove the compiler will never be reused.
+- Add a regression test: compile one key, call `delete()` through the Flywheel `PipelineCompiler.deleteAll()` path, then compile another key on the same harness successfully.
+
+This is a concrete blocker for wiring the current helper into the live pipeline. It is not a problem in the stock Flywheel harness.
+
+## 8. Recommended implementation sequence
+
+1. Fix and test the custom harness's reusable delete/invalidation semantics.
+2. Add a source-level Mixin redirect for the `ProgramStitcher.harness` call inside `PipelineCompiler.create`, gated to the `instancing` marker and the exact supported Flywheel/Iris versions.
+3. Add fixture tests proving the redirect chooses the Iris harness only for instancing and leaves indirect on the original harness.
+4. Add a key-to-role resolver test matrix for DEFAULT, EMBEDDED, CRUMBLING, shadow, OIT, cutout, and debug keys.
+5. Verify that Flywheel's source reload creates the custom harness for instancing and that `PipelineCompiler.deleteAll()` clears it without making it unusable.
+6. Wire a capability predicate that remains false until the full required material/pass coverage is proven.
+7. Only then replace the registration probe's guarded factory with the stock `EngineImpl + InstancedDrawManager` factory.
+8. Test Create visuals, moving blocks/entities, light updates, render-origin changes, crumbling, OIT, world unload, Iris pipeline replacement, MakeUp, and DH in the target modpack.
 
 ## Decision
 
