@@ -21,8 +21,12 @@ public final class FlywheelInstancingKeyPolicySmokeTest {
                 FlywheelInstancingKeyPolicy.Rejection.CUTOUT_UNSUPPORTED, FlywheelProgramRole.BLOCK);
         expect(ContextShader.DEFAULT, false, true, OitMode.OFF, false,
                 FlywheelInstancingKeyPolicy.Rejection.DEBUG_VARIANT_UNSUPPORTED, FlywheelProgramRole.BLOCK);
-        expect(ContextShader.DEFAULT, false, false, OitMode.DEPTH_RANGE, false,
-                FlywheelInstancingKeyPolicy.Rejection.OIT_UNSUPPORTED, FlywheelProgramRole.BLOCK);
+        for (OitMode mode : OitMode.values()) {
+            if (mode != OitMode.OFF) {
+                expect(ContextShader.DEFAULT, false, false, mode, false,
+                        FlywheelInstancingKeyPolicy.Rejection.OIT_UNSUPPORTED, FlywheelProgramRole.BLOCK);
+            }
+        }
         expect(ContextShader.DEFAULT, false, false, OitMode.OFF, true,
                 FlywheelInstancingKeyPolicy.Rejection.SHADOW_PASS_UNSUPPORTED, FlywheelProgramRole.BLOCK);
         expect(ContextShader.EMBEDDED, false, false, OitMode.OFF, false,
