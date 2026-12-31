@@ -149,3 +149,24 @@ Before any capability predicate can advertise Tier 1:
 - in-game tests with MakeUp, Create moving visuals, resource reload, world/dimension change, and fallback after a rejected key.
 
 No MakeUp, DH, in-game, OpenGL-driver, FPS, or JAR validation is claimed by this document.
+
+
+## 10. Recheck against the pinned Flywheel source tree
+
+A direct source recheck was performed against the audit's pinned Flywheel commit `b6181168d8669210eb22ab094b000dae244da704` (not merely the newer upstream search result). The following files were fetched from that exact ref and agree with the stage model above:
+
+- `docs/flywheel/api/stage/fragment.glsl`
+- `common/src/backend/resources/assets/flywheel/flywheel/internal/common.frag`
+- `common/src/backend/java/dev/engine_room/flywheel/backend/compile/PipelineCompiler.java`
+- `common/src/lib/resources/assets/flywheel/flywheel/light/flat.glsl`
+- `common/src/lib/resources/assets/flywheel/flywheel/fog/none.glsl`
+
+This confirms several concrete constraints for any Tier 1 candidate:
+
+1. The pipeline compiler selects the fragment material source, generated fog component, selected `LightShader.source()`, and either generated cutout dispatch or the OFF implementation before appending the pipeline fragment main. These are independent key dimensions; a role name alone does not establish a safe fragment subset.
+2. The shared main always initializes sampled diffuse color and mutable fragment light/overlay values, calls the material callback, calls the selected light callback, applies cardinal diffuse lighting, optionally samples overlay/lightmap, then runs the fog callback before output. A default material callback being empty does not bypass this work.
+3. The default `fog/none.glsl` callback is a genuine identity function, and the default cutout OFF dispatch is generated as `false`; those can be classified as identity/no-discard only when the actual key/source proves they are selected.
+4. The flat light callback still performs `flw_lightFetch` and may raise fragment light coordinates. The smooth callback additionally applies ambient occlusion to fragment color when the material requests it. Neither may be silently dropped. A Tier 1 implementation must either bind/execute the exact selected light behavior or reject that key.
+5. The fragment compiler emits normal color or one of several OIT output families and has explicit pre-link fragment-output bindings. Iris must remain the sole owner of shaderpack G-buffer outputs; the initial adapter must reject every OIT key rather than trying to transplant Flywheel output declarations.
+
+The AST helper prototype does not yet satisfy any of these semantic requirements. It remains a structural parser/insertion test only, and the runtime fragment gate remains fail-closed.
