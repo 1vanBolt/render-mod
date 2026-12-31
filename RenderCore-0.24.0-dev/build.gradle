@@ -216,6 +216,16 @@ tasks.named('check') {
     dependsOn tasks.named('flywheelIrisProgramCacheSmokeTest')
 }
 
+tasks.register('flywheelInstancingKeyPolicySmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelInstancingKeyPolicySmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelInstancingKeyPolicySmokeTest')
+}
+
 tasks.register('irisProgramSourceResolverSmokeTest', JavaExec) {
     dependsOn tasks.named('testClasses')
     classpath = sourceSets.test.runtimeClasspath
