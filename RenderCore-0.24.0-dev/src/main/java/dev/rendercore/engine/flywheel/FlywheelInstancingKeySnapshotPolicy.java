@@ -16,11 +16,12 @@ public final class FlywheelInstancingKeySnapshotPolicy {
         if (snapshot == null) return reject(null, Rejection.NULL_KEY);
         if (!snapshot.instanceTypePresent()) return reject(null, Rejection.MISSING_INSTANCE_TYPE);
 
+        if (snapshot.context() == null) return reject(null, Rejection.UNKNOWN_CONTEXT);
         Role role = switch (snapshot.context()) {
             case DEFAULT -> Role.BLOCK;
             case EMBEDDED -> Role.EMBEDDED;
             case CRUMBLING -> Role.CRUMBLING;
-            case null, UNKNOWN -> null;
+            case UNKNOWN -> null;
         };
         if (role == null) return reject(null, Rejection.UNKNOWN_CONTEXT);
         if (snapshot.shadowPass()) return reject(role, Rejection.SHADOW_PASS_UNSUPPORTED);
