@@ -157,21 +157,29 @@ Avoid:
 
 The first support predicate should fail closed. No active shaderpack contract means RenderCore is unsupported and Flywheel keeps/falls back to another backend.
 
-## 7. First Engine milestone
+## 7. First runtime milestone: registration-only probe
 
-Do not implement the full DrawManager in the registration PR.
+Do not instantiate an Engine or select the RenderCore backend in the first registration PR.
 
-The first runtime milestone should be a no-GPU/no-draw lifecycle probe that proves:
+A registration-only probe should prove:
 - The backend registered before the registry freeze.
-- Flywheel sees it in `Backend.REGISTRY`.
-- The priority and selected backend are logged after backend selection.
-- A minimal Engine can be created only on a client visualization level.
-- VisualizationContext and frame plan construction are valid.
-- `render` and `renderCrumbling` are safe no-op methods only when the implementation explicitly guarantees no visuals have been accepted.
-- `delete` is idempotent and releases all owned resources (initially none).
-- Repeated resource reload, level renderer reload, dimension change, and world unload do not leak Engine instances.
+- Flywheel sees the unique ID in `Backend.REGISTRY`.
+- The priority is visible in the registry and does not collide with Flywheel/Colorwheel tiers.
+- The backend's `supported()` predicate remains false, so Flywheel never selects it and never calls its Engine factory.
+- Flywheel's existing selected backend and Create visuals remain unchanged.
+- Repeated resource reload and level-renderer reload do not produce duplicate registration or mutate the registry after freeze.
 
-A no-op backend that reports supported while silently dropping Create visuals is not acceptable. The first probe should remain unsupported by default unless a real, explicitly opted-in diagnostic mode is being tested.
+### Why a no-op Engine is not a valid first milestone
+
+Flywheel's `VisualizationManagerImpl.LateInit` calls `engine.createVisualizationContext()` and passes that context into visual recreation for block entities, entities, and effects. The public `VisualizationContext` contract must provide an `InstancerProvider`; Create and other mods' visuals can request instancers during recreation and later update them. Returning a dummy context, null provider, or no-op render methods would silently drop functional visuals or fail during visual recreation.
+
+Therefore:
+- Never report the backend as supported until it can accept and correctly render the visuals it is given.
+- A diagnostic registration-only backend must stay unsupported and must not construct an Engine.
+- The first selected backend milestone must implement a real `VisualizationContext`, `InstancerProvider`, instancer/instance lifecycle, frame plan, light semantics, normal rendering, crumbling, and deletion—or provide an explicit, safe delegation path to a proven backend.
+- Do not use a “no-op Engine” to claim lifecycle readiness.
+
+This is an important boundary: registration can be validated independently, but Engine lifecycle cannot be honestly smoke-tested by selecting a backend that does not yet implement Flywheel's visual contract.
 
 ## 8. Required validation matrix
 
