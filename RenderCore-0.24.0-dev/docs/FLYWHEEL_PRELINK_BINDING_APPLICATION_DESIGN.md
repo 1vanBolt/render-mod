@@ -29,7 +29,7 @@ This requires extending the factory input contract; it must not be implemented b
 
 In addition to the reflective ABI/member-presence test, `FlywheelTargetBytecodeSmokeTest` now reads class bytes from the resolved test-runtime Flywheel dependency using ASM. It checks that:
 
-- `PipelineCompiler` registers a `ProgramStitcher.preLink` callback and its resolved class bytecode contains the exact six vertex name/location pairs and seven fragment-output name/location pairs listed in the audit;
+- `PipelineCompiler` registers a `ProgramStitcher.preLink` callback; the test follows the invokedynamic handle to that exact lambda body and verifies it contains only the 13 expected `GlProgram.bindAttribLocation` / `bindFragDataLocation` calls with their exact names and locations;
 - `Compile$ProgramStitcher.compile` passes its stored `preLink` callback before delegating to `ProgramLinker.link`;
 - `ProgramLinker.linkInternal` invokes the supplied `Consumer.accept` before `GL20.glLinkProgram`;
 - `GlProgram.bindAttribLocation` and `bindFragDataLocation` delegate to the expected LWJGL OpenGL entry points;
