@@ -20,6 +20,7 @@ on:
       - agent/flywheel-material-eligibility-provenance
       - agent/flywheel-indirect-iris-activation-seam-audit
       - agent/flywheel-iris-api-contract-audit
+      - agent/flywheel-neoforge-bootstrap-order-audit
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
