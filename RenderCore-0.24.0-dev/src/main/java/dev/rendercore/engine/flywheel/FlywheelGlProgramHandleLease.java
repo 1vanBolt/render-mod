@@ -16,6 +16,10 @@ import java.util.function.IntConsumer;
  * adopted once, access is rejected after close, and the native deletion
  * callback is invoked at most once. It does not make an unsafe source-wrapper
  * handoff safe by itself.</p>
+ *
+ * <p>{@link #close()} must be called on the OpenGL/render thread. The atomic
+ * close guard prevents duplicate deletion callbacks; it does not make native
+ * OpenGL operations safe from arbitrary threads.</p>
  */
 public final class FlywheelGlProgramHandleLease implements AutoCloseable {
     private final int handle;
