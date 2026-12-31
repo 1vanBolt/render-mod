@@ -104,9 +104,9 @@ public final class IrisFragmentAstComposer {
         }
 
         StringBuilder restored = new StringBuilder(transformed.length() + directives.size() * 48);
-        restored.append(transformed, 0, outputVersion.end()).append('\\n');
+        restored.append(transformed, 0, outputVersion.end()).append("\n");
         for (String directive : directives) {
-            restored.append(directive).append('\\n');
+            restored.append(directive).append("\n");
         }
         restored.append(transformed.substring(outputVersion.end()).stripLeading());
         return restored.toString();
