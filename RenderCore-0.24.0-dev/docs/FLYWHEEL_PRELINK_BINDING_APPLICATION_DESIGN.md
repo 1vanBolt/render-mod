@@ -24,6 +24,16 @@ The only viable integration point in the current architecture is before Iris com
 
 This requires extending the factory input contract; it must not be implemented by calling `bindAttribLocation` or `bindFragDataLocation` on the returned `GlProgram`.
 
+## Exact resolved-artifact bytecode verification
+
+In addition to the reflective ABI/member-presence test, `FlywheelTargetBytecodeSmokeTest` now reads class bytes from the resolved test-runtime Flywheel dependency using ASM. It checks that:
+
+- `Compile$ProgramStitcher.compile` reads its stored `preLink` callback before delegating to `ProgramLinker.link`;
+- `ProgramLinker.linkInternal` invokes the supplied `Consumer.accept` before `GL20.glLinkProgram`;
+- `GlProgram.bindAttribLocation` and `bindFragDataLocation` delegate to the expected LWJGL OpenGL entry points.
+
+This proves those narrow bytecode properties for the jar actually resolved on the smoke-test runtime classpath. It does not prove the artifact's provenance, suffix-to-source-commit mapping, shader declaration contract, or the correctness of a live Iris integration. Keep those claims separate.
+
 ## Current Iris fragment-stage boundary
 
 The target Flywheel 1.0.7-48 release-line `PipelineCompiler` source revision audited for this branch (`dbc2c6318e7626298948e6d75734350a2cd99044`) confirms that the callback binds six vertex attributes and seven fragment-output names. The seven output bindings intentionally include alternatives that share locations: `_flw_outputColor`, `_flw_depthRange_out`, `_flw_coeffs0`, and `_flw_accumulate` all bind to location 0; coefficient outputs 1–3 bind to locations 1–3. The upstream comment explicitly says the OIT output groups are guarded by compile-time defines and only one group is declared by each OIT pass. Binding absent names is a no-op in the stock GL linker.
