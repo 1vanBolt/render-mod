@@ -21,7 +21,6 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
     private final Function<? super K, IrisIntermediateProgramLinker.ShaderInstanceFactory> factoryProvider;
     private final IrisIntermediateShaderCache shaderCache = new IrisIntermediateShaderCache();
     private final Map<K, GlProgram> programs = new HashMap<>();
-    private boolean closed;
 
     public IrisIntermediateCompilationHarness(
             String marker,
@@ -34,9 +33,22 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
     }
 
+    /**
+     * Package-private source-free constructor for cache-lifecycle smoke tests whose
+     * KeyCompiler deliberately does not read shader resources.
+     */
+    IrisIntermediateCompilationHarness(
+            String marker,
+            CompilationHarness.KeyCompiler<K> compiler,
+            Function<? super K, IrisIntermediateProgramLinker.ShaderInstanceFactory> factoryProvider) {
+        super(marker, null, compiler);
+        this.sources = null;
+        this.compiler = Objects.requireNonNull(compiler, "compiler");
+        this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
+    }
+
     @Override
     public GlProgram get(K key) {
-        ensureOpen();
         Objects.requireNonNull(key, "key");
         GlProgram cached = programs.get(key);
         if (cached != null) return cached;
@@ -50,24 +62,25 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         return compiled;
     }
 
+    /**
+     * Flywheel calls this as a cache clear when new material fog/cutout sources
+     * are discovered. The owning PipelineCompiler remains live and may call
+     * get() again, so delete must not permanently close this harness.
+     */
     @Override
     public void delete() {
-        if (closed) return;
-        programs.values().forEach(GlObject::delete);
-        programs.clear();
-        shaderCache.delete();
-        closed = true;
+        clearCachedPrograms();
         super.delete();
     }
 
+    /** Clears this harness' Iris-owned caches while preserving future get() calls. */
     public void invalidate() {
-        if (closed) throw new IllegalStateException("Iris intermediate compilation harness is closed");
+        clearCachedPrograms();
+    }
+
+    private void clearCachedPrograms() {
         programs.values().forEach(GlObject::delete);
         programs.clear();
         shaderCache.delete();
-    }
-
-    private void ensureOpen() {
-        if (closed) throw new IllegalStateException("Iris intermediate compilation harness is closed");
     }
 }

@@ -1,9 +1,11 @@
 package dev.rendercore.engine.flywheel;
 
+import dev.engine_room.flywheel.backend.compile.core.CompilationHarness;
+import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
+import dev.engine_room.flywheel.backend.gl.shader.GlShader;
 import dev.engine_room.flywheel.backend.gl.shader.ShaderType;
 import dev.engine_room.flywheel.backend.glsl.GlslVersion;
 import dev.engine_room.flywheel.backend.glsl.SourceComponent;
-
 import java.util.Collection;
 import java.util.List;
 
@@ -67,6 +69,33 @@ public final class IrisIntermediateCompilationSmokeTest {
                 List.of(component("cache_component", "void main() {}"))) == cached,
                 "shader cache must reuse the source token");
         cache.delete();
+
+        testHarnessDeleteRemainsReusable();
+    }
+
+    private static void testHarnessDeleteRemainsReusable() {
+        CompilationHarness.KeyCompiler<String> compiler = (key, loader, shaderCache, programLinker) -> {
+            GlShader vertex = shaderCache.compile(GlslVersion.V150, ShaderType.VERTEX,
+                    "vertex_" + key, ignored -> { },
+                    List.of(component("vertex_" + key, "void main() {}")));
+            GlShader fragment = shaderCache.compile(GlslVersion.V150, ShaderType.FRAGMENT,
+                    "fragment_" + key, ignored -> { },
+                    List.of(component("fragment_" + key, "void main() {}")));
+            return programLinker.link(List.of(vertex, fragment), ignored -> { });
+        };
+        IrisIntermediateCompilationHarness<String> harness =
+                new IrisIntermediateCompilationHarness<>("instancing", compiler,
+                        ignored -> ignoredSources -> java.util.Optional.empty());
+
+        GlProgram first = harness.get("first");
+        require(first == IrisUnavailableGlProgram.INSTANCE,
+                "empty Iris factory must return the unavailable sentinel");
+        harness.delete();
+
+        GlProgram second = harness.get("second");
+        require(second == IrisUnavailableGlProgram.INSTANCE,
+                "Flywheel deleteAll cache clear must leave the harness reusable");
+        harness.delete();
     }
 
     private static SourceComponent component(String name, String source) {
