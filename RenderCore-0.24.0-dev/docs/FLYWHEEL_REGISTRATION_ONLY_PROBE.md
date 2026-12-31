@@ -25,7 +25,7 @@ The property defaults to false. Normal RenderCore launches do not load the Flywh
 - `REGISTRY_FROZEN`: registration was too late; no mutation is attempted.
 - `FAILED`: classloading, ABI, or registration failure was caught at the optional integration boundary.
 
-Successful registration logs the backend ID, `supported=false`, and the guarded Engine factory. Flywheel must continue using its existing supported backend or OFF. Create visuals must remain on the existing path.
+Successful registration logs the backend ID, `supported=false`, and the guarded Engine factory. The ID will appear in Flywheel's backend registry/config choices while the probe is enabled. Do not select it manually: because it is intentionally unsupported and has priority 499, a manual selection can fall back only to lower-priority entries (including `flywheel:off`) and may disable Flywheel visuals. Leave the existing configured backend untouched. With the normal stock/Colorwheel 500-tier choices preferred, the probe remains below them and is not selected as the default. Create visuals must remain on the existing path.
 
 ## Safety constraints
 
