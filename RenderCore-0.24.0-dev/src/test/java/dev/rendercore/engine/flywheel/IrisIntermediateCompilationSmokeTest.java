@@ -118,7 +118,7 @@ public final class IrisIntermediateCompilationSmokeTest {
         CompilationHarness<String> stock =
                 new CompilationHarness<>("instancing", null, stockCompiler);
         IrisIntermediateCompilationHarness<String> harness =
-                new IrisIntermediateCompilationHarness<>("instancing", null, irisCompiler,
+                new IrisIntermediateCompilationHarness<>("instancing", irisCompiler,
                         ignored -> ignoredSources -> java.util.Optional.empty(), stock);
 
         GlProgram result = harness.get("unsupported");
