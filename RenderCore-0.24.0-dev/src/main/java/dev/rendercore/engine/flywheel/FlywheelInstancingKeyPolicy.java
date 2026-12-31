@@ -10,11 +10,6 @@ import java.util.Optional;
 /**
  * Conservative, key-aware routing policy for the first Iris/Flywheel instancing tier.
  *
- * <p>This policy deliberately accepts only the plain DEFAULT, non-cutout,
- * non-debug, non-OIT, non-shadow program. It still resolves the semantic role
- * for every known Flywheel context so unsupported paths can be diagnosed
- * without accidentally being routed to the ordinary block shader.</p>
- *
  * <p>The first candidate is restricted to Flywheel's audited default material
  * shader pair and smooth-when-embedded light shader. The complete
  * PipelineProgramKey remains Flywheel's cache key; this class never collapses
@@ -25,18 +20,41 @@ import java.util.Optional;
  * remain separate gates before a backend may claim support.</p>
  */
 public final class FlywheelInstancingKeyPolicy {
-    private FlywheelInstancingKeyPolicy() {
-    }
-
     private static final String DEFAULT_VERTEX = "flywheel:material/default.vert";
     private static final String DEFAULT_FRAGMENT = "flywheel:material/default.frag";
     private static final String DEFAULT_LIGHT = "flywheel:light/smooth_when_embedded.glsl";
 
+    private FlywheelInstancingKeyPolicy() {
+    }
+
+    /**
+     * Production entry point. Resource identifiers are reduced to stable strings
+     * here so the policy core can be tested without bootstrapping Minecraft classes.
+     */
     public static Decision inspect(PipelineProgramKey key, boolean shadowPass) {
         if (key == null) {
             return Decision.reject(null, null, Rejection.NULL_KEY);
         }
 
+        String vertex = key.materialShaders() == null || key.materialShaders().vertexSource() == null
+                ? null : key.materialShaders().vertexSource().toString();
+        String fragment = key.materialShaders() == null || key.materialShaders().fragmentSource() == null
+                ? null : key.materialShaders().fragmentSource().toString();
+        String light = key.light() == null || key.light().source() == null
+                ? null : key.light().source().toString();
+
+        return inspectResolvedSources(key, shadowPass, vertex, fragment, light);
+    }
+
+    /**
+     * Pure policy core. Package-private so smoke tests can exercise exact resource
+     * identities without needing Minecraft's ResourceLocation runtime.
+     */
+    static Decision inspectResolvedSources(PipelineProgramKey key, boolean shadowPass,
+                                           String vertexSource, String fragmentSource, String lightSource) {
+        if (key == null) {
+            return Decision.reject(null, null, Rejection.NULL_KEY);
+        }
         if (key.instanceType() == null) {
             return Decision.reject(key, null, Rejection.MISSING_INSTANCE_TYPE);
         }
@@ -55,21 +73,16 @@ public final class FlywheelInstancingKeyPolicy {
                 case BLOCK -> throw new AssertionError();
             });
         }
-        if (key.materialShaders() == null || key.materialShaders().vertexSource() == null
-                || key.materialShaders().fragmentSource() == null) {
+        if (vertexSource == null || fragmentSource == null) {
             return Decision.reject(key, role, Rejection.MISSING_MATERIAL_SHADERS);
         }
-        if (!DEFAULT_VERTEX.equals(key.materialShaders().vertexSource().toString())
-                || !DEFAULT_FRAGMENT.equals(key.materialShaders().fragmentSource().toString())) {
+        if (!DEFAULT_VERTEX.equals(vertexSource) || !DEFAULT_FRAGMENT.equals(fragmentSource)) {
             return Decision.reject(key, role, Rejection.NON_DEFAULT_MATERIAL_SHADERS);
         }
-        if (key.light() == null) {
+        if (lightSource == null) {
             return Decision.reject(key, role, Rejection.MISSING_LIGHT_SHADER);
         }
-        if (key.light().source() == null) {
-            return Decision.reject(key, role, Rejection.MISSING_LIGHT_SHADER);
-        }
-        if (!DEFAULT_LIGHT.equals(key.light().source().toString())) {
+        if (!DEFAULT_LIGHT.equals(lightSource)) {
             return Decision.reject(key, role, Rejection.NON_DEFAULT_LIGHT_SHADER);
         }
         if (key.oit() == null) {
