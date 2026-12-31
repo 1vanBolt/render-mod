@@ -365,3 +365,14 @@ tasks.register('irisIntermediateCompilationSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('irisIntermediateCompilationSmokeTest')
 }
+
+
+tasks.register('irisFragmentAstComposerSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.IrisFragmentAstComposerSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('irisFragmentAstComposerSmokeTest')
+}
