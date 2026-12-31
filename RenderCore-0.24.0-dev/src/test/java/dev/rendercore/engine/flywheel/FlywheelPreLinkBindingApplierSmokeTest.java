@@ -10,6 +10,8 @@ public final class FlywheelPreLinkBindingApplierSmokeTest {
         appliesFragmentOutputLocation();
         preservesMatchingExplicitLocation();
         rejectsConflictsAndAmbiguity();
+        rejectsMultiDeclaratorLocationCollisions();
+        preservesPreprocessorDirectives();
         rejectsMissingDeclarationsAndUnsupportedVersions();
         System.out.println("FlywheelPreLinkBindingApplierSmokeTest: PASS");
     }
@@ -96,6 +98,40 @@ public final class FlywheelPreLinkBindingApplierSmokeTest {
         require(!ambiguous.accepted()
                         && ambiguous.failure() == FlywheelPreLinkBindingApplier.Failure.MISSING_OR_AMBIGUOUS_DECLARATION,
                 "multi-declarator target must fail closed");
+    }
+
+    private static void rejectsMultiDeclaratorLocationCollisions() {
+        String source = """
+                #version 330
+                layout(location = 3) in vec3 unrelatedInput, secondInput;
+                in vec3 _flw_aPos;
+                void main() { gl_Position = vec4(_flw_aPos + unrelatedInput + secondInput, 1.0); }
+                """;
+        var result = FlywheelPreLinkBindingApplier.apply(source,
+                bindings("_flw_aPos", 3, "_flw_outputColor", 0), FlywheelPreLinkBindingApplier.Stage.VERTEX);
+        require(!result.accepted()
+                        && result.failure() == FlywheelPreLinkBindingApplier.Failure.EXISTING_LOCATION_COLLISION,
+                "multi-declarator declaration occupying requested location must fail closed");
+    }
+
+    private static void preservesPreprocessorDirectives() {
+        String source = """
+                #version 330
+                #extension GL_ARB_explicit_attrib_location : enable
+                #define RC_TEMP 1
+                #undef RC_TEMP
+                #pragma optimize(on)
+                in vec3 _flw_aPos;
+                void main() { gl_Position = vec4(_flw_aPos, 1.0); }
+                """;
+        var result = FlywheelPreLinkBindingApplier.apply(source,
+                bindings("_flw_aPos", 4, "_flw_outputColor", 0), FlywheelPreLinkBindingApplier.Stage.VERTEX);
+        require(result.accepted(), "shader with supported preprocessor directives should transform: " + result.failure());
+        require(result.source().contains("#extension GL_ARB_explicit_attrib_location : enable"),
+                "extension directive must survive AST printing");
+        require(result.source().contains("#define RC_TEMP 1"), "define directive must survive AST printing");
+        require(result.source().contains("#undef RC_TEMP"), "undef directive must survive AST printing");
+        require(result.source().contains("#pragma optimize(on)"), "pragma directive must survive AST printing");
     }
 
     private static void rejectsMissingDeclarationsAndUnsupportedVersions() {
