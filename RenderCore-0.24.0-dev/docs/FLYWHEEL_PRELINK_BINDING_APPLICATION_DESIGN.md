@@ -18,6 +18,22 @@ The only viable integration point in the current architecture is before Iris com
 
 This requires extending the factory input contract; it must not be implemented by calling `bindAttribLocation` or `bindFragDataLocation` on the returned `GlProgram`.
 
+## Current Iris fragment-stage boundary
+
+The target Flywheel 1.0.7-48 release-line `PipelineCompiler` source revision audited for this branch (`dbc2c6318e7626298948e6d75734350a2cd99044`) confirms that the callback binds six vertex attributes and seven fragment-output names. The seven output bindings intentionally include alternatives that share locations: `_flw_outputColor`, `_flw_depthRange_out`, `_flw_coeffs0`, and `_flw_accumulate` all bind to location 0; coefficient outputs 1–3 bind to locations 1–3. The upstream comment explicitly says the OIT output groups are guarded by compile-time defines and only one group is declared by each OIT pass. Binding absent names is a no-op in the stock GL linker.
+
+That stock behavior must not be copied mechanically into the current Iris intermediate path:
+
+- `IrisIntermediateProgramLinker` receives both Flywheel stage sources, but the current factory contract uses the Flywheel vertex source to compose an Iris vertex program.
+- The Iris `ProgramSource` retains ownership of the shaderpack fragment stage. The Flywheel fragment source is retained for validation/diagnostics and is not substituted as Iris's fragment shader.
+- Therefore, the six Flywheel vertex attribute locations are the only part of this callback that is a candidate for the current composed Iris program.
+- The seven Flywheel fragment-output locations belong to Flywheel's standalone fragment program and must not be applied to the shaderpack's Iris fragment stage. Iris's fragment outputs and framebuffer routing remain Iris-owned.
+- This does not solve Flywheel OIT integration. OIT requires the corresponding pass graph, framebuffer attachments, and draw/state behavior; adding output qualifiers alone would be incorrect.
+
+The fragment-stage branch in `FlywheelPreLinkBindingApplier` is consequently an isolated GLSL utility/test surface, not an approved integration step for `IrisIntermediateProgramLinker`. Keep it disconnected unless a future renderer deliberately composes and owns the Flywheel fragment stage as well.
+
+The source cross-check is against the recorded upstream revision above. The published artifact suffix-to-commit mapping remains unverified; do not describe this as decompilation or bytecode proof of the resolved jar.
+
 ## AST transformation rules
 
 The transformation must be declaration-aware, not regex replacement:
