@@ -75,6 +75,8 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         this.compiler = Objects.requireNonNull(compiler, "compiler");
         this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
         this.fallbackHarness = null;
+        this.cacheInvalidator = this::invalidate;
+        FlywheelIrisBridgeLifecycle.registerProgramInvalidator(cacheInvalidator);
     }
 
 
