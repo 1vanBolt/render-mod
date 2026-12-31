@@ -29,3 +29,19 @@ RenderCore already declares `io.github.douira:glsl-transformer:3.0.0-pre3` as `c
 6. Verify the patched output and compile/link it under OpenGL 3.3 before changing the fail-closed fragment gate.
 
 This is a source-level integration constraint, not proof that the prototype is implemented or that MakeUp works.
+
+
+## Prototype status (RenderCore PR #95)
+
+An isolated `IrisFragmentAstComposer` probe now exercises the pinned AST API without touching the live shader factory:
+
+- reads the preprocessed fragment's `#version` and configures the parser lexer for that GLSL version;
+- parses a translation unit and requires exactly one top-level `main` definition;
+- rejects any existing use/declaration of its reserved helper identifier;
+- inserts a helper function at `ASTInjectionPoint.BEFORE_FUNCTIONS`;
+- prepends a helper invocation to the existing main body using `TranslationUnit.prependMainFunctionBody`;
+- prints the AST and reparses the result to validate the one-main/helper-definition round trip.
+
+The smoke test covers missing source, missing version, successful insertion with output/sampler/body preservation, multiple main definitions, and helper-name collision. The probe is intentionally a no-op helper: it proves the AST insertion seam only. It does not adapt Flywheel's material, light, fog, cutout, OIT, sampler, or per-draw uniform semantics and is not connected to the runtime factory. The fragment gate remains fail-closed.
+
+CI is running for PR #95; no passing result is claimed until the build job completes.
