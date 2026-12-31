@@ -58,7 +58,8 @@ public final class FlywheelTargetBytecodeSmokeTest {
         require(preLinkLambda < linkerCall,
                 "target ProgramStitcher constructs its preLink callback before delegating to ProgramLinker");
         int postLinkAccess = fieldIndex(compile, stitcher.name, "postLink");
-        require(postLinkAccess > linkerCall,
+        int postLinkCall = callIndex(compile, "java/util/function/BiConsumer", "accept");
+        require(postLinkAccess > linkerCall && postLinkCall > postLinkAccess,
                 "target ProgramStitcher invokes its postLink callback after ProgramLinker returns");
     }
 
