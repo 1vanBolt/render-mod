@@ -11,6 +11,12 @@ public final class IrisFragmentAstComposerSmokeTest {
         require(missing.failure() == IrisFragmentAstComposer.Failure.MISSING_FRAGMENT_SOURCE,
                 "missing source should report its dedicated failure");
 
+        var missingVersion = IrisFragmentAstComposer.injectProbe(
+                "out vec4 fragColor; void main() { fragColor = vec4(1.0); }");
+        require(!missingVersion.accepted(), "source without #version must be rejected");
+        require(missingVersion.failure() == IrisFragmentAstComposer.Failure.MISSING_VERSION_DIRECTIVE,
+                "source without #version should report MISSING_VERSION_DIRECTIVE");
+
         String fixture = """
                 #version 330
                 uniform sampler2D gtexture;
