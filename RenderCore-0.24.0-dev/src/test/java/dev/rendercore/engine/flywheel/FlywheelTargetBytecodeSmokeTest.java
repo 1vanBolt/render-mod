@@ -41,14 +41,40 @@ public final class FlywheelTargetBytecodeSmokeTest {
         } catch (ClassNotFoundException exception) {
             throw new AssertionError("Missing target Flywheel ProgramStitcher class", exception);
         }
-        MethodNode compile = method(read(stitcherType), "compile");
-        int callbackField = fieldIndex(compile, "preLink");
+        ClassNode stitcher = read(stitcherType);
+        MethodNode compile = method(stitcher, "compile");
         int linkerCall = callIndex(compile,
                 "dev/engine_room/flywheel/backend/compile/core/ProgramLinker", "link");
-        require(callbackField >= 0, "target ProgramStitcher.compile reads its stored preLink callback");
         require(linkerCall >= 0, "target ProgramStitcher.compile delegates to ProgramLinker.link");
-        require(callbackField < linkerCall,
-                "target ProgramStitcher captures preLink before delegating to ProgramLinker");
+        require(invokedLambdaReadsField(stitcher, compile, "preLink"),
+                "target ProgramStitcher passes a lambda that reads its stored preLink callback");
+        require(firstInvokeDynamicIndex(compile) >= 0
+                        && firstInvokeDynamicIndex(compile) < linkerCall,
+                "target ProgramStitcher constructs its callback before delegating to ProgramLinker");
+    }
+
+    private static boolean invokedLambdaReadsField(ClassNode owner, MethodNode caller, String fieldName) {
+        for (AbstractInsnNode instruction : caller.instructions) {
+            if (!(instruction instanceof InvokeDynamicInsnNode dynamic)) continue;
+            for (Object argument : dynamic.bsmArgs) {
+                if (!(argument instanceof Handle handle) || !handle.getOwner().equals(owner.name)) continue;
+                MethodNode target = owner.methods.stream()
+                        .filter(candidate -> candidate.name.equals(handle.getName())
+                                && candidate.desc.equals(handle.getDesc()))
+                        .findFirst().orElse(null);
+                if (target != null && fieldIndex(target, fieldName) >= 0) return true;
+            }
+        }
+        return false;
+    }
+
+    private static int firstInvokeDynamicIndex(MethodNode method) {
+        int index = 0;
+        for (AbstractInsnNode instruction : method.instructions) {
+            if (instruction instanceof InvokeDynamicInsnNode) return index;
+            index++;
+        }
+        return -1;
     }
 
     private static int fieldIndex(MethodNode method, String name) {
