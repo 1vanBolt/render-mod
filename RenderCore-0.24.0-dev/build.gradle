@@ -1,0 +1,367 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.141'
+}
+
+group = project.mod_group_id
+version = project.mod_version
+base.archivesName = project.mod_id
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.neoforged.net/releases' }
+    maven { url = 'https://maven.caffeinemc.net/releases' }
+    maven { url = 'https://maven.createmod.net' }
+    maven { url = 'https://api.modrinth.com/maven' }
+}
+
+neoForge {
+    version = project.neoforge_version
+
+    runs {
+        client {
+            client()
+            gameDirectory = project.file('run')
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+    }
+
+    mods {
+        rendercore {
+            sourceSet sourceSets.main
+        }
+    }
+}
+
+dependencies {
+    // Sodium Config API is compile-only: Sodium itself is supplied by the user's modpack.
+    compileOnly "net.caffeinemc:sodium-neoforge-api:${project.sodium_api_version}"
+
+    // Compile against the exact Flywheel runtime ABI used by the target 1.21.1 stack.
+    // compileOnly keeps Flywheel external: Create/NTM continue to supply the runtime jar.
+    compileOnly "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:${project.flywheel_target_version}"
+
+    // Compile-only Iris target; the user modpack supplies the actual Iris runtime.
+    compileOnly "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
+
+    // These APIs are needed by standalone smoke-test compilation/execution.
+    testImplementation "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:${project.flywheel_target_version}"
+    // Flywheel's shader/program classes reference Minecraft's bundled fastutil at runtime.
+    // Keep the exact Minecraft 1.21.1 version on the standalone smoke-test classpath.
+    testImplementation 'it.unimi.dsi:fastutil:8.5.12'
+    // Minecraft 1.21.1's Flywheel GL classes initialize Mojang LogUtils in standalone tests.
+    testImplementation 'com.mojang:logging:1.2.7'
+
+    // Iris 1.8.14 bundles glsl-transformer 3.0.0-pre3; compile against that exact AST API.
+    // Tests include it directly so the transformer can be exercised without launching Minecraft.
+    compileOnly 'io.github.douira:glsl-transformer:3.0.0-pre3'
+    testImplementation 'io.github.douira:glsl-transformer:3.0.0-pre3'
+    // Native address helper used by the direct-buffer repacker smoke test.
+    testImplementation 'org.lwjgl:lwjgl:3.3.3'
+    // The native repacker smoke test exercises LWJGL's direct-memory helpers.
+    // Include all desktop classifiers so the same test works on CI Linux and local Windows/macOS.
+    testRuntimeOnly 'org.lwjgl:lwjgl:3.3.3:natives-windows'
+    testRuntimeOnly 'org.lwjgl:lwjgl:3.3.3:natives-linux'
+    testRuntimeOnly 'org.lwjgl:lwjgl:3.3.3:natives-macos'
+    testRuntimeOnly 'org.lwjgl:lwjgl:3.3.3:natives-macos-arm64'
+}
+
+sourceSets.main.resources {
+    srcDir 'src/generated/resources'
+}
+
+processResources {
+    def replaceProperties = [
+            minecraft_version: project.minecraft_version,
+            neoforge_version: project.neoforge_version,
+            version: project.version
+    ]
+    inputs.properties replaceProperties
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand replaceProperties
+    }
+}
+
+compileJava {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+jar {
+    manifest {
+        attributes([
+                'Specification-Title'     : project.mod_name,
+                'Specification-Vendor'    : 'Private project',
+                'Specification-Version'   : project.version,
+                'Implementation-Title'    : project.mod_name,
+                'Implementation-Version'  : project.version,
+                'Implementation-Vendor'   : 'Private project'
+        ])
+    }
+}
+
+// Dependency-free smoke-test entry points used by the RenderCore maintainers.
+tasks.register('frameGenerationSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.framegen.FrameGenerationSmokeTest'
+}
+
+tasks.register('frameLedgerSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.telemetry.FrameLedgerSmokeTest'
+}
+
+tasks.register('overlayLayoutSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.client.OverlayLayoutSmokeTest'
+}
+
+tasks.register('temporalFrameTrackerSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.temporal.TemporalFrameTrackerSmokeTest'
+}
+
+tasks.register('frameGenerationCapabilitySmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.temporal.FrameGenerationCapabilitySmokeTest'
+}
+
+tasks.register('temporalMatrixUtilsSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.temporal.TemporalMatrixUtilsSmokeTest'
+}
+
+tasks.register('renderCoreLogSessionSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.logging.RenderCoreLogSessionSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('frameGenerationSmokeTest')
+    dependsOn tasks.named('frameLedgerSmokeTest')
+    dependsOn tasks.named('overlayLayoutSmokeTest')
+    dependsOn tasks.named('temporalFrameTrackerSmokeTest')
+    dependsOn tasks.named('frameGenerationCapabilitySmokeTest')
+    dependsOn tasks.named('temporalMatrixUtilsSmokeTest')
+    dependsOn tasks.named('renderCoreLogSessionSmokeTest')
+}
+
+tasks.register('unifiedProviderCatalogSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.UnifiedProviderCatalogSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('unifiedProviderCatalogSmokeTest')
+}
+
+tasks.register('nativeRendererBackendSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.nativebackend.NativeRendererBackendSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('nativeRendererBackendSmokeTest')
+}
+
+tasks.register('glStateRestoreSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.GlStateRestoreSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('glStateRestoreSmokeTest')
+}
+
+tasks.register('renderCoreRenderHooksSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.RenderCoreRenderHooksSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('renderCoreRenderHooksSmokeTest')
+}
+
+tasks.register('flywheelIrisBridgeLifecycleSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelIrisBridgeLifecycleSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelIrisBridgeLifecycleSmokeTest')
+}
+
+tasks.register('flywheelIrisProgramCacheSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelIrisProgramCacheSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelIrisProgramCacheSmokeTest')
+}
+
+tasks.register('flywheelInstancingKeyPolicySmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelInstancingKeyPolicySmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelInstancingKeyPolicySmokeTest')
+}
+
+tasks.register('irisProgramSourceResolverSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.IrisProgramSourceResolverSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('irisProgramSourceResolverSmokeTest')
+}
+
+tasks.register('glslSourceToolsSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.GlslSourceToolsSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('glslSourceToolsSmokeTest')
+}
+
+tasks.register('flywheelVertexBuiltinRewriterSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelVertexBuiltinRewriterSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelVertexBuiltinRewriterSmokeTest')
+}
+
+tasks.register('flywheelVertexTemplateMergerSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelVertexTemplateMergerSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelVertexTemplateMergerSmokeTest')
+}
+
+
+tasks.register('flywheelVertexContextualBuiltinRewriterSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelVertexContextualBuiltinRewriterSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelVertexContextualBuiltinRewriterSmokeTest')
+}
+
+
+tasks.register('flywheelVertexExtendedAttributeRewriterSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelVertexExtendedAttributeRewriterSmokeTest'
+}
+
+tasks.register('flywheelVertexMutationPropagatorSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelVertexMutationPropagatorSmokeTest'
+}
+
+tasks.register('flywheelIrisVertexSourcePipelineSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelIrisVertexSourcePipelineSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelVertexExtendedAttributeRewriterSmokeTest')
+    dependsOn tasks.named('flywheelVertexMutationPropagatorSmokeTest')
+    dependsOn tasks.named('flywheelIrisVertexSourcePipelineSmokeTest')
+}
+
+
+tasks.register('flywheelIrisVertexRepackerSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelIrisVertexRepackerSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelIrisVertexRepackerSmokeTest')
+}
+
+tasks.register('flywheelIrisExtendedVertexViewSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelIrisExtendedVertexViewSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelIrisExtendedVertexViewSmokeTest')
+}
+
+tasks.register('irisFlywheelDrawSubmissionSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.IrisFlywheelDrawSubmissionSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('irisFlywheelDrawSubmissionSmokeTest')
+}
+
+tasks.register('irisFlywheelFragmentStageGateSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.IrisFlywheelFragmentStageGateSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('irisFlywheelFragmentStageGateSmokeTest')
+}
+
+
+tasks.register('flywheelExtendedAttributeInputRewriterSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelExtendedAttributeInputRewriterSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelExtendedAttributeInputRewriterSmokeTest')
+}
+
+
+tasks.register('irisIntermediateCompilationSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.IrisIntermediateCompilationSmokeTest'
+}
+tasks.named('check') {
+    dependsOn tasks.named('irisIntermediateCompilationSmokeTest')
+}
