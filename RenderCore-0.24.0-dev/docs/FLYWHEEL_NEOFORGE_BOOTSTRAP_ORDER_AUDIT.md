@@ -13,7 +13,7 @@ Target:
 - OpenGL first; MakeUp remains unverified.
 
 Upstream references:
-- Flywheel 1.21.1/dev source, version-bump commit `dbc2c6318e7626298946e8d75734350a2cd99044`.
+- Flywheel 1.21.1/dev branch-head source snapshot `b6181168d8669210eb22ab094b000dae244da704` (2026-11-02; source metadata reports `flywheel_version=1.0.7`). This is not byte-for-byte provenance for the published `1.0.7-48` artifact; the exact runtime JAR has not been inspected.
 - Colorwheel 1.21.1/dev source (backend priority and registration semantics).
 - NeoForge mod metadata documentation (optional dependencies and load ordering).
 
