@@ -2,7 +2,9 @@ package dev.rendercore.nativebackend;
 
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.MethodInsnNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
@@ -26,8 +28,10 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
 
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        if (mixinClassName.endsWith(".FlywheelFlwProgramsMixin")
-                || mixinClassName.endsWith(".FlywheelPipelineCompilerMixin")) {
+        if (mixinClassName.endsWith(".FlywheelPipelineCompilerMixin")) {
+            return isFlywheelIrisRuntimePresent() && hasFlywheelInstancingHarnessSeam();
+        }
+        if (mixinClassName.endsWith(".FlywheelFlwProgramsMixin")) {
             return isFlywheelIrisRuntimePresent();
         }
         if (mixinClassName.endsWith(".FlywheelMeshHelperMixin")
@@ -59,6 +63,59 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
         }
 
         return true;
+    }
+
+
+    /**
+     * Verify the exact static factory and exact ProgramStitcher invocation before
+     * applying the redirect. A changed Flywheel ABI keeps its original harness.
+     */
+    private static boolean hasFlywheelInstancingHarnessSeam() {
+        ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+        ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
+        String createDescriptor = "(Ldev/engine_room/flywheel/backend/glsl/ShaderSources;"
+                + "Ldev/engine_room/flywheel/backend/compile/Pipeline;"
+                + "Ljava/util/List;Ljava/util/List;Ljava/util/Collection;)"
+                + "Ldev/engine_room/flywheel/backend/compile/PipelineCompiler;";
+        String harnessDescriptor = "(Ljava/lang/String;"
+                + "Ldev/engine_room/flywheel/backend/glsl/ShaderSources;)"
+                + "Ldev/engine_room/flywheel/backend/compile/core/CompilationHarness;";
+        return hasMethodInvocation(loader,
+                "dev.engine_room.flywheel.backend.compile.PipelineCompiler",
+                "create", createDescriptor, true,
+                "dev/engine_room/flywheel/backend/compile/core/Compile$ProgramStitcher",
+                "harness", harnessDescriptor);
+    }
+
+    private static boolean hasMethodInvocation(ClassLoader loader, String className,
+                                               String methodName, String methodDescriptor,
+                                               boolean requireStatic, String invokeOwner,
+                                               String invokeName, String invokeDescriptor) {
+        String resourceName = className.replace('.', '/') + ".class";
+        try (InputStream input = loader.getResourceAsStream(resourceName)) {
+            if (input == null) return false;
+            ClassNode node = new ClassNode();
+            new ClassReader(input).accept(node,
+                    ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            return node.methods.stream().anyMatch(method -> {
+                if (!method.name.equals(methodName) || !method.desc.equals(methodDescriptor)
+                        || (((method.access & Opcodes.ACC_STATIC) != 0) != requireStatic)) {
+                    return false;
+                }
+                for (AbstractInsnNode instruction = method.instructions.getFirst();
+                     instruction != null; instruction = instruction.getNext()) {
+                    if (instruction instanceof MethodInsnNode call
+                            && call.owner.equals(invokeOwner)
+                            && call.name.equals(invokeName)
+                            && call.desc.equals(invokeDescriptor)) {
+                        return true;
+                    }
+                }
+                return false;
+            });
+        } catch (IOException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
     }
 
     private static boolean isFlywheelExtendedMeshRuntimePresent() {
