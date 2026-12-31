@@ -2,7 +2,7 @@
 
 ## Status
 
-Design audit only. No production code, mod metadata, dependencies, configuration, or installed mods changed.
+Source-level audit plus follow-up implementation in stacked PR #83. PR #82 itself changes documentation only; PR #83 contains the opt-in code and optional dependency metadata.
 
 Target:
 - Minecraft 1.21.1
@@ -19,7 +19,7 @@ Upstream references:
 
 ## Executive decision
 
-The safest first registration point is the RenderCore mod constructor, but only after adding an optional NeoForge dependency edge that orders RenderCore after Flywheel when Flywheel is installed.
+The safest registration point is the RenderCore mod constructor, after an optional NeoForge dependency edge orders RenderCore after Flywheel when Flywheel is installed. PR #83 implements an opt-in registration-only probe on top of this audit; it is not a functional renderer.
 
 Do not register from `RenderCoreMixinPlugin.onLoad()`. That callback is intentionally early and currently performs the native renderer bootstrap before Minecraft initializes LWJGL. It is not the correct place to initialize Flywheel's API link or register a backend.
 
@@ -27,11 +27,7 @@ Do not put Flywheel API types in RenderCore's main entrypoint, provider catalog,
 
 ## 1. Existing RenderCore bootstrap facts
 
-The current `RenderCore` constructor:
-- initializes RenderCore logging/config;
-- builds the provider catalog;
-- registers RenderCore client event listeners;
-- does not currently register a Flywheel backend.
+The RenderCore constructor initializes logging/config, builds the provider catalog, optionally invokes the Flywheel registration probe, then registers client event listeners. The probe is disabled by default and is reached only when Flywheel is present and `-Drendercore.flywheel.registrationProbe=true` is set.
 
 The existing `ExternalModDiscovery.detect(...)` helper performs optional mod detection reflectively and catches reflective/linkage failures. It can identify Flywheel without introducing a hard class reference into the main entrypoint.
 
@@ -114,7 +110,7 @@ Colorwheel's inspected 1.21.1/dev source snapshot (tree commit `268455efe76666bb
 - `colorwheel:indirect`: 1000 on non-Intel; 1 on Intel.
 - `colorwheel:instancing`: 500.
 
-Flywheel does not simply select the highest supported backend on every reload. It preserves a supported configured backend. If the configured backend is unsupported, it searches only entries after that backend in descending priority order. A backend above the configured choice is never considered as fallback.
+Flywheel does not simply select the highest supported backend on every reload. It preserves a supported configured backend. If the configured backend is unsupported, it searches only entries after that backend in descending priority order. A backend above the configured choice is never considered as fallback. `defaultBackend()` itself sorts every registered backend by priority without filtering `isSupported()`; `chooseBackend()` then evaluates the configured backend and only lower-priority fallback candidates.
 
 ### Provisional RenderCore priority: 499
 
@@ -125,7 +121,7 @@ A RenderCore priority of 499 is the strongest initial candidate for a coexistenc
 - On Intel, when instancing (500) is preferred but unsupported, RenderCore (499) can be considered.
 - If Colorwheel's selected backend is supported, it remains selected; RenderCore must not displace it.
 
-This is provisional, not a final constant. It must be validated against the exact Colorwheel release and every backend registered by the target modpack. Do not assign 500 or 1000: equal-priority tie order depends on registry insertion order and would make selection nondeterministic from RenderCore's perspective.
+This is provisional, not a final constant. It must be validated against the exact Colorwheel release and every backend registered by the target modpack. Do not assign 500 or 1000: equal-priority tie order depends on registry insertion order and would make selection nondeterministic from RenderCore's perspective. Because the default choice is highest priority regardless of support, priority 499 is not the default while stock indirect (1000) or instancing (500) remains registered. If a user manually chooses the probe, fallback only searches lower priorities and may land on `flywheel:off`; never select the probe manually.
 
 ### User preference policy
 
@@ -161,13 +157,13 @@ The first support predicate should fail closed. No active shaderpack contract me
 
 Do not instantiate an Engine or select the RenderCore backend in the first registration PR.
 
-A registration-only probe should prove:
-- The backend registered before the registry freeze.
-- Flywheel sees the unique ID in `Backend.REGISTRY`.
-- The priority is visible in the registry and does not collide with Flywheel/Colorwheel tiers.
-- The backend's `supported()` predicate remains false, so Flywheel never selects it and never calls its Engine factory.
-- Flywheel's existing selected backend and Create visuals remain unchanged.
-- Repeated resource reload and level-renderer reload do not produce duplicate registration or mutate the registry after freeze.
+The current PR #83 probe attempts to verify:
+- The backend registers before registry freeze, or returns `REGISTRY_FROZEN` without mutation.
+- Flywheel exposes the unique ID in `Backend.REGISTRY`; a conflicting ID returns `ID_CONFLICT`.
+- Priority 499 is observable and remains below the stock/Colorwheel instancing tier.
+- `supported()` remains false, and the Engine factory throws if unexpectedly invoked.
+
+The source-level probe does not yet prove the NeoForge runtime constructor order, registry visibility, reload behavior, or unchanged Create visuals. Those require the target dev launch.
 
 ### Why a no-op Engine is not a valid first milestone
 
@@ -200,7 +196,7 @@ This is an important boundary: registration can be validated independently, but 
 
 ## Decision
 
-Proceed with an isolated Flywheel bootstrap class and an optional `flywheel` dependency ordered `AFTER`, but do not ship registration until the target NeoForge 21.1.265 launch verifies the actual constructor order and classloading behavior.
+Proceed with the isolated, opt-in registration-only probe in PR #83 and the optional `flywheel` dependency ordered `AFTER`. Do not treat the probe as a shippable renderer or claim runtime validation until the target NeoForge 21.1.265 launch verifies constructor order, classloading, registry state, and unchanged Create visuals.
 
 Use priority 499 as a provisional coexistence value, not as a guaranteed final choice. Colorwheel's matching 500/1000 priorities make tie avoidance essential.
 
@@ -213,18 +209,18 @@ Use priority 499 as a provisional coexistence value, not as a guaranteed final c
 - `FlywheelIrisBridgeLifecycle.java`: reload/invalidation telemetry only; no backend registration.
 
 ### Flywheel 1.0.7-48
-- [Backend API](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/api/java/dev/engine_room/flywheel/api/backend/Backend.java)
-- [BackendManagerImpl](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/main/java/dev/engine_room/flywheel/impl/BackendManagerImpl.java)
-- [IdRegistryImpl](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/main/java/dev/engine_room/flywheel/impl/registry/IdRegistryImpl.java)
-- [FlwApiLink](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/api/java/dev/engine_room/flywheel/api/internal/FlwApiLink.java)
-- [DependencyInjection](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/api/java/dev/engine_room/flywheel/api/internal/DependencyInjection.java)
-- [NeoForge Flywheel entrypoint](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/neoforge/src/main/java/dev/engine_room/flywheel/impl/FlywheelNeoForge.java)
-- [Minecraft registry freeze hook](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/neoforge/src/main/java/dev/engine_room/flywheel/impl/mixin/MinecraftMixin.java)
-- [Built-in backend priorities](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/backend/java/dev/engine_room/flywheel/backend/Backends.java)
-- [Engine contract](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/api/java/dev/engine_room/flywheel/api/backend/Engine.java)
-- [VisualizationContext contract](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/api/java/dev/engine_room/flywheel/api/visualization/VisualizationContext.java)
-- [InstancerProvider contract](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/api/java/dev/engine_room/flywheel/api/instance/InstancerProvider.java)
-- [VisualizationManagerImpl lifecycle](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/main/java/dev/engine_room/flywheel/impl/visualization/VisualizationManagerImpl.java)
+- [Backend API](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/api/java/dev/engine_room/flywheel/api/backend/Backend.java)
+- [BackendManagerImpl](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/main/java/dev/engine_room/flywheel/impl/BackendManagerImpl.java)
+- [IdRegistryImpl](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/main/java/dev/engine_room/flywheel/impl/registry/IdRegistryImpl.java)
+- [FlwApiLink](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/api/java/dev/engine_room/flywheel/api/internal/FlwApiLink.java)
+- [DependencyInjection](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/api/java/dev/engine_room/flywheel/api/internal/DependencyInjection.java)
+- [NeoForge Flywheel entrypoint](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/neoforge/src/main/java/dev/engine_room/flywheel/impl/FlywheelNeoForge.java)
+- [Minecraft registry freeze hook](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/neoforge/src/main/java/dev/engine_room/flywheel/impl/mixin/MinecraftMixin.java)
+- [Built-in backend priorities](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/backend/java/dev/engine_room/flywheel/backend/Backends.java)
+- [Engine contract](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/api/java/dev/engine_room/flywheel/api/backend/Engine.java)
+- [VisualizationContext contract](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/api/java/dev/engine_room/flywheel/api/visualization/VisualizationContext.java)
+- [InstancerProvider contract](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/api/java/dev/engine_room/flywheel/api/instance/InstancerProvider.java)
+- [VisualizationManagerImpl lifecycle](https://github.com/Engine-Room/Flywheel/blob/b6181168d8669210eb22ab094b000dae244da704/common/src/main/java/dev/engine_room/flywheel/impl/visualization/VisualizationManagerImpl.java)
 
 ### Colorwheel
 - [ClrwlBackend source](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/common/src/main/java/dev/djefrey/colorwheel/ClrwlBackend.java)
