@@ -7,9 +7,6 @@ import dev.engine_room.flywheel.backend.gl.shader.ShaderType;
 import dev.engine_room.flywheel.backend.glsl.GlslVersion;
 import dev.engine_room.flywheel.backend.glsl.ShaderSources;
 import dev.engine_room.flywheel.backend.glsl.SourceComponent;
-import net.minecraft.server.packs.PackType;
-import net.minecraft.server.packs.resources.MultiPackResourceManager;
-
 import java.util.Collection;
 import java.util.List;
 
@@ -78,8 +75,6 @@ public final class IrisIntermediateCompilationSmokeTest {
     }
 
     private static void testHarnessDeleteRemainsReusable() {
-        ShaderSources sources = new ShaderSources(
-                new MultiPackResourceManager(PackType.CLIENT_RESOURCES, List.of()));
         CompilationHarness.KeyCompiler<String> compiler = (key, loader, shaderCache, programLinker) -> {
             GlShader vertex = shaderCache.compile(GlslVersion.V150, ShaderType.VERTEX,
                     "vertex_" + key, ignored -> { },
@@ -90,7 +85,7 @@ public final class IrisIntermediateCompilationSmokeTest {
             return programLinker.link(List.of(vertex, fragment), ignored -> { });
         };
         IrisIntermediateCompilationHarness<String> harness =
-                new IrisIntermediateCompilationHarness<>("instancing", sources, compiler,
+                new IrisIntermediateCompilationHarness<>("instancing", compiler,
                         ignored -> ignoredSources -> java.util.Optional.empty());
 
         GlProgram first = harness.get("first");
