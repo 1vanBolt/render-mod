@@ -117,8 +117,14 @@ public final class FlywheelTargetBytecodeSmokeTest {
         ClassNode pipeline = read(PipelineCompiler.class);
         Map<String, Integer> attributes = new LinkedHashMap<>();
         Map<String, Integer> outputs = new LinkedHashMap<>();
+        boolean registersPreLink = false;
         for (MethodNode method : pipeline.methods) {
             for (AbstractInsnNode instruction : method.instructions) {
+                if (instruction instanceof MethodInsnNode call
+                        && call.owner.equals("dev/engine_room/flywheel/backend/compile/core/Compile$ProgramStitcher")
+                        && call.name.equals("preLink")) {
+                    registersPreLink = true;
+                }
                 if (!(instruction instanceof MethodInsnNode call)
                         || !call.owner.equals("dev/engine_room/flywheel/backend/gl/shader/GlProgram")) continue;
                 if (!call.name.equals("bindAttribLocation") && !call.name.equals("bindFragDataLocation")) continue;
@@ -135,6 +141,8 @@ public final class FlywheelTargetBytecodeSmokeTest {
                 }
             }
         }
+
+        require(registersPreLink, "resolved PipelineCompiler registers a ProgramStitcher preLink callback");
 
         Map<String, Integer> expectedAttributes = Map.of(
                 "_flw_aPos", 0,
