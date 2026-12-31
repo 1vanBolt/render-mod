@@ -4,7 +4,9 @@ import dev.rendercore.logging.RenderCoreLog;
 
 import java.lang.reflect.Method;
 import java.security.CodeSource;
+import java.lang.ref.WeakReference;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
@@ -77,8 +79,19 @@ public final class FlywheelIrisBridgeLifecycle {
      */
     public static Runnable registerProgramInvalidator(Runnable invalidator) {
         if (invalidator == null) throw new IllegalArgumentException("invalidator must not be null");
-        programInvalidators.add(invalidator);
-        return () -> programInvalidators.remove(invalidator);
+        WeakReference<Runnable> target = new WeakReference<>(invalidator);
+        AtomicReference<Runnable> registration = new AtomicReference<>();
+        Runnable callback = () -> {
+            Runnable live = target.get();
+            if (live == null) {
+                programInvalidators.remove(registration.get());
+            } else {
+                live.run();
+            }
+        };
+        registration.set(callback);
+        programInvalidators.add(callback);
+        return () -> programInvalidators.remove(callback);
     }
 
     private static void invalidateProgramCaches(String event) {
