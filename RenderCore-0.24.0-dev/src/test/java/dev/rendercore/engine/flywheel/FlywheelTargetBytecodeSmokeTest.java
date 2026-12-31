@@ -1,6 +1,7 @@
 package dev.rendercore.engine.flywheel;
 
 import dev.engine_room.flywheel.backend.compile.core.CompilationHarness;
+import dev.engine_room.flywheel.backend.compile.PipelineCompiler;
 import dev.engine_room.flywheel.backend.compile.core.ProgramLinker;
 import dev.engine_room.flywheel.backend.gl.GlObject;
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
@@ -10,12 +11,16 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * Verifies critical call ordering in the resolved Flywheel artifact, rather than
@@ -29,6 +34,7 @@ public final class FlywheelTargetBytecodeSmokeTest {
         verifiesStitcherPassesItsPreLinkCallback();
         verifiesPreLinkRunsBeforeNativeLink();
         verifiesBindingMethodsReachOpenGl();
+        verifiesTargetPipelineBindingContract();
         verifiesCachedProgramDeletionOwnership();
         System.out.println("FlywheelTargetBytecodeSmokeTest: PASS");
     }
@@ -105,6 +111,69 @@ public final class FlywheelTargetBytecodeSmokeTest {
                 "target GlProgram.bindAttribLocation delegates to OpenGL");
         require(callIndex(output, "org/lwjgl/opengl/GL30", "glBindFragDataLocation") >= 0,
                 "target GlProgram.bindFragDataLocation delegates to OpenGL");
+    }
+
+    private static void verifiesTargetPipelineBindingContract() throws IOException {
+        ClassNode pipeline = read(PipelineCompiler.class);
+        Map<String, Integer> attributes = new LinkedHashMap<>();
+        Map<String, Integer> outputs = new LinkedHashMap<>();
+        for (MethodNode method : pipeline.methods) {
+            for (AbstractInsnNode instruction : method.instructions) {
+                if (!(instruction instanceof MethodInsnNode call)
+                        || !call.owner.equals("dev/engine_room/flywheel/backend/gl/shader/GlProgram")) continue;
+                if (!call.name.equals("bindAttribLocation") && !call.name.equals("bindFragDataLocation")) continue;
+                AbstractInsnNode locationInstruction = previousOpcode(instruction);
+                AbstractInsnNode nameInstruction = previousOpcode(locationInstruction);
+                if (!(nameInstruction instanceof LdcInsnNode nameConstant)
+                        || !(nameConstant.cst instanceof String name)) {
+                    throw new AssertionError("Target PipelineCompiler binding name is not a string constant");
+                }
+                int location = integerConstant(locationInstruction);
+                Map<String, Integer> target = call.name.equals("bindAttribLocation") ? attributes : outputs;
+                if (target.putIfAbsent(name, location) != null) {
+                    throw new AssertionError("Duplicate target PipelineCompiler binding: " + name);
+                }
+            }
+        }
+
+        Map<String, Integer> expectedAttributes = Map.of(
+                "_flw_aPos", 0,
+                "_flw_aColor", 1,
+                "_flw_aTexCoord", 2,
+                "_flw_aOverlay", 3,
+                "_flw_aLight", 4,
+                "_flw_aNormal", 5);
+        Map<String, Integer> expectedOutputs = Map.of(
+                "_flw_outputColor", 0,
+                "_flw_depthRange_out", 0,
+                "_flw_coeffs0", 0,
+                "_flw_coeffs1", 1,
+                "_flw_coeffs2", 2,
+                "_flw_coeffs3", 3,
+                "_flw_accumulate", 0);
+        require(attributes.equals(expectedAttributes),
+                "resolved PipelineCompiler contains the exact six Flywheel attribute bindings");
+        require(outputs.equals(expectedOutputs),
+                "resolved PipelineCompiler contains the exact seven Flywheel fragment-output bindings");
+    }
+
+    private static AbstractInsnNode previousOpcode(AbstractInsnNode instruction) {
+        AbstractInsnNode previous = instruction == null ? null : instruction.getPrevious();
+        while (previous != null && previous.getOpcode() < 0) previous = previous.getPrevious();
+        if (previous == null) throw new AssertionError("Missing bytecode operand before Flywheel binding call");
+        return previous;
+    }
+
+    private static int integerConstant(AbstractInsnNode instruction) {
+        int opcode = instruction.getOpcode();
+        if (opcode >= Opcodes.ICONST_M1 && opcode <= Opcodes.ICONST_5) {
+            return opcode - Opcodes.ICONST_0;
+        }
+        if (instruction instanceof IntInsnNode value) return value.operand;
+        if (instruction instanceof LdcInsnNode value && value.cst instanceof Number number) {
+            return number.intValue();
+        }
+        throw new AssertionError("Unsupported integer constant in Flywheel binding bytecode");
     }
 
     private static void verifiesCachedProgramDeletionOwnership() throws IOException {
