@@ -376,3 +376,14 @@ tasks.register('irisFragmentAstComposerSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('irisFragmentAstComposerSmokeTest')
 }
+
+
+tasks.register('flywheelGlProgramHandleLeaseSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelGlProgramHandleLeaseSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelGlProgramHandleLeaseSmokeTest')
+}
