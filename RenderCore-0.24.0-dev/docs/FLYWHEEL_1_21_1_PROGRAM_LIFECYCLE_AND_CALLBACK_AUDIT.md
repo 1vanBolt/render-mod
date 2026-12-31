@@ -126,3 +126,35 @@ Required runtime probe: with a shaderpack that actively uses multiple world-dept
 ## Current status
 
 No renderer activation, gate bypass, or default change is included. The ABI and bytecode smoke tests run against the resolved test-runtime Flywheel dependency; the broader ownership and Iris integration conclusions remain partly source-contract analysis. No runtime validation with Iris, MakeUp, Create/Flywheel instancing, DH, or a real OpenGL driver is claimed.
+
+## Exact Iris sampler-builder construction seam (Iris 1.8.14 / Minecraft 1.21.1 source)
+
+The Iris 1.21.1 source was re-opened to inspect the concrete sampler-builder call site, rather than relying on the earlier high-level allocator summary.
+
+- `IrisRenderingPipeline` delegates shader construction to `ShaderCreator.create(...)`.
+- `ShaderCreator.create` constructs an `ExtendedShader` with the shader `name` supplied by the caller.
+- `ExtendedShader(ResourceProvider, String name, ...)` directly executes:
+  `ProgramSamplers.builder(this.getId(), IrisSamplers.WORLD_RESERVED_TEXTURE_UNITS)`.
+- The same constructor then passes that builder to `samplerCreator.accept(samplerBuilder, imageBuilder)`, builds the sampler set, and stores it on the shader.
+- `ExtendedShader.apply()` calls `updateUniforms()`; that method calls `samplers.update()` on every apply. This confirms Iris rebinds its registered samplers on each shader application.
+- The current RenderCore factory constructs a derived name as `derivedName + "_" + flywheelSources.vertexName() + "_" + flywheelSources.fragmentName()`, then passes that name to Iris' `createShader` / `createShadowShader` invokers. The prefix is caller-controlled through `derivedName`; it is not yet proven to be a globally unique, reserved namespace.
+
+### Allocation behavior with a scoped reservation
+
+Iris' `ProgramSamplers.Builder` copies the supplied reserved set, validates every reserved index against `SamplerLimits.getMaxTextureUnits()`, initializes `remainingUnits = maxTextureUnits - reservedTextureUnits.size()`, and chooses the first non-reserved index as `nextUnit`. After each active dynamic sampler, it increments `nextUnit` and skips consecutive reserved indices.
+
+For the proposed scoped set `{0, 1, 2, 4, 5, 6}`, dynamic Iris samplers can therefore use T3, then T7 and above. This leaves Flywheel's T4/T5/T6 instance-buffer, light-LUT, and light-section slots untouched. The allocator's capacity accounting also subtracts all six reserved indices. If the device exposes fewer than seven fragment texture units, construction rejects the reservation; if active Iris samplers exceed the remaining capacity, the builder rejects the program rather than silently aliasing a unit.
+
+This is a source-level allocator result, not a runtime proof that a given shaderpack's active sampler set fits. In particular, Iris' builder uses `GL_MAX_TEXTURE_IMAGE_UNITS` through `SamplerLimits`, so capacity must be measured for the actual fragment-stage limit and shaderpack.
+
+### Implementation boundary and unresolved seam
+
+The constructor call site is in Iris' `ExtendedShader`, not in RenderCore's `IrisRenderingPipelineAccessorMixin`. The current accessor only invokes `createShader` and `createShadowShader`; it does not expose a reserved-unit argument. A narrowly scoped mixin around the `ProgramSamplers.builder` invocation is therefore the likely implementation seam, but the discriminator must be robust:
+
+1. Do not key solely on an arbitrary caller-provided name unless RenderCore first owns and validates a reserved prefix.
+2. Prefer an explicit RenderCore-owned marker/name contract at the factory boundary, then match only that exact namespace in the Iris constructor hook.
+3. Preserve Iris' original reserved units and add only T4/T5/T6 for the current vertex-only Flywheel composition.
+4. Keep ordinary Iris shader names on the untouched original set.
+5. Verify the exact Iris artifact/mixin target and local-variable capture strategy against the resolved dependency before writing the mixin. A source-tree match alone is insufficient to guarantee runtime injection compatibility.
+
+No reservation mixin or runtime behavior change is included in this PR. The fragment-stage gate remains closed, the Iris/Flywheel path remains unactivated, and this section records the concrete source seam and constraints for a separately tested prototype.
