@@ -73,7 +73,7 @@ public final class FlywheelPreLinkBindingApplier {
             for (var binding : requested) {
                 if (!names.add(binding.name())) return Result.reject(Failure.DUPLICATE_BINDING_NAME);
                 if (!locations.add(binding.location())) return Result.reject(Failure.BINDING_LOCATION_COLLISION);
-                Target target = findTarget(tree, binding.name(), stage);
+                Target target = findTarget(tree, binding.name(), stage, binding);
                 if (target == null) return Result.reject(Failure.MISSING_OR_AMBIGUOUS_DECLARATION);
                 targets.add(target);
             }
@@ -109,7 +109,7 @@ public final class FlywheelPreLinkBindingApplier {
             transformed = restoreDirectives(source, transformed);
             TranslationUnit verified = parser.parseTranslationUnit(RootSupplier.DEFAULT, transformed);
             for (var binding : requested) {
-                Target target = findTarget(verified, binding.name(), stage);
+                Target target = findTarget(verified, binding.name(), stage, binding);
                 if (target == null || explicitLocation(target.type()) != binding.location()) {
                     return Result.reject(Failure.ROUND_TRIP_VALIDATION_FAILED);
                 }
@@ -127,7 +127,7 @@ public final class FlywheelPreLinkBindingApplier {
                 .toList();
     }
 
-    private static Target findTarget(TranslationUnit tree, String name, Stage stage) {
+    private static Target findTarget(TranslationUnit tree, String name, Stage stage,\n                                     FlywheelPreLinkBindingRecorder.Binding binding) {
         List<Target> matches = new ArrayList<>();
         for (var external : topLevelDeclarations(tree)) {
             if (!(external.getDeclaration() instanceof TypeAndInitDeclaration declaration)) continue;
@@ -136,7 +136,7 @@ public final class FlywheelPreLinkBindingApplier {
                 if (declaration.getMembers().size() != 1 || !hasStageStorage(declaration.getType(), stage)) {
                     return null;
                 }
-                matches.add(new Target(member, declaration.getType(), null));
+                matches.add(new Target(member, declaration.getType(), binding));
             }
         }
         return matches.size() == 1 ? matches.get(0) : null;
