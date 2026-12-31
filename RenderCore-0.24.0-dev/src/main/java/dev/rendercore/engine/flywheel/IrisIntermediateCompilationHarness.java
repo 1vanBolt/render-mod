@@ -19,6 +19,7 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
     private final ShaderSources sources;
     private final CompilationHarness.KeyCompiler<K> compiler;
     private final Function<? super K, IrisIntermediateProgramLinker.ShaderInstanceFactory> factoryProvider;
+    private final CompilationHarness<K> fallbackHarness;
     private final IrisIntermediateShaderCache shaderCache = new IrisIntermediateShaderCache();
     private final Map<K, GlProgram> programs = new HashMap<>();
 
@@ -31,6 +32,25 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         this.sources = Objects.requireNonNull(sources, "sources");
         this.compiler = Objects.requireNonNull(compiler, "compiler");
         this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
+        this.fallbackHarness = null;
+    }
+
+    /**
+     * Creates an Iris intermediate harness with the original Flywheel harness as
+     * a fail-safe. Any unsupported or unavailable Iris program is compiled by
+     * the original harness instead of becoming a no-op draw.
+     */
+    public IrisIntermediateCompilationHarness(
+            String marker,
+            ShaderSources sources,
+            CompilationHarness.KeyCompiler<K> compiler,
+            Function<? super K, IrisIntermediateProgramLinker.ShaderInstanceFactory> factoryProvider,
+            CompilationHarness<K> fallbackHarness) {
+        super(marker, sources, compiler);
+        this.sources = Objects.requireNonNull(sources, "sources");
+        this.compiler = Objects.requireNonNull(compiler, "compiler");
+        this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
+        this.fallbackHarness = Objects.requireNonNull(fallbackHarness, "fallbackHarness");
     }
 
     /**
@@ -45,6 +65,7 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         this.sources = null;
         this.compiler = Objects.requireNonNull(compiler, "compiler");
         this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
+        this.fallbackHarness = null;
     }
 
     @Override
@@ -58,6 +79,11 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         IrisIntermediateProgramLinker linker = new IrisIntermediateProgramLinker(factory);
         GlProgram compiled = Objects.requireNonNull(
                 compiler.compile(key, sources, shaderCache, linker), "compiler returned null");
+        if (compiled == IrisUnavailableGlProgram.INSTANCE && fallbackHarness != null) {
+            // The Iris path is deliberately fail-closed. Keep the original Flywheel
+            // program alive whenever the shaderpack adapter cannot produce a program.
+            return fallbackHarness.get(key);
+        }
         programs.put(key, compiled);
         return compiled;
     }
@@ -71,6 +97,9 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
     public void delete() {
         clearCachedPrograms();
         super.delete();
+        if (fallbackHarness != null) {
+            fallbackHarness.delete();
+        }
     }
 
     /** Clears this harness' Iris-owned caches while preserving future get() calls. */
