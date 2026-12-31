@@ -158,3 +158,16 @@ The constructor call site is in Iris' `ExtendedShader`, not in RenderCore's `Iri
 5. Verify the exact Iris artifact/mixin target and local-variable capture strategy against the resolved dependency before writing the mixin. A source-tree match alone is insufficient to guarantee runtime injection compatibility.
 
 No reservation mixin or runtime behavior change is included in this PR. The fragment-stage gate remains closed, the Iris/Flywheel path remains unactivated, and this section records the concrete source seam and constraints for a separately tested prototype.
+
+
+## Isolated sampler reservation policy prototype
+
+Added `FlywheelIrisSamplerReservationPolicy` and `FlywheelIrisSamplerReservationPolicySmokeTest`.
+
+- The pure policy preserves the supplied Iris reservation set for ordinary programs.
+- Only when a caller positively identifies a RenderCore-owned Flywheel program does the policy add T4/T5/T6.
+- It rejects negative limits, null/invalid reserved indices, and Flywheel units outside the reported texture-unit limit.
+- Its returned set is immutable.
+- A small first-fit allocator model verifies that the scoped set produces T3, then T7+, while the ordinary Iris set remains unchanged.
+
+The allocator model is explicitly a test aid, not Iris' implementation. This prototype is not wired into the shader factory, Iris constructor, or a Mixin. The current caller-controlled `derivedName` still does not provide a trustworthy positive discriminator; a future integration must introduce and validate a RenderCore-owned marker before passing the scoped flag. The smoke test is wired into Gradle `check`.
