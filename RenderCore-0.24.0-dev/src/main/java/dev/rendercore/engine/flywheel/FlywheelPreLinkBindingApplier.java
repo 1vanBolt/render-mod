@@ -38,6 +38,8 @@ public final class FlywheelPreLinkBindingApplier {
             Pattern.compile("(?m)^[\\t ]*#version\\s+(\\d+)\\b[^\\r\\n]*");
     private static final Pattern DIRECTIVES =
             Pattern.compile("(?m)^[\\t ]*#(?:extension|define|undef|pragma)\\b[^\\r\\n]*");
+    private static final Pattern ANY_DIRECTIVE =
+            Pattern.compile("(?m)^[\\t ]*#([A-Za-z_][A-Za-z0-9_]*)\\b[^\\r\\n]*");
 
     private FlywheelPreLinkBindingApplier() {
     }
@@ -56,6 +58,9 @@ public final class FlywheelPreLinkBindingApplier {
             return Result.reject(Failure.UNSUPPORTED_VERSION);
         }
         if (version < 330) return Result.reject(Failure.UNSUPPORTED_VERSION);
+        if (!hasSupportedDirectiveLayout(source, versionMatcher.end())) {
+            return Result.reject(Failure.UNSUPPORTED_DIRECTIVE_LAYOUT);
+        }
 
         List<FlywheelPreLinkBindingRecorder.Binding> requested =
                 stage == Stage.VERTEX ? bindings.attributes() : bindings.fragmentOutputs();
@@ -194,9 +199,26 @@ public final class FlywheelPreLinkBindingApplier {
         existing.getParts().add(layout.cloneInto(tree.getRoot()));
     }
 
+    /**
+     * The AST printer does not retain preprocessor directive positions. This
+     * prototype therefore accepts only the small directive set used in a
+     * leading preprocessor block. Moving a directive from the middle of a shader
+     * to the top can change macro/conditional semantics, so reject that input.
+     */
+    private static boolean hasSupportedDirectiveLayout(String source, int versionEnd) {
+        Matcher matcher = ANY_DIRECTIVE.matcher(source);
+        while (matcher.find()) {
+            String name = matcher.group(1);
+            if ("version".equals(name)) continue;
+            if (!Set.of("extension", "define", "undef", "pragma").contains(name)) return false;
+            if (!source.substring(versionEnd, matcher.start()).isBlank()) return false;
+        }
+        return true;
+    }
+
     private static String restoreDirectives(String original, String transformed) {
         if (transformed == null || transformed.isBlank()) throw new IllegalStateException("empty AST output");
-        LinkedHashSet<String> directives = new LinkedHashSet<>();
+        List<String> directives = new ArrayList<>();
         Matcher matcher = DIRECTIVES.matcher(original);
         while (matcher.find()) directives.add(matcher.group().strip());
         if (directives.isEmpty()) return transformed;
@@ -215,7 +237,7 @@ public final class FlywheelPreLinkBindingApplier {
         NONE, MISSING_SOURCE, MISSING_VERSION, UNSUPPORTED_VERSION, NO_BINDINGS,
         DUPLICATE_BINDING_NAME, BINDING_LOCATION_COLLISION, MISSING_OR_AMBIGUOUS_DECLARATION,
         EXISTING_LOCATION_CONFLICT, EXISTING_LOCATION_COLLISION, ROUND_TRIP_VALIDATION_FAILED,
-        AST_TRANSFORM_FAILED
+        UNSUPPORTED_DIRECTIVE_LAYOUT, AST_TRANSFORM_FAILED
     }
 
     private record Target(DeclarationMember member, FullySpecifiedType type,
