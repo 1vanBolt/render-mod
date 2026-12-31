@@ -1,7 +1,6 @@
 package dev.rendercore.engine.flywheel;
 
 import io.github.douira.glsl_transformer.ast.node.TranslationUnit;
-import io.github.douira.glsl_transformer.ast.node.external_declaration.ExternalDeclaration;
 import io.github.douira.glsl_transformer.ast.node.external_declaration.FunctionDefinition;
 import io.github.douira.glsl_transformer.ast.print.ASTPrinter;
 import io.github.douira.glsl_transformer.ast.print.PrintType;
@@ -45,8 +44,7 @@ public final class IrisFragmentAstComposer {
                 return Result.rejected(Failure.EXPECTED_SINGLE_MAIN);
             }
 
-            long helperDefinitions = countFunctionDefinitions(tree, HELPER_NAME);
-            if (helperDefinitions != 0) {
+            if (tree.getRoot().identifierIndex.getStream(HELPER_NAME).findAny().isPresent()) {
                 return Result.rejected(Failure.HELPER_NAME_COLLISION);
             }
 
