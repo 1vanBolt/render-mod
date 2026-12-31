@@ -6,6 +6,7 @@ import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
@@ -21,9 +22,37 @@ public final class FlywheelTargetBytecodeSmokeTest {
     }
 
     public static void main(String[] args) throws Exception {
+        verifiesStitcherPassesItsPreLinkCallback();
         verifiesPreLinkRunsBeforeNativeLink();
         verifiesBindingMethodsReachOpenGl();
         System.out.println("FlywheelTargetBytecodeSmokeTest: PASS");
+    }
+
+    private static void verifiesStitcherPassesItsPreLinkCallback() throws IOException {
+        Class<?> stitcherType;
+        try {
+            stitcherType = Class.forName(
+                    "dev.engine_room.flywheel.backend.compile.core.Compile$ProgramStitcher");
+        } catch (ClassNotFoundException exception) {
+            throw new AssertionError("Missing target Flywheel ProgramStitcher class", exception);
+        }
+        MethodNode compile = method(read(stitcherType), "compile");
+        int callbackField = fieldIndex(compile, "preLink");
+        int linkerCall = callIndex(compile,
+                "dev/engine_room/flywheel/backend/compile/core/ProgramLinker", "link");
+        require(callbackField >= 0, "target ProgramStitcher.compile reads its stored preLink callback");
+        require(linkerCall >= 0, "target ProgramStitcher.compile delegates to ProgramLinker.link");
+        require(callbackField < linkerCall,
+                "target ProgramStitcher captures preLink before delegating to ProgramLinker");
+    }
+
+    private static int fieldIndex(MethodNode method, String name) {
+        int index = 0;
+        for (AbstractInsnNode instruction : method.instructions) {
+            if (instruction instanceof FieldInsnNode field && field.name.equals(name)) return index;
+            index++;
+        }
+        return -1;
     }
 
     private static void verifiesPreLinkRunsBeforeNativeLink() throws IOException {
