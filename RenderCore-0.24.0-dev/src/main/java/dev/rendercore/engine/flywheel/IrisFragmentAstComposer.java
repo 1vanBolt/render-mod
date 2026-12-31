@@ -1,6 +1,7 @@
 package dev.rendercore.engine.flywheel;
 
 import io.github.douira.glsl_transformer.ast.node.TranslationUnit;
+import io.github.douira.glsl_transformer.ast.node.Version;
 import io.github.douira.glsl_transformer.ast.node.external_declaration.FunctionDefinition;
 import io.github.douira.glsl_transformer.ast.print.ASTPrinter;
 import io.github.douira.glsl_transformer.ast.print.PrintType;
@@ -9,6 +10,8 @@ import io.github.douira.glsl_transformer.ast.transform.ASTInjectionPoint;
 import io.github.douira.glsl_transformer.ast.transform.ASTParser;
 
 import java.util.Objects;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * AST-only prototype for inserting a RenderCore-owned helper phase into a
@@ -21,6 +24,8 @@ import java.util.Objects;
  */
 public final class IrisFragmentAstComposer {
     static final String HELPER_NAME = "_rendercore_flywheel_fragment_hook";
+    private static final Pattern VERSION_DIRECTIVE =
+            Pattern.compile("(?m)^\\s*#version\\s+(\\d+)\\b.*$");
 
     private IrisFragmentAstComposer() {
     }
@@ -32,6 +37,11 @@ public final class IrisFragmentAstComposer {
 
         try {
             ASTParser parser = new ASTParser();
+            Matcher versionMatcher = VERSION_DIRECTIVE.matcher(preprocessedFragmentSource);
+            if (!versionMatcher.find()) {
+                return Result.rejected(Failure.MISSING_VERSION_DIRECTIVE);
+            }
+            parser.getLexer().version = Version.fromNumber(Integer.parseInt(versionMatcher.group(1)));
             TranslationUnit tree = parser.parseTranslationUnit(RootSupplier.DEFAULT, preprocessedFragmentSource);
 
             long mainDefinitions = tree.getChildren().stream()
