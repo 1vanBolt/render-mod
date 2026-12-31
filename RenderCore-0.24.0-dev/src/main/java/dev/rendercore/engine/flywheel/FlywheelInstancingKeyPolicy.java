@@ -3,6 +3,7 @@ package dev.rendercore.engine.flywheel;
 import dev.engine_room.flywheel.backend.compile.ContextShader;
 import dev.engine_room.flywheel.backend.compile.PipelineCompiler.PipelineProgramKey;
 import dev.engine_room.flywheel.backend.compile.PipelineCompiler.OitMode;
+import net.minecraft.resources.ResourceLocation;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -22,6 +23,10 @@ public final class FlywheelInstancingKeyPolicy {
     private FlywheelInstancingKeyPolicy() {
     }
 
+    private static final String DEFAULT_VERTEX = "flywheel:material/default.vert";
+    private static final String DEFAULT_FRAGMENT = "flywheel:material/default.frag";
+    private static final String DEFAULT_LIGHT = "flywheel:light/smooth_when_embedded.glsl";
+
     public static Decision inspect(PipelineProgramKey key, boolean shadowPass) {
         if (key == null) {
             return Decision.reject(null, null, Rejection.NULL_KEY);
@@ -40,6 +45,19 @@ public final class FlywheelInstancingKeyPolicy {
                 case CRUMBLING -> Rejection.CRUMBLING_CONTEXT_UNSUPPORTED;
                 case BLOCK -> throw new AssertionError();
             });
+        }
+        if (key.materialShaders() == null) {
+            return Decision.reject(key, role, Rejection.MISSING_MATERIAL_SHADERS);
+        }
+        if (!DEFAULT_VERTEX.equals(key.materialShaders().vertexSource().toString())
+                || !DEFAULT_FRAGMENT.equals(key.materialShaders().fragmentSource().toString())) {
+            return Decision.reject(key, role, Rejection.NON_DEFAULT_MATERIAL_SHADERS);
+        }
+        if (key.light() == null) {
+            return Decision.reject(key, role, Rejection.MISSING_LIGHT_SHADER);
+        }
+        if (!DEFAULT_LIGHT.equals(key.light().source().toString())) {
+            return Decision.reject(key, role, Rejection.NON_DEFAULT_LIGHT_SHADER);
         }
         if (key.oit() == null) {
             return Decision.reject(key, role, Rejection.UNKNOWN_OIT_MODE);
@@ -94,6 +112,10 @@ public final class FlywheelInstancingKeyPolicy {
         NONE,
         NULL_KEY,
         UNKNOWN_CONTEXT,
+        MISSING_MATERIAL_SHADERS,
+        NON_DEFAULT_MATERIAL_SHADERS,
+        MISSING_LIGHT_SHADER,
+        NON_DEFAULT_LIGHT_SHADER,
         SHADOW_PASS_UNSUPPORTED,
         EMBEDDED_CONTEXT_UNSUPPORTED,
         CRUMBLING_CONTEXT_UNSUPPORTED,
