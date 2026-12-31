@@ -15,12 +15,17 @@ The patcher then applies version/profile handling, the relevant vanilla/core tra
 - Do not reflectively mutate Iris' private static transformer without a version-specific compatibility gate.
 - Do not patch the live GL shader after Iris has already compiled and linked it; that is too late to preserve Iris' ProgramSource/directive and sampler setup.
 
+## Dependency status
+
+RenderCore already declares `io.github.douira:glsl-transformer:3.0.0-pre3` as `compileOnly` and `testImplementation`, matching the version Iris 1.8.14 bundles. A separate AST adapter can therefore be implemented and smoke-tested without adding another parser dependency. The dependency being present is not itself proof that the needed AST construction/mutation API is understood or that the adapter is implemented.
+
 ## Safe prototype sequence
 
 1. Capture preprocessed shaderpack vertex/fragment fixtures from the target Iris pipeline.
-2. Build a separately pinned/tested GLSL AST transformation layer that can parse the preprocessed fragment and insert a Flywheel helper phase without creating a second `main()`.
-3. Preserve shaderpack outputs, DRAWBUFFERS/RENDERTARGETS, blend/alpha semantics, and all existing directives.
-4. Feed the transformed ProgramSource through Iris' ordinary `TransformPatcher.patchVanilla` path.
-5. Verify the patched output and compile/link it under OpenGL 3.3 before changing the fail-closed fragment gate.
+2. Build a separately owned GLSL AST transformation layer using the already pinned `glsl-transformer` API; do not reuse Iris' private static transformer instance.
+3. Insert a Flywheel helper phase without creating a second `main()`.
+4. Preserve shaderpack outputs, DRAWBUFFERS/RENDERTARGETS, blend/alpha semantics, and all existing directives.
+5. Feed the transformed ProgramSource through Iris' ordinary `TransformPatcher.patchVanilla` path.
+6. Verify the patched output and compile/link it under OpenGL 3.3 before changing the fail-closed fragment gate.
 
 This is a source-level integration constraint, not proof that the prototype is implemented or that MakeUp works.
