@@ -44,4 +44,4 @@ An isolated `IrisFragmentAstComposer` probe now exercises the pinned AST API wit
 
 The smoke test covers missing source, missing version, successful insertion with output/sampler/body preservation, multiple main definitions, and helper-name collision. The probe is intentionally a no-op helper: it proves the AST insertion seam only. It does not adapt Flywheel's material, light, fog, cutout, OIT, sampler, or per-draw uniform semantics and is not connected to the runtime factory. The fragment gate remains fail-closed.
 
-CI is running for PR #95; no passing result is claimed until the build job completes.
+PR #95 CI run #815 completed successfully after the missing-version enum compile fix (commit `1c96d2fe032e429f361f2a17bad4117a4ac16874`). This confirms the build and registered smoke-test task only; it is not OpenGL driver, Iris/MakeUp, DH, Create, or in-game validation.
