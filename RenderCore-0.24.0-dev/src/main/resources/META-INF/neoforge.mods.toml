@@ -35,5 +35,14 @@ versionRange="[0.8.15,)"
 ordering="AFTER"
 side="CLIENT"
 
+# Optional ordering edge: when Flywheel is installed, its backend registry and
+# built-in backends must be initialized before the opt-in RenderCore probe.
+[[dependencies.rendercore]]
+modId="flywheel"
+type="optional"
+versionRange="[1.0.7-48,1.0.8)"
+ordering="AFTER"
+side="CLIENT"
+
 [modproperties.rendercore]
 "sodium:config_api_user"="dev.rendercore.client.sodium.RenderCoreSodiumConfig"
