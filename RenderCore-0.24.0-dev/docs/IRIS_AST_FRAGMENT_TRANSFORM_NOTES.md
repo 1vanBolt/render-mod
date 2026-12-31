@@ -42,6 +42,11 @@ An isolated `IrisFragmentAstComposer` probe now exercises the pinned AST API wit
 - prepends a helper invocation to the existing main body using `TranslationUnit.prependMainFunctionBody`;
 - prints the AST and reparses the result to validate the one-main/helper-definition round trip.
 
-The smoke test covers missing source, missing version, successful insertion with output/sampler/body preservation, multiple main definitions, and helper-name collision. The probe is intentionally a no-op helper: it proves the AST insertion seam only. It does not adapt Flywheel's material, light, fog, cutout, OIT, sampler, or per-draw uniform semantics and is not connected to the runtime factory. The fragment gate remains fail-closed.
+The smoke test covers missing source, missing version, successful insertion with output/sampler/body preservation, extension and macro directive preservation, multiple main definitions, and helper-name collision. The probe is intentionally a no-op helper: it proves the AST insertion seam only. It does not adapt Flywheel's material, light, fog, cutout, OIT, sampler, or per-draw uniform semantics and is not connected to the runtime factory. The fragment gate remains fail-closed.
 
 PR #95 CI run #815 completed successfully after the missing-version enum compile fix (commit `1c96d2fe032e429f361f2a17bad4117a4ac16874`). This confirms the build and registered smoke-test task only; it is not OpenGL driver, Iris/MakeUp, DH, Create, or in-game validation.
+
+
+A separate architectural reference review is recorded in `COLORWHEEL_FLYWHEEL_IRIS_BRIDGE_REFERENCE.md`. It documents an existing AST-based composition model in Colorwheel: rename the shaderpack entry point, insert Flywheel callback wrappers and explicit data flow, preserve/map shaderpack outputs, and bind Iris runtime uniforms/samplers to a Flywheel-owned composed program. This is a design reference only; it is not copied into RenderCore and does not change the live gate.
+
+The extension/macro preservation fixture was added after CI run #815, so that specific additional assertion is awaiting a new CI run. The previously reported #815 pass applies to the earlier revision only.
