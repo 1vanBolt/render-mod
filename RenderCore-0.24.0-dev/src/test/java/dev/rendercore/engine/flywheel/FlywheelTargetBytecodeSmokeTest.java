@@ -120,9 +120,12 @@ public final class FlywheelTargetBytecodeSmokeTest {
         Map<String, Integer> attributes = new LinkedHashMap<>();
         Map<String, Integer> outputs = new LinkedHashMap<>();
         for (AbstractInsnNode instruction : callback.instructions) {
-            if (!(instruction instanceof MethodInsnNode call)
-                    || !call.owner.equals("dev/engine_room/flywheel/backend/gl/shader/GlProgram")) continue;
-            if (!call.name.equals("bindAttribLocation") && !call.name.equals("bindFragDataLocation")) continue;
+            if (!(instruction instanceof MethodInsnNode call)) continue;
+            if (!call.owner.equals("dev/engine_room/flywheel/backend/gl/shader/GlProgram")
+                    || (!call.name.equals("bindAttribLocation") && !call.name.equals("bindFragDataLocation"))) {
+                throw new AssertionError("Unexpected method call in target preLink callback: "
+                        + call.owner + "." + call.name);
+            }
             AbstractInsnNode locationInstruction = previousOpcode(instruction);
             AbstractInsnNode nameInstruction = previousOpcode(locationInstruction);
             if (!(nameInstruction instanceof LdcInsnNode nameConstant)
