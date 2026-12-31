@@ -95,6 +95,7 @@ public final class IrisFragmentAstComposer {
     public enum Failure {
         NONE,
         MISSING_FRAGMENT_SOURCE,
+        MISSING_VERSION_DIRECTIVE,
         EXPECTED_SINGLE_MAIN,
         HELPER_NAME_COLLISION,
         EMPTY_TRANSFORM_OUTPUT,
