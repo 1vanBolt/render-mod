@@ -36,7 +36,7 @@ public final class FlywheelInstancingKeyPolicySmokeTest {
         expect(snapshot(true, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
                 true, "OFF", false, false), CUTOUT_UNSUPPORTED, BLOCK);
         expect(snapshot(true, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
-                false, "OFF", false, true), DEBUG_VARIANT_UNSUPPORTED, BLOCK);
+                false, "OFF", true), DEBUG_VARIANT_UNSUPPORTED, BLOCK);
         for (String mode : new String[]{"DEPTH_RANGE", "GENERATE_COEFFICIENTS", "EVALUATE"}) {
             expect(snapshot(true, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
                     false, mode, false, false), OIT_UNSUPPORTED, BLOCK);
