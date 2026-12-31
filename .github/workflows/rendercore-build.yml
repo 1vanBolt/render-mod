@@ -24,6 +24,7 @@ on:
       - agent/flywheel-instancing-role-routing
       - agent/flywheel-instancing-engine-adapter
       - agent/flywheel-opengl-integration-validation
+      - agent/celeritas-flywheel-iris-lifecycle-audit
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
