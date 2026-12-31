@@ -1,0 +1,65 @@
+name: RenderCore build
+
+on:
+  pull_request:
+    branches:
+      - main
+      - rendercore-0.25.0-dev
+      - agent/flywheel-iris-shader-pipeline
+      - agent/flywheel-iris-ast-transformer
+      - agent/flywheel-iris-contextual-builtins
+      - agent/flywheel-iris-mesh-layout-contract
+      - agent/flywheel-iris-extended-mesh-ingestion
+      - agent/flywheel-iris-shaderinstance-glprogram
+      - agent/flywheel-iris-intermediate-linker
+      - agent/flywheel-iris-meshpool-default-attributes
+      - agent/iris-flywheel-draw-submission-guard
+      - agent/iris-flywheel-fragment-stage-gate
+      - agent/iris-flywheel-draw-uniforms
+      - agent/iris-flywheel-fragment-contract
+      - agent/flywheel-material-eligibility-provenance
+      - agent/flywheel-indirect-iris-activation-seam-audit
+      - agent/iris-intermediate-harness-reusable-delete
+      - agent/flywheel-live-harness-wiring
+      - agent/flywheel-instancing-role-routing
+      - agent/flywheel-instancing-engine-adapter
+      - agent/flywheel-opengl-integration-validation
+    paths:
+      - "RenderCore-0.24.0-dev/**"
+      - ".github/workflows/rendercore-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Build RenderCore
+        working-directory: RenderCore-0.24.0-dev
+        run: gradle build --no-daemon --stacktrace
+
+      - name: Upload build artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendercore-0.25.0-dev
+          path: |
+            RenderCore-0.24.0-dev/build/libs/*.jar
+          if-no-files-found: error
+          retention-days: 14
