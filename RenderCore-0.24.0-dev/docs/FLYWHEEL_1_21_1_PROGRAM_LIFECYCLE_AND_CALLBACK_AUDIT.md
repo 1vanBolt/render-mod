@@ -75,9 +75,9 @@ The GL ordering itself is coherent for the wrapper: uniform-block bindings are s
 
 The five UBO binding points do not themselves bind or update the Flywheel UBO buffers. The eventual DrawManager must bind/update the correct Flywheel uniform buffers every frame/draw, in addition to the Iris/Flywheel per-draw matrices and material uniforms. A Java callback being invoked is not proof that the GL state or texture/UBO contents are equivalent.
 
-## Additional blocker: Iris/Flywheel texture-unit allocation collision
+## Additional blocker before enabling Iris/Flywheel: texture-unit allocation collision
 
-The target source snapshots expose a concrete texture-unit namespace conflict in the current Iris-backed instancing path.
+The target source snapshots expose a concrete texture-unit namespace conflict risk in the prospective Iris-backed instancing path. The current factory still has a fragment-stage gate and does not activate this path, so this is not a report of an observed live rendering failure.
 
 Flywheel's `GlTextureUnit` maps `T0`–`T9` directly to texture units 0–9. Its `Samplers` constants are:
 
@@ -96,7 +96,7 @@ The current Flywheel instancing `Pipeline.onLink` assigns `_flw_instances` to un
 
 For the currently published MakeUp Ultra Fast source snapshot checked during this audit (repository commit `fc8c63da1eed8d490ad61f8b9fb07ad7a2844c74`, version 9.6c), the `gbuffers_terrain.fsh` includes `common/solid_blocks_fragment.glsl`. That terrain fragment unconditionally declares and uses `gaux4` for fog; its `shadowtex0/1` and `shadowcolor0` declarations are behind `SHADOW_CASTING`, which is not defined by the terrain entry point. The `noisetex` sampler is used by other stages, not this terrain fragment. Iris' world sampler builder starts at unit 3, and the active `gaux4` alias is expected to consume unit 3; that particular MakeUp terrain source therefore does not, by itself, demonstrate a T4–T6 collision. The actual resolved shader's active-uniform set still needs runtime confirmation. Do not claim that MakeUp 9.6c is already broken by this collision.
 
-RenderCore's current `IrisFlywheelDrawSubmission.submit` ordering makes the consequence concrete: it calls `program.bind()` first (which calls Iris `ShaderInstance.apply()` and `ProgramSamplers.update()`), then invokes `instanceSamplerSetup`, then draws. Thus, if an Iris sampler has been allocated to T4/T5/T6, the later Flywheel texture bind overwrites that unit and the shaderpack fragment can sample the wrong texture. The inverse order would instead break Flywheel's vertex sampling. A shared/reserved unit namespace is required; draw ordering alone cannot solve it.
+The `IrisFlywheelDrawSubmission.submit` helper defines the intended draw ordering: it calls `program.bind()` first (which calls Iris `ShaderInstance.apply()` and `ProgramSamplers.update()`), then invokes `instanceSamplerSetup`, then draws. If the eventual DrawManager follows this helper and an Iris sampler has been allocated to T4/T5/T6, the later Flywheel texture bind overwrites that unit and the shaderpack fragment can sample the wrong texture. The inverse order would instead break Flywheel's vertex sampling. A shared/reserved unit namespace is required; draw ordering alone cannot solve it.
 
 This is not fixed by setting Flywheel sampler uniforms once in `postLink`. Uniform values and texture-unit texture bindings are separate state, and Iris re-applies its own texture bindings later.
 
@@ -110,7 +110,7 @@ The lowest-risk first implementation candidate for the current vertex-only compo
 
 Iris' `SamplerLimits.getMaxTextureUnits()` reads `GL_MAX_TEXTURE_IMAGE_UNITS`, not the combined-unit limit. Reserving 4–6 therefore reduces the unit indices available to Iris' fragment samplers; check the actual fragment-stage limit and active sampler count before accepting the shader. The DrawManager must bind Flywheel textures after Iris applies the shader. A shared dynamic allocator remains preferable if the renderer later needs arbitrary sampler layouts or lower texture-unit hardware.
 
-Required runtime probe: with a shaderpack that actively uses multiple world-depth/custom samplers, record Iris sampler assignments and GL texture bindings before and after repeated `ShaderInstance.apply()` calls; verify Flywheel's instance buffer/light LUT/light sections remain distinct and correct. This check is mandatory before enabling the Iris/Flywheel backend. The current branch does not implement a reservation or remap and does not claim MakeUp compatibility.
+Required runtime probe: with a shaderpack that actively uses multiple world-depth/custom samplers, record Iris sampler assignments and GL texture bindings before and after repeated `ShaderInstance.apply()` calls; verify Flywheel's instance buffer/light LUT/light sections remain distinct and correct. This check is mandatory before enabling the Iris/Flywheel backend. The current branch does not implement a reservation or remap and does not claim MakeUp compatibility. The prospective DrawManager path remains gated and is not runtime-enabled.
 
 ## Required next steps before enabling
 
