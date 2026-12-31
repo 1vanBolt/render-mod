@@ -4,6 +4,7 @@ import dev.engine_room.flywheel.backend.compile.core.CompilationHarness;
 import dev.engine_room.flywheel.backend.gl.GlObject;
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 import dev.engine_room.flywheel.backend.glsl.ShaderSources;
+import dev.rendercore.logging.RenderCoreLog;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -88,18 +89,34 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         GlProgram cached = programs.get(key);
         if (cached != null) return cached;
 
-        IrisIntermediateProgramLinker.ShaderInstanceFactory factory =
-                Objects.requireNonNull(factoryProvider.apply(key), "factoryProvider returned null");
-        IrisIntermediateProgramLinker linker = new IrisIntermediateProgramLinker(factory);
-        GlProgram compiled = Objects.requireNonNull(
-                compiler.compile(key, sources, shaderCache, linker), "compiler returned null");
-        if (compiled == IrisUnavailableGlProgram.INSTANCE && fallbackHarness != null) {
-            // The Iris path is deliberately fail-closed. Keep the original Flywheel
-            // program alive whenever the shaderpack adapter cannot produce a program.
-            return fallbackHarness.get(key);
+        try {
+            IrisIntermediateProgramLinker.ShaderInstanceFactory factory =
+                    Objects.requireNonNull(factoryProvider.apply(key), "factoryProvider returned null");
+            IrisIntermediateProgramLinker linker = new IrisIntermediateProgramLinker(factory);
+            GlProgram compiled = Objects.requireNonNull(
+                    compiler.compile(key, sources, shaderCache, linker), "compiler returned null");
+            if (compiled == IrisUnavailableGlProgram.INSTANCE) {
+                return fallbackOrThrow(key, null);
+            }
+            programs.put(key, compiled);
+            return compiled;
+        } catch (LinkageError | RuntimeException failure) {
+            return fallbackOrThrow(key, failure);
         }
-        programs.put(key, compiled);
-        return compiled;
+    }
+
+
+    private GlProgram fallbackOrThrow(K key, Throwable failure) {
+        if (fallbackHarness == null) {
+            if (failure instanceof RuntimeException runtime) throw runtime;
+            if (failure instanceof LinkageError linkage) throw linkage;
+            throw new IllegalStateException("Iris program unavailable without a stock fallback");
+        }
+        if (failure != null) {
+            RenderCoreLog.warn("Iris intermediate Flywheel program failed; using stock Flywheel harness: "
+                    + failure.getClass().getSimpleName() + ": " + failure.getMessage());
+        }
+        return fallbackHarness.get(key);
     }
 
     /**
