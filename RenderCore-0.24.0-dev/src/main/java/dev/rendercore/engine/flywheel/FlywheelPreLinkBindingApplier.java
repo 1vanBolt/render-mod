@@ -35,11 +35,11 @@ import java.util.stream.Stream;
  */
 public final class FlywheelPreLinkBindingApplier {
     private static final Pattern VERSION =
-            Pattern.compile("(?m)^[\\t ]*#version\\s+(\\d+)\\b[^\\r\\n]*");
+            Pattern.compile("(?m)^[\\t ]*#[\\t ]*version\\s+(\\d+)\\b[^\\r\\n]*");
     private static final Pattern DIRECTIVES =
-            Pattern.compile("(?m)^[\\t ]*#(?:extension|define|undef|pragma)\\b[^\\r\\n]*");
+            Pattern.compile("(?m)^[\\t ]*#[\\t ]*(?:extension|define|undef|pragma)\\b[^\\r\\n]*");
     private static final Pattern ANY_DIRECTIVE =
-            Pattern.compile("(?m)^[\\t ]*#([A-Za-z_][A-Za-z0-9_]*)\\b[^\\r\\n]*");
+            Pattern.compile("(?m)^[\\t ]*#[\\t ]*([A-Za-z_][A-Za-z0-9_]*)\\b[^\\r\\n]*");
 
     private FlywheelPreLinkBindingApplier() {
     }
