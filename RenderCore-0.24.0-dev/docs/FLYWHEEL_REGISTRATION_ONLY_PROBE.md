@@ -38,4 +38,4 @@ Successful registration logs the backend ID, `supported=false`, and the guarded 
 
 ## Validation still required
 
-The CI build compiles against RenderCore's declared Flywheel `1.0.7-48` artifact. A NeoForge 21.1.265 dev launch with Flywheel installed is still required to verify constructor ordering, the runtime mod version string, registry state, and unchanged Create visuals. Repeat with Flywheel absent and with the property disabled. Do not ship a user-facing JAR from this probe.
+The Gradle build is configured to compile against RenderCore's declared Flywheel `1.0.7-48` artifact, but this stacked PR has not received a CI run yet. A NeoForge 21.1.265 dev launch with Flywheel installed is still required to verify constructor ordering, the runtime mod version string, registry state, and unchanged Create visuals. Repeat with Flywheel absent and with the property disabled. Do not ship a user-facing JAR from this probe.
