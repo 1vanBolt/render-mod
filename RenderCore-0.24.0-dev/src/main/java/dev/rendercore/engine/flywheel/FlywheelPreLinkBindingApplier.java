@@ -116,7 +116,6 @@ public final class FlywheelPreLinkBindingApplier {
             }
             return Result.accept(transformed);
         } catch (RuntimeException exception) {
-            exception.printStackTrace();
             return Result.reject(Failure.AST_TRANSFORM_FAILED);
         }
     }
@@ -176,7 +175,7 @@ public final class FlywheelPreLinkBindingApplier {
 
     private static void addLocation(FullySpecifiedType type, int location, TranslationUnit tree, ASTParser parser) {
         TranslationUnit qualifierTree = parser.parseTranslationUnit(RootSupplier.DEFAULT,
-                "#version 330\\nlayout(location = " + location + ") in vec4 _rendercore_location_probe;");
+                "#version 330\nlayout(location = " + location + ") in vec4 _rendercore_location_probe;");
         var qualifierDeclaration = (DeclarationExternalDeclaration) qualifierTree.getChildren().stream()
                 .filter(DeclarationExternalDeclaration.class::isInstance).findFirst().orElseThrow();
         var probeType = ((TypeAndInitDeclaration) qualifierDeclaration.getDeclaration()).getType();
@@ -221,9 +220,6 @@ public final class FlywheelPreLinkBindingApplier {
 
     private record Target(DeclarationMember member, FullySpecifiedType type,
                           FlywheelPreLinkBindingRecorder.Binding binding) {
-        Target(DeclarationMember member, FullySpecifiedType type, Object ignored) {
-            this(member, type, (FlywheelPreLinkBindingRecorder.Binding) null);
-        }
     }
 
     public record Result(boolean accepted, Failure failure, String source) {
