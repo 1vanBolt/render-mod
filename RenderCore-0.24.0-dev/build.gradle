@@ -408,3 +408,12 @@ tasks.register('flywheelTargetAbiSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('flywheelTargetAbiSmokeTest')
 }
+
+tasks.register('flywheelPreLinkBindingApplierSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelPreLinkBindingApplierSmokeTest'
+}
+tasks.named('check') {
+    dependsOn tasks.named('flywheelPreLinkBindingApplierSmokeTest')
+}
