@@ -19,6 +19,11 @@ on:
       - agent/iris-flywheel-fragment-contract
       - agent/flywheel-material-eligibility-provenance
       - agent/flywheel-indirect-iris-activation-seam-audit
+      - agent/iris-intermediate-harness-reusable-delete
+      - agent/flywheel-live-harness-wiring
+      - agent/flywheel-instancing-role-routing
+      - agent/flywheel-instancing-engine-adapter
+      - agent/flywheel-opengl-integration-validation
     paths:
       - "RenderCore-0.24.0-dev/**"
       - ".github/workflows/rendercore-build.yml"
