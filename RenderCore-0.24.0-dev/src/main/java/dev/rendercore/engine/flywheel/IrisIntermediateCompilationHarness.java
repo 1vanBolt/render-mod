@@ -107,6 +107,9 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
 
 
     private GlProgram fallbackOrThrow(K key, Throwable failure) {
+        if (fallbackHarness == null && failure == null) {
+            return IrisUnavailableGlProgram.INSTANCE;
+        }
         if (fallbackHarness == null) {
             if (failure instanceof RuntimeException runtime) throw runtime;
             if (failure instanceof LinkageError linkage) throw linkage;
