@@ -14,13 +14,14 @@ The target `PipelineCompiler` callback body in the audited source contains only 
 
 ## Safe application point
 
-The only viable integration point in the current architecture is before Iris compiles/links the composed shader sources:
+The only viable integration point for the current vertex-only composition path is before Iris compiles/links the composed vertex source:
 
-1. Capture the callback at the start of `IrisIntermediateProgramLinker.link`.
-2. Pass the immutable bindings alongside the vertex/fragment source pair to the shader factory.
-3. Apply vertex attribute locations to the final vertex translation unit and fragment output locations to the final fragment translation unit, after Flywheel source composition but before Iris' compile/link step.
-4. Reparse and validate both transformed translation units. Reject the program if any active requested binding cannot be represented unambiguously.
-5. Only then construct the Iris `ShaderInstance`.
+1. Capture the callback at the start of `IrisIntermediateProgramLinker.link`, using the recorder only for the trusted target Flywheel callback.
+2. Pass the immutable binding snapshot alongside the intermediate stage pair to the shader factory.
+3. Apply only the six Flywheel vertex attribute locations to the final composed vertex translation unit, after Flywheel source composition but before Iris compiles/links it.
+4. Leave the Iris-owned fragment source, output declarations, and framebuffer directives untouched. Do not apply Flywheel's seven standalone fragment-output bindings to this stage.
+5. Reparse and validate the transformed vertex translation unit. Reject the program if any required vertex binding cannot be represented unambiguously.
+6. Only then construct the Iris `ShaderInstance`.
 
 This requires extending the factory input contract; it must not be implemented by calling `bindAttribLocation` or `bindFragDataLocation` on the returned `GlProgram`.
 
