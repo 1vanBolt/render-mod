@@ -25,6 +25,9 @@ public final class FlywheelInstancingKeyPolicySmokeTest {
 
         expect(snapshot(true, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
                 false, "OFF", false, false), NONE, BLOCK);
+        expect(new FlywheelInstancingKeySnapshotPolicy.Snapshot(
+                true, false, DEFAULT_INSTANCE_SHADER, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT,
+                DEFAULT_LIGHT, false, "OFF", false, false), UNSUPPORTED_INSTANCE_TYPE, null);
         expect(snapshotWithInstanceShader("flywheel:instance/posed.vert"), NONE, BLOCK);
         expect(snapshotWithInstanceShader("flywheel:instance/oriented.vert"), NONE, BLOCK);
         expect(snapshotWithInstanceShader("examplemod:instance/custom.vert"), UNSUPPORTED_INSTANCE_SHADER, null);
@@ -70,13 +73,14 @@ public final class FlywheelInstancingKeyPolicySmokeTest {
             String vertex, String fragment, String light, boolean cutout,
             String oit, boolean debug, boolean shadow) {
         return new FlywheelInstancingKeySnapshotPolicy.Snapshot(
-                instanceType, DEFAULT_INSTANCE_SHADER, context, vertex, fragment, light, shadow, oit, cutout, debug);
+                instanceType, instanceType, DEFAULT_INSTANCE_SHADER, context, vertex, fragment, light,
+                shadow, oit, cutout, debug);
     }
 
 
     private static FlywheelInstancingKeySnapshotPolicy.Snapshot snapshotWithInstanceShader(String shader) {
         return new FlywheelInstancingKeySnapshotPolicy.Snapshot(
-                true, shader, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
+                true, true, shader, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
                 false, "OFF", false, false);
     }
 

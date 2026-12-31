@@ -19,6 +19,7 @@ public final class FlywheelInstancingKeySnapshotPolicy {
     public static Decision inspect(Snapshot snapshot) {
         if (snapshot == null) return reject(null, Rejection.NULL_KEY);
         if (!snapshot.instanceTypePresent()) return reject(null, Rejection.MISSING_INSTANCE_TYPE);
+        if (!snapshot.instanceTypeIdentitySupported()) return reject(null, Rejection.UNSUPPORTED_INSTANCE_TYPE);
         if (snapshot.instanceVertexShader() == null) return reject(null, Rejection.MISSING_INSTANCE_SHADER);
         if (!SUPPORTED_INSTANCE_SHADERS.contains(snapshot.instanceVertexShader())) {
             return reject(null, Rejection.UNSUPPORTED_INSTANCE_SHADER);
@@ -60,7 +61,8 @@ public final class FlywheelInstancingKeySnapshotPolicy {
         return new Decision(role, rejection);
     }
 
-    public record Snapshot(boolean instanceTypePresent, String instanceVertexShader, Context context,
+    public record Snapshot(boolean instanceTypePresent, boolean instanceTypeIdentitySupported,
+                           String instanceVertexShader, Context context,
                            String vertexSource, String fragmentSource, String lightSource,
                            boolean shadowPass, String oitMode,
                            boolean useCutout, boolean debugEnabled) {
@@ -95,6 +97,7 @@ public final class FlywheelInstancingKeySnapshotPolicy {
         NONE,
         NULL_KEY,
         MISSING_INSTANCE_TYPE,
+        UNSUPPORTED_INSTANCE_TYPE,
         MISSING_INSTANCE_SHADER,
         UNSUPPORTED_INSTANCE_SHADER,
         UNKNOWN_CONTEXT,

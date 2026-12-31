@@ -2,6 +2,7 @@ package dev.rendercore.engine.flywheel;
 
 import dev.engine_room.flywheel.backend.compile.ContextShader;
 import dev.engine_room.flywheel.backend.compile.PipelineCompiler.PipelineProgramKey;
+import dev.engine_room.flywheel.lib.instance.InstanceTypes;
 
 /**
  * Adapter from Flywheel's runtime program key to the dependency-free first-tier policy.
@@ -25,6 +26,9 @@ public final class FlywheelInstancingKeyPolicy {
             var instanceType = key.instanceType();
             String instanceVertexShader = instanceType == null || instanceType.vertexShader() == null
                     ? null : instanceType.vertexShader().toString();
+            boolean knownInstanceType = instanceType == InstanceTypes.TRANSFORMED
+                    || instanceType == InstanceTypes.POSED
+                    || instanceType == InstanceTypes.ORIENTED;
             var shaders = key.materialShaders();
             String vertex = shaders == null || shaders.vertexSource() == null
                     ? null : shaders.vertexSource().toString();
@@ -36,6 +40,7 @@ public final class FlywheelInstancingKeyPolicy {
 
             var snapshot = new FlywheelInstancingKeySnapshotPolicy.Snapshot(
                     instanceType != null,
+                    knownInstanceType,
                     instanceVertexShader,
                     context,
                     vertex,
