@@ -51,6 +51,9 @@ dependencies {
 
     // These APIs are needed by standalone smoke-test compilation/execution.
     testImplementation "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:${project.flywheel_target_version}"
+    // ASM reads bytecode from the resolved Flywheel artifact to verify pre-link call ordering.
+    testImplementation 'org.ow2.asm:asm:9.7.1'
+    testImplementation 'org.ow2.asm:asm-tree:9.7.1'
     // Flywheel's shader/program classes reference Minecraft's bundled fastutil at runtime.
     // Keep the exact Minecraft 1.21.1 version on the standalone smoke-test classpath.
     testImplementation 'it.unimi.dsi:fastutil:8.5.12'
@@ -407,6 +410,15 @@ tasks.register('flywheelTargetAbiSmokeTest', JavaExec) {
 }
 tasks.named('check') {
     dependsOn tasks.named('flywheelTargetAbiSmokeTest')
+}
+
+tasks.register('flywheelTargetBytecodeSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelTargetBytecodeSmokeTest'
+}
+tasks.named('check') {
+    dependsOn tasks.named('flywheelTargetBytecodeSmokeTest')
 }
 
 tasks.register('flywheelPreLinkBindingApplierSmokeTest', JavaExec) {
