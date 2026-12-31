@@ -387,3 +387,13 @@ tasks.register('flywheelGlProgramHandleLeaseSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('flywheelGlProgramHandleLeaseSmokeTest')
 }
+
+tasks.register('flywheelPreLinkBindingRecorderSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelPreLinkBindingRecorderSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelPreLinkBindingRecorderSmokeTest')
+}
