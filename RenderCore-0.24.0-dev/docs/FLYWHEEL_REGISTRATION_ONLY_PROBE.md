@@ -20,7 +20,8 @@ The property defaults to false. Normal RenderCore launches do not load the Flywh
 
 - `SKIPPED_NOT_INSTALLED`: property enabled but Flywheel absent.
 - `REGISTERED`: unique ID registered before registry freeze.
-- `ALREADY_REGISTERED`: the ID already exists; no second registration is attempted.
+- `ALREADY_REGISTERED`: this class already registered the ID; no second registration is attempted.
+- `ID_CONFLICT`: another backend already owns the probe ID; no override is attempted.
 - `REGISTRY_FROZEN`: registration was too late; no mutation is attempted.
 - `FAILED`: classloading, ABI, or registration failure was caught at the optional integration boundary.
 
