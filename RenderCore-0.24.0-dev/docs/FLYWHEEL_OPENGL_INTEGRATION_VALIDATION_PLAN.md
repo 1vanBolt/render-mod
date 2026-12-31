@@ -32,6 +32,14 @@ Implementation workspace for automated and in-game validation of the first Flywh
 - Test resource reload, world unload, dimension change, shaderpack toggle/reload, and backend fallback before any performance comparison.
 - Treat MakeUp + DH + Create moving contraptions as a required compatibility target, not as a presumed pass.
 
+## Backend selection invariants
+
+- With shaderpacks inactive, RenderCore must not replace Flywheel's normal instancing or indirect compilation path.
+- With shaderpacks active, stock Flywheel GPU backend predicates are known to reject; RenderCore must still remain unsupported until every pass the delegated Engine can issue is covered.
+- Explicit `flywheel:off` remains respected; a RenderCore candidate must not win merely because Iris is loaded.
+- A failed Iris shader resolution or stale pipeline generation must reject the candidate and must never be cached as a successful program.
+- Unsupported program keys must produce a reasoned rejection, not a fallback to the ordinary block role.
+
 ## Acceptance criteria
 
 - No regression when RenderCore or Flywheel is absent.
