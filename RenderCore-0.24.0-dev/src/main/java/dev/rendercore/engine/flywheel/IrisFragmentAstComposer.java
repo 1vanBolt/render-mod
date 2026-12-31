@@ -1,6 +1,7 @@
 package dev.rendercore.engine.flywheel;
 
 import io.github.douira.glsl_transformer.ast.node.TranslationUnit;
+import io.github.douira.glsl_transformer.ast.node.external_declaration.ExternalDeclaration;
 import io.github.douira.glsl_transformer.ast.node.external_declaration.FunctionDefinition;
 import io.github.douira.glsl_transformer.ast.print.ASTPrinter;
 import io.github.douira.glsl_transformer.ast.print.PrintType;
@@ -34,20 +35,17 @@ public final class IrisFragmentAstComposer {
             ASTParser parser = new ASTParser();
             TranslationUnit tree = parser.parseTranslationUnit(RootSupplier.DEFAULT, preprocessedFragmentSource);
 
-            long mainDefinitions = tree.getRoot().identifierIndex.getStream("main")
-                    .map(identifier -> identifier.getBranchAncestor(
-                            FunctionDefinition.class, FunctionDefinition::getFunctionPrototype))
-                    .filter(Objects::nonNull)
+            long mainDefinitions = tree.getChildren().stream()
+                    .filter(FunctionDefinition.class::isInstance)
+                    .map(FunctionDefinition.class::cast)
+                    .filter(definition -> "main".equals(
+                            definition.getFunctionPrototype().getName().getName()))
                     .count();
             if (mainDefinitions != 1) {
                 return Result.rejected(Failure.EXPECTED_SINGLE_MAIN);
             }
 
-            long helperDefinitions = tree.getRoot().identifierIndex.getStream(HELPER_NAME)
-                    .map(identifier -> identifier.getBranchAncestor(
-                            FunctionDefinition.class, FunctionDefinition::getFunctionPrototype))
-                    .filter(Objects::nonNull)
-                    .count();
+            long helperDefinitions = countFunctionDefinitions(tree, HELPER_NAME);
             if (helperDefinitions != 0) {
                 return Result.rejected(Failure.HELPER_NAME_COLLISION);
             }
@@ -64,16 +62,8 @@ public final class IrisFragmentAstComposer {
             // Reparse the printed result. This catches malformed AST output before
             // the caller can mistake a successful mutation for valid GLSL.
             TranslationUnit reparsed = parser.parseTranslationUnit(RootSupplier.DEFAULT, transformed);
-            long reparsedMainDefinitions = reparsed.getRoot().identifierIndex.getStream("main")
-                    .map(identifier -> identifier.getBranchAncestor(
-                            FunctionDefinition.class, FunctionDefinition::getFunctionPrototype))
-                    .filter(Objects::nonNull)
-                    .count();
-            long reparsedHelperDefinitions = reparsed.getRoot().identifierIndex.getStream(HELPER_NAME)
-                    .map(identifier -> identifier.getBranchAncestor(
-                            FunctionDefinition.class, FunctionDefinition::getFunctionPrototype))
-                    .filter(Objects::nonNull)
-                    .count();
+            long reparsedMainDefinitions = countFunctionDefinitions(reparsed, "main");
+            long reparsedHelperDefinitions = countFunctionDefinitions(reparsed, HELPER_NAME);
             if (reparsedMainDefinitions != 1 || reparsedHelperDefinitions != 1) {
                 return Result.rejected(Failure.ROUND_TRIP_VALIDATION_FAILED);
             }
@@ -82,6 +72,15 @@ public final class IrisFragmentAstComposer {
         } catch (RuntimeException exception) {
             return Result.rejected(Failure.AST_PARSE_OR_TRANSFORM_FAILED);
         }
+    }
+
+    private static long countFunctionDefinitions(TranslationUnit tree, String functionName) {
+        return tree.getChildren().stream()
+                .filter(FunctionDefinition.class::isInstance)
+                .map(FunctionDefinition.class::cast)
+                .filter(definition -> functionName.equals(
+                        definition.getFunctionPrototype().getName().getName()))
+                .count();
     }
 
     public enum Failure {
