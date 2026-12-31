@@ -13,6 +13,25 @@ Implementation workspace for automated and in-game validation of the first Flywh
 - Backend fallback and explicit `flywheel:off` behavior.
 - OpenGL 3.3 shader compile/link, framebuffer state, blend/depth/write-mask restoration, sampler reservations, and resource lifetime.
 
+## Test tiers
+
+### Automated / source-level
+
+- Verify that the exact Flywheel `PipelineCompiler.create(...)` call site is the only harness replacement point.
+- Assert marker routing: `instancing` may select the Iris adapter; `indirect` must retain the original harness.
+- Exercise the reusable harness lifecycle: compile, `delete()`, compile again.
+- Exercise the key policy for DEFAULT, EMBEDDED, CRUMBLING, shadow, all non-OFF OIT, cutout, debug, null, and unknown values.
+- Keep fragment composition and backend capability fail-closed until a real shader program is returned and validated.
+- Run the full Gradle `check`, not only the isolated smoke-test task.
+
+### In-game / target modpack
+
+- Use the same fixed scene, camera path, render distance, simulation distance, shader settings, and DH settings for every comparison.
+- Capture OpenGL vendor/renderer/version, RenderCore and mod versions, shaderpack name/version, and active Flywheel backend.
+- Record average FPS, 1% low, frame-time p50/p95/p99/max, render-thread stall count/duration, and missing-visual count.
+- Test resource reload, world unload, dimension change, shaderpack toggle/reload, and backend fallback before any performance comparison.
+- Treat MakeUp + DH + Create moving contraptions as a required compatibility target, not as a presumed pass.
+
 ## Acceptance criteria
 
 - No regression when RenderCore or Flywheel is absent.
