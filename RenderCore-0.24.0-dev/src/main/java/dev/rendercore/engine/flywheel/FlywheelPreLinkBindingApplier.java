@@ -116,7 +116,6 @@ public final class FlywheelPreLinkBindingApplier {
             }
             return Result.accept(transformed);
         } catch (RuntimeException exception) {
-            exception.printStackTrace();
             return Result.reject(Failure.AST_TRANSFORM_FAILED);
         }
     }
@@ -175,22 +174,24 @@ public final class FlywheelPreLinkBindingApplier {
     }
 
     private static void addLocation(FullySpecifiedType type, int location, TranslationUnit tree, ASTParser parser) {
-        TypeQualifier existing = type.getTypeQualifier();
-        List<io.github.douira.glsl_transformer.ast.node.type.qualifier.TypeQualifierPart> parts =
-                new ArrayList<>();
-        if (existing != null) {
-            existing.getParts().forEach(part -> parts.add(part.cloneInto(tree.getRoot())));
-        }
         TranslationUnit qualifierTree = parser.parseTranslationUnit(RootSupplier.DEFAULT,
-                "#version 330\nlayout(location = " + location + ") in vec4 _rendercore_location_probe;");
+                "#version 330\\nlayout(location = " + location + ") in vec4 _rendercore_location_probe;");
         var qualifierDeclaration = (DeclarationExternalDeclaration) qualifierTree.getChildren().stream()
                 .filter(DeclarationExternalDeclaration.class::isInstance).findFirst().orElseThrow();
         var probeType = ((TypeAndInitDeclaration) qualifierDeclaration.getDeclaration()).getType();
-        var layout = probeType.getTypeQualifier().getParts().stream()
+        TypeQualifier probeQualifier = probeType.getTypeQualifier();
+        if (probeQualifier == null) throw new IllegalStateException("probe layout qualifier missing");
+
+        TypeQualifier existing = type.getTypeQualifier();
+        if (existing == null) {
+            type.setTypeQualifier(probeQualifier.cloneInto(tree.getRoot()));
+            return;
+        }
+
+        LayoutQualifier layout = probeQualifier.getParts().stream()
                 .filter(LayoutQualifier.class::isInstance).map(LayoutQualifier.class::cast)
                 .findFirst().orElseThrow();
-        parts.add(layout.cloneInto(tree.getRoot()));
-        type.setTypeQualifier(new TypeQualifier(parts.stream()));
+        existing.getParts().add(layout.cloneInto(tree.getRoot()));
     }
 
     private static String restoreDirectives(String original, String transformed) {
