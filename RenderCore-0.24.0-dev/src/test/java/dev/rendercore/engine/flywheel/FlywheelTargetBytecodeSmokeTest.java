@@ -1,12 +1,16 @@
 package dev.rendercore.engine.flywheel;
 
+import dev.engine_room.flywheel.backend.compile.core.CompilationHarness;
 import dev.engine_room.flywheel.backend.compile.core.ProgramLinker;
+import dev.engine_room.flywheel.backend.gl.GlObject;
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Handle;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
 
@@ -25,6 +29,7 @@ public final class FlywheelTargetBytecodeSmokeTest {
         verifiesStitcherPassesItsPreLinkCallback();
         verifiesPreLinkRunsBeforeNativeLink();
         verifiesBindingMethodsReachOpenGl();
+        verifiesCachedProgramDeletionOwnership();
         System.out.println("FlywheelTargetBytecodeSmokeTest: PASS");
     }
 
@@ -76,6 +81,35 @@ public final class FlywheelTargetBytecodeSmokeTest {
                 "target GlProgram.bindAttribLocation delegates to OpenGL");
         require(callIndex(output, "org/lwjgl/opengl/GL30", "glBindFragDataLocation") >= 0,
                 "target GlProgram.bindFragDataLocation delegates to OpenGL");
+    }
+
+    private static void verifiesCachedProgramDeletionOwnership() throws IOException {
+        MethodNode harnessDelete = method(read(CompilationHarness.class), "delete");
+        boolean deletesCachedPrograms = false;
+        for (AbstractInsnNode instruction : harnessDelete.instructions) {
+            if (!(instruction instanceof InvokeDynamicInsnNode dynamic)) continue;
+            for (Object argument : dynamic.bsmArgs) {
+                if (argument instanceof Handle handle
+                        && handle.getOwner().equals("dev/engine_room/flywheel/backend/gl/GlObject")
+                        && handle.getName().equals("delete")) {
+                    deletesCachedPrograms = true;
+                }
+            }
+        }
+        require(deletesCachedPrograms,
+                "target CompilationHarness.delete iterates cached programs through GlObject.delete");
+
+        MethodNode objectDelete = method(read(GlObject.class), "delete");
+        int nativeDeleteDispatch = callIndex(objectDelete,
+                "dev/engine_room/flywheel/backend/gl/GlObject", "deleteInternal");
+        int invalidate = callIndex(objectDelete,
+                "dev/engine_room/flywheel/backend/gl/GlObject", "invalidateHandle");
+        require(nativeDeleteDispatch >= 0 && invalidate > nativeDeleteDispatch,
+                "target GlObject.delete releases the native object before invalidating its handle");
+
+        MethodNode programDelete = method(read(GlProgram.class), "deleteInternal");
+        require(callIndex(programDelete, "org/lwjgl/opengl/GL20", "glDeleteProgram") >= 0,
+                "target GlProgram.deleteInternal delegates to OpenGL program deletion");
     }
 
     private static ClassNode read(Class<?> type) throws IOException {
