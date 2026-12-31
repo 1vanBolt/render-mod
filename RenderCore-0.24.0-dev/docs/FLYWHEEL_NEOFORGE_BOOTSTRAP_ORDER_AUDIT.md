@@ -221,3 +221,14 @@ Use priority 499 as a provisional coexistence value, not as a guaranteed final c
 
 ### NeoForge
 - [NeoForge mod metadata and optional dependency ordering](https://docs.neoforged.net/docs/1.20.6/gettingstarted/modfiles/)
+
+
+## 9. NeoForge construction ordering confirmation
+
+The NeoForge/FancyModLoader construction path was inspected in `ModLoader.dispatchParallelTask(...)`. Mod construction work is dispatched through a parallel executor, but each mod's construction future is created with `CompletableFuture.allOf(depFutures)`, where `depFutures` are collected from the loader's resolved dependency graph. A mod's constructor task therefore waits for all dependency constructor tasks to complete.
+
+This confirms why the optional `flywheel` dependency with `ordering="AFTER"` is meaningful even though mod constructors are otherwise dispatched in parallel: when Flywheel is present and the ordering edge is in the resolved graph, RenderCore's constructor is held until Flywheel's constructor has completed. Flywheel's constructor calls `FlwImpl.init()`, which initializes its built-in backends before RenderCore performs its registration.
+
+This is source-level confirmation of the loader's dependency-future mechanism, not a launch test on NeoForge 21.1.265. The exact target runtime still needs a dev launch to verify the final resolved mod graph, nested/embedded mod metadata, and the actual version string. The relevant loader implementation can be reviewed in [FancyModLoader ModLoader.java](https://github.com/neoforged/FancyModLoader/blob/2d4fafb50dbf338c467cb802c60260ade5c027ab/loader/src/main/java/net/neoforged/fml/ModLoader.java).
+
+**Updated conclusion:** the proposed optional `AFTER` dependency is not merely conventional metadata; the loader's construction scheduler enforces it through dependency futures. This removes the previously noted uncertainty about constructor ordering at source level, while retaining the required target-runtime verification.
