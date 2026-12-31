@@ -42,6 +42,25 @@ public final class IrisFragmentAstComposerSmokeTest {
                         && composed.source().contains("texCoord"),
                 "original fragment body and sampler references must be retained");
 
+        String directives = """
+                #version 330
+                #extension GL_ARB_shading_language_420pack : enable
+                #define RC_AST_SCALE 0.75
+                out vec4 fragColor;
+                void main() {
+                    fragColor = vec4(RC_AST_SCALE);
+                }
+                """;
+        var directiveResult = IrisFragmentAstComposer.injectProbe(directives);
+        require(directiveResult.accepted(),
+                "preprocessor directive fixture should survive AST round trip: " + directiveResult.failure());
+        require(directiveResult.source().contains("#extension GL_ARB_shading_language_420pack : enable"),
+                "extension directive must survive AST printing");
+        require(directiveResult.source().contains("#define RC_AST_SCALE 0.75"),
+                "macro definition must survive AST printing");
+        require(directiveResult.source().contains("RC_AST_SCALE"),
+                "macro use in original main body must survive AST printing");
+
         String duplicateMain = """
                 #version 330
                 out vec4 fragColor;
