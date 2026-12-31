@@ -4,7 +4,6 @@ import static dev.rendercore.engine.flywheel.FlywheelInstancingKeySnapshotPolicy
 import static dev.rendercore.engine.flywheel.FlywheelInstancingKeySnapshotPolicy.Rejection.*;
 import static dev.rendercore.engine.flywheel.FlywheelInstancingKeySnapshotPolicy.Role.*;
 
-import dev.engine_room.flywheel.backend.compile.PipelineCompiler.OitMode;
 
 /** Table-driven checks for the dependency-free Flywheel instancing key policy. */
 public final class FlywheelInstancingKeyPolicySmokeTest {
@@ -38,11 +37,9 @@ public final class FlywheelInstancingKeyPolicySmokeTest {
                 true, "OFF", false, false), CUTOUT_UNSUPPORTED, BLOCK);
         expect(snapshot(true, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
                 false, "OFF", false, true), DEBUG_VARIANT_UNSUPPORTED, BLOCK);
-        for (OitMode mode : OitMode.values()) {
-            if (mode != OitMode.OFF) {
-                expect(snapshot(true, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
-                        false, mode.name(), false, false), OIT_UNSUPPORTED, BLOCK);
-            }
+        for (String mode : new String[]{"DEPTH_RANGE", "GENERATE_COEFFICIENTS", "EVALUATE"}) {
+            expect(snapshot(true, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
+                    false, mode, false, false), OIT_UNSUPPORTED, BLOCK);
         }
         expect(snapshot(true, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
                 true, "OFF", false, false, true), SHADOW_PASS_UNSUPPORTED, BLOCK);
