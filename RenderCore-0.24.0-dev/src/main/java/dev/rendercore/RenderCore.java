@@ -40,6 +40,8 @@ public final class RenderCore {
         logProviders("Shadow scheduler", catalog.shadowSchedulers().all());
         logProviders("Sharpening", catalog.sharpeners().all());
 
+        runFlywheelRegistrationProbeIfRequested();
+
         NeoForge.EVENT_BUS.addListener(RenderCoreClientEvents::onFramePre);
         NeoForge.EVENT_BUS.addListener(RenderCoreClientEvents::onGuiPost);
         NeoForge.EVENT_BUS.addListener(RenderCoreClientEvents::onRenderLevelStage);
@@ -49,6 +51,26 @@ public final class RenderCore {
                 + " | backend=" + System.getProperty("rendercore.native.backend", "OPENGL")
                 + " | detail=" + System.getProperty("rendercore.native.detail", "not available")
                 + ". Native backend activation is opt-in and only prepares the LWJGL OpenGL library override; native execution is not yet validated. Existing OpenGL scaling, GUI/HUD and vanilla input paths remain unchanged.");
+    }
+
+    private static void runFlywheelRegistrationProbeIfRequested() {
+        if (!Boolean.getBoolean("rendercore.flywheel.registrationProbe")) {
+            return;
+        }
+        if (!ExternalModDiscovery.detect(List.of("flywheel")).contains("flywheel")) {
+            RenderCoreLog.info("Flywheel registration probe | outcome=SKIPPED_NOT_INSTALLED");
+            return;
+        }
+        try {
+            String outcome = dev.rendercore.engine.flywheel.FlywheelBackendRegistrationProbe.register();
+            RenderCoreLog.info("Flywheel registration probe | outcome=" + outcome
+                    + " | backend=rendercore:registration_probe"
+                    + " | supported=false"
+                    + " | engineFactory=guarded");
+        } catch (LinkageError | RuntimeException failure) {
+            // The probe is opt-in and must never prevent the regular OpenGL client from starting.
+            RenderCoreLog.error("Flywheel registration probe failed; optional integration remains disabled.", failure);
+        }
     }
 
     public static RenderCoreProviderCatalog providers() {
