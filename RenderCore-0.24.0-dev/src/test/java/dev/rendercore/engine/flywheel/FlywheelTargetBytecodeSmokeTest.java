@@ -63,7 +63,7 @@ public final class FlywheelTargetBytecodeSmokeTest {
                             .filter(candidate -> candidate.name.equals(handle.getName())
                                     && candidate.desc.equals(handle.getDesc()))
                             .findFirst().orElse(null);
-                    if (target != null && fieldIndex(target, fieldName) >= 0) return index;
+                    if (target != null && fieldIndex(target, owner.name, fieldName) >= 0) return index;
                 }
             }
             index++;
@@ -71,10 +71,11 @@ public final class FlywheelTargetBytecodeSmokeTest {
         return -1;
     }
 
-    private static int fieldIndex(MethodNode method, String name) {
+    private static int fieldIndex(MethodNode method, String owner, String name) {
         int index = 0;
         for (AbstractInsnNode instruction : method.instructions) {
-            if (instruction instanceof FieldInsnNode field && field.name.equals(name)) return index;
+            if (instruction instanceof FieldInsnNode field
+                    && field.owner.equals(owner) && field.name.equals(name)) return index;
             index++;
         }
         return -1;
