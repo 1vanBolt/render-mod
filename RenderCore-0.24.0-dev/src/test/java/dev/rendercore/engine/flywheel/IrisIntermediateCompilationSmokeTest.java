@@ -128,6 +128,15 @@ public final class IrisIntermediateCompilationSmokeTest {
         require(fallbackCalls.get() == 1,
                 "unsupported Iris program must invoke the original Flywheel compiler");
         harness.delete();
+
+        // Flywheel's PipelineCompiler.deleteAll() is a reusable cache clear.
+        // The Iris wrapper and its stock fallback must both remain usable after it.
+        GlProgram afterCacheClear = harness.get("unsupported-after-cache-clear");
+        require(afterCacheClear == IrisUnavailableGlProgram.INSTANCE,
+                "stock fallback must remain available after the wrapper cache is cleared");
+        require(fallbackCalls.get() == 2,
+                "a post-clear unsupported key must be compiled by the stock fallback again");
+        harness.delete();
     }
 
 
