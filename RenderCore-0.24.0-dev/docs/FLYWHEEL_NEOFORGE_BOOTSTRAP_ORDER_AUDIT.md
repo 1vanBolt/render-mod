@@ -110,7 +110,7 @@ Flywheel 1.0.7-48 built-in priorities:
 - `flywheel:instancing`: 500.
 - `flywheel:off`: 0.
 
-Colorwheel's inspected 1.21.1/dev backend source uses the same priority scheme:
+Colorwheel's inspected 1.21.1/dev source snapshot (tree commit `268455efe76666bb67300200d07a5ba02f680844`; not a byte-for-byte audit of the published 1.3.3 JAR) uses the same priority scheme:
 - `colorwheel:indirect`: 1000 on non-Intel; 1 on Intel.
 - `colorwheel:instancing`: 500.
 
@@ -227,7 +227,7 @@ Use priority 499 as a provisional coexistence value, not as a guaranteed final c
 - [VisualizationManagerImpl lifecycle](https://github.com/Engine-Room/Flywheel/blob/dbc2c6318e7626298946e8d75734350a2cd99044/common/src/main/java/dev/engine_room/flywheel/impl/visualization/VisualizationManagerImpl.java)
 
 ### Colorwheel
-- [ClrwlBackend source](https://github.com/djefrey/Colorwheel/blob/1.21.1/dev/common/src/main/java/dev/djefrey/colorwheel/ClrwlBackend.java)
+- [ClrwlBackend source](https://github.com/djefrey/Colorwheel/blob/268455efe76666bb67300200d07a5ba02f680844/common/src/main/java/dev/djefrey/colorwheel/ClrwlBackend.java)
 - [Project and shaderpack compatibility notes](https://github.com/djefrey/Colorwheel)
 - [NeoForge 1.21.1 release 1.3.3](https://www.curseforge.com/minecraft/mc-mods/colorwheel/files/10058304)
 
