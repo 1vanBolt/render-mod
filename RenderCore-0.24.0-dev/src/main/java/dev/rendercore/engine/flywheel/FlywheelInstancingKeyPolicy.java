@@ -31,6 +31,10 @@ public final class FlywheelInstancingKeyPolicy {
             return Decision.reject(null, null, Rejection.NULL_KEY);
         }
 
+        if (key.instanceType() == null) {
+            return Decision.reject(key, null, Rejection.MISSING_INSTANCE_TYPE);
+        }
+
         FlywheelProgramRole role = roleFor(key.contextShader());
         if (role == null) {
             return Decision.reject(key, null, Rejection.UNKNOWN_CONTEXT);
@@ -45,7 +49,8 @@ public final class FlywheelInstancingKeyPolicy {
                 case BLOCK -> throw new AssertionError();
             });
         }
-        if (key.materialShaders() == null) {
+        if (key.materialShaders() == null || key.materialShaders().vertexSource() == null
+                || key.materialShaders().fragmentSource() == null) {
             return Decision.reject(key, role, Rejection.MISSING_MATERIAL_SHADERS);
         }
         if (!DEFAULT_VERTEX.equals(key.materialShaders().vertexSource().toString())
@@ -53,6 +58,9 @@ public final class FlywheelInstancingKeyPolicy {
             return Decision.reject(key, role, Rejection.NON_DEFAULT_MATERIAL_SHADERS);
         }
         if (key.light() == null) {
+            return Decision.reject(key, role, Rejection.MISSING_LIGHT_SHADER);
+        }
+        if (key.light().source() == null) {
             return Decision.reject(key, role, Rejection.MISSING_LIGHT_SHADER);
         }
         if (!DEFAULT_LIGHT.equals(key.light().source().toString())) {
@@ -111,6 +119,7 @@ public final class FlywheelInstancingKeyPolicy {
         NONE,
         NULL_KEY,
         UNKNOWN_CONTEXT,
+        MISSING_INSTANCE_TYPE,
         MISSING_MATERIAL_SHADERS,
         NON_DEFAULT_MATERIAL_SHADERS,
         MISSING_LIGHT_SHADER,
