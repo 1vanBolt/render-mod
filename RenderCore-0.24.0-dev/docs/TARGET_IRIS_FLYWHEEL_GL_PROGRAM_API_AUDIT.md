@@ -86,3 +86,13 @@ The existing RenderCore fragment gate must remain fail-closed. No backend suppor
 - No source code was compiled against the exact runtime dependencies in this audit.
 - No OpenGL driver compile/link, Iris/MakeUp/DH/Create, FPS, or in-game test is claimed.
 - Documentation only; no runtime behavior or capability gate changes.
+
+## Relationship to the current RenderCore linker
+
+The current `IrisIntermediateProgramLinker` deliberately routes Flywheel stage sources into `IrisIntermediateShaderInstanceFactory`. That factory creates an Iris `ShaderInstance` through the pipeline's `ShaderCreator` path and returns an `IrisShaderInstanceGlProgram` adapter. Its `link(...)` override does not invoke Flywheel's `preLink` callback because the Iris shader has already been linked by the time the adapter receives it.
+
+That behavior is correct for the current Iris-owned ShaderInstance experiment, but it is not the linker to evolve into a Flywheel-owned GL program by simply adding Iris runtime builders. The two paths have different link ownership and pre-link contracts.
+
+Keep the existing intermediate ShaderInstance path separate and fail-closed. A future Flywheel-owned path should have its own linker/factory and its own program type. It can use the stock Flywheel `ProgramLinker` to preserve pre-link behavior, then wrap the returned raw handle in an Iris-aware `GlProgram` subclass as described above. Its post-link initializer must receive the exact active pipeline and pass-specific flipped-target supplier; it must not reuse stale pipeline state from a prior reload.
+
+The first useful implementation milestone is not backend registration. It is an isolated source-level program wrapper with deterministic post-link setup, bind/unbind, and single-owner deletion tests, followed by a composed GLSL fixture that exercises the real Flywheel fragment ABI. Only after those pass should the instancing Engine/DrawManager path be connected.
