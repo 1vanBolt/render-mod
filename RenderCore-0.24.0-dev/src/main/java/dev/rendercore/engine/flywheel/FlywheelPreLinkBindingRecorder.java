@@ -14,9 +14,12 @@ import java.util.function.Consumer;
  * Captures Flywheel's pre-link attribute/output bindings without issuing GL calls.
  *
  * <p>The callback is executed against a recording GlProgram that overrides the
- * binding methods used by Flywheel's PipelineCompiler. Any other operation that
- * could touch GL fails closed. This records the contract; it does not apply the
- * bindings to an Iris ShaderInstance or prove that Iris uses equivalent locations.</p>
+ * GL-touching instance methods on GlProgram. Unsupported instance operations fail
+ * closed. This is not a sandbox for arbitrary callback code: direct static LWJGL
+ * calls or other external side effects cannot be intercepted. Its safety therefore
+ * depends on the trusted target callback using only the recorded GlProgram binding
+ * methods. This records the contract; it does not apply bindings to an Iris
+ * ShaderInstance or prove that Iris uses equivalent locations.</p>
  */
 public final class FlywheelPreLinkBindingRecorder {
     private FlywheelPreLinkBindingRecorder() {
