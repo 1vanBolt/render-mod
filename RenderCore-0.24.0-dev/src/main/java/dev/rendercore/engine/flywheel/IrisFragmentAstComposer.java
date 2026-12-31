@@ -1,0 +1,119 @@
+package dev.rendercore.engine.flywheel;
+
+import io.github.douira.glsl_transformer.ast.node.TranslationUnit;
+import io.github.douira.glsl_transformer.ast.node.external_declaration.FunctionDefinition;
+import io.github.douira.glsl_transformer.ast.print.ASTPrinter;
+import io.github.douira.glsl_transformer.ast.print.PrintType;
+import io.github.douira.glsl_transformer.ast.query.RootSupplier;
+import io.github.douira.glsl_transformer.ast.transform.ASTInjectionPoint;
+import io.github.douira.glsl_transformer.ast.transform.ASTParser;
+
+import java.util.Objects;
+
+/**
+ * AST-only prototype for inserting a RenderCore-owned helper phase into a
+ * preprocessed Iris fragment translation unit.
+ *
+ * <p>This deliberately does not translate Flywheel material semantics. It proves
+ * that a helper declaration and invocation can be inserted structurally while
+ * retaining the shaderpack's one main function and output declarations. It is
+ * not connected to the live shader factory or fragment capability gate.</p>
+ */
+public final class IrisFragmentAstComposer {
+    static final String HELPER_NAME = "_rendercore_flywheel_fragment_hook";
+
+    private IrisFragmentAstComposer() {
+    }
+
+    public static Result injectProbe(String preprocessedFragmentSource) {
+        if (preprocessedFragmentSource == null || preprocessedFragmentSource.isBlank()) {
+            return Result.rejected(Failure.MISSING_FRAGMENT_SOURCE);
+        }
+
+        try {
+            ASTParser parser = new ASTParser();
+            TranslationUnit tree = parser.parseTranslationUnit(RootSupplier.DEFAULT, preprocessedFragmentSource);
+
+            long mainDefinitions = tree.getRoot().identifierIndex.getStream("main")
+                    .map(identifier -> identifier.getBranchAncestor(
+                            FunctionDefinition.class, FunctionDefinition::getFunctionPrototype))
+                    .filter(Objects::nonNull)
+                    .count();
+            if (mainDefinitions != 1) {
+                return Result.rejected(Failure.EXPECTED_SINGLE_MAIN);
+            }
+
+            long helperDefinitions = tree.getRoot().identifierIndex.getStream(HELPER_NAME)
+                    .map(identifier -> identifier.getBranchAncestor(
+                            FunctionDefinition.class, FunctionDefinition::getFunctionPrototype))
+                    .filter(Objects::nonNull)
+                    .count();
+            if (helperDefinitions != 0) {
+                return Result.rejected(Failure.HELPER_NAME_COLLISION);
+            }
+
+            tree.parseAndInjectNode(parser, ASTInjectionPoint.BEFORE_FUNCTIONS,
+                    "void " + HELPER_NAME + "() {}");
+            tree.prependMainFunctionBody(parser, HELPER_NAME + "();");
+
+            String transformed = ASTPrinter.print(PrintType.SIMPLE, tree);
+            if (transformed == null || transformed.isBlank()) {
+                return Result.rejected(Failure.EMPTY_TRANSFORM_OUTPUT);
+            }
+
+            // Reparse the printed result. This catches malformed AST output before
+            // the caller can mistake a successful mutation for valid GLSL.
+            TranslationUnit reparsed = parser.parseTranslationUnit(RootSupplier.DEFAULT, transformed);
+            long reparsedMainDefinitions = reparsed.getRoot().identifierIndex.getStream("main")
+                    .map(identifier -> identifier.getBranchAncestor(
+                            FunctionDefinition.class, FunctionDefinition::getFunctionPrototype))
+                    .filter(Objects::nonNull)
+                    .count();
+            long reparsedHelperDefinitions = reparsed.getRoot().identifierIndex.getStream(HELPER_NAME)
+                    .map(identifier -> identifier.getBranchAncestor(
+                            FunctionDefinition.class, FunctionDefinition::getFunctionPrototype))
+                    .filter(Objects::nonNull)
+                    .count();
+            if (reparsedMainDefinitions != 1 || reparsedHelperDefinitions != 1) {
+                return Result.rejected(Failure.ROUND_TRIP_VALIDATION_FAILED);
+            }
+
+            return Result.accepted(transformed);
+        } catch (RuntimeException exception) {
+            return Result.rejected(Failure.AST_PARSE_OR_TRANSFORM_FAILED);
+        }
+    }
+
+    public enum Failure {
+        NONE,
+        MISSING_FRAGMENT_SOURCE,
+        EXPECTED_SINGLE_MAIN,
+        HELPER_NAME_COLLISION,
+        EMPTY_TRANSFORM_OUTPUT,
+        ROUND_TRIP_VALIDATION_FAILED,
+        AST_PARSE_OR_TRANSFORM_FAILED
+    }
+
+    public record Result(boolean accepted, Failure failure, String source) {
+        public Result {
+            Objects.requireNonNull(failure, "failure");
+            if (accepted != (failure == Failure.NONE)) {
+                throw new IllegalArgumentException("accepted state must match AST composer failure");
+            }
+            if (accepted && (source == null || source.isBlank())) {
+                throw new IllegalArgumentException("accepted AST composition requires source");
+            }
+            if (!accepted && source != null) {
+                throw new IllegalArgumentException("rejected AST composition must not expose source");
+            }
+        }
+
+        static Result accepted(String source) {
+            return new Result(true, Failure.NONE, source);
+        }
+
+        static Result rejected(Failure failure) {
+            return new Result(false, failure, null);
+        }
+    }
+}
