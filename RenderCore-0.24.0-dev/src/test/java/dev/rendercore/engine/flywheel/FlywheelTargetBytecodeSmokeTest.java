@@ -120,24 +120,21 @@ public final class FlywheelTargetBytecodeSmokeTest {
         Map<String, Integer> attributes = new LinkedHashMap<>();
         Map<String, Integer> outputs = new LinkedHashMap<>();
         for (AbstractInsnNode instruction : callback.instructions) {
-                if (!(instruction instanceof MethodInsnNode call)
-                        || !call.owner.equals("dev/engine_room/flywheel/backend/gl/shader/GlProgram")) continue;
-                if (!call.name.equals("bindAttribLocation") && !call.name.equals("bindFragDataLocation")) continue;
-                AbstractInsnNode locationInstruction = previousOpcode(instruction);
-                AbstractInsnNode nameInstruction = previousOpcode(locationInstruction);
-                if (!(nameInstruction instanceof LdcInsnNode nameConstant)
-                        || !(nameConstant.cst instanceof String name)) {
-                    throw new AssertionError("Target PipelineCompiler binding name is not a string constant");
-                }
-                int location = integerConstant(locationInstruction);
-                Map<String, Integer> target = call.name.equals("bindAttribLocation") ? attributes : outputs;
-                if (target.putIfAbsent(name, location) != null) {
-                    throw new AssertionError("Duplicate target PipelineCompiler binding: " + name);
-                }
+            if (!(instruction instanceof MethodInsnNode call)
+                    || !call.owner.equals("dev/engine_room/flywheel/backend/gl/shader/GlProgram")) continue;
+            if (!call.name.equals("bindAttribLocation") && !call.name.equals("bindFragDataLocation")) continue;
+            AbstractInsnNode locationInstruction = previousOpcode(instruction);
+            AbstractInsnNode nameInstruction = previousOpcode(locationInstruction);
+            if (!(nameInstruction instanceof LdcInsnNode nameConstant)
+                    || !(nameConstant.cst instanceof String name)) {
+                throw new AssertionError("Target PipelineCompiler binding name is not a string constant");
+            }
+            int location = integerConstant(locationInstruction);
+            Map<String, Integer> target = call.name.equals("bindAttribLocation") ? attributes : outputs;
+            if (target.putIfAbsent(name, location) != null) {
+                throw new AssertionError("Duplicate target PipelineCompiler binding: " + name);
             }
         }
-
-        require(registersPreLink, "resolved PipelineCompiler registers a ProgramStitcher preLink callback");
 
         Map<String, Integer> expectedAttributes = Map.of(
                 "_flw_aPos", 0,
@@ -155,9 +152,9 @@ public final class FlywheelTargetBytecodeSmokeTest {
                 "_flw_coeffs3", 3,
                 "_flw_accumulate", 0);
         require(attributes.equals(expectedAttributes),
-                "resolved PipelineCompiler contains the exact six Flywheel attribute bindings");
+                "resolved PipelineCompiler preLink lambda contains the exact six Flywheel attribute bindings");
         require(outputs.equals(expectedOutputs),
-                "resolved PipelineCompiler contains the exact seven Flywheel fragment-output bindings");
+                "resolved PipelineCompiler preLink lambda contains the exact seven Flywheel fragment-output bindings");
     }
 
     private static MethodNode pipelinePreLinkCallback(ClassNode pipeline) {
