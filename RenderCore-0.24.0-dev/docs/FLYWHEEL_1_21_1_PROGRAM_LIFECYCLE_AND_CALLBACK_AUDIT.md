@@ -96,6 +96,8 @@ The current Flywheel instancing `Pipeline.onLink` assigns `_flw_instances` to un
 
 For the currently published MakeUp Ultra Fast source snapshot checked during this audit (repository commit `fc8c63da1eed8d490ad61f8b9fb07ad7a2844c74`, version 9.6c), the `gbuffers_terrain.fsh` includes `common/solid_blocks_fragment.glsl`. That terrain fragment unconditionally declares and uses `gaux4` for fog; its `shadowtex0/1` and `shadowcolor0` declarations are behind `SHADOW_CASTING`, which is not defined by the terrain entry point. The `noisetex` sampler is used by other stages, not this terrain fragment. Iris' world sampler builder starts at unit 3, and the active `gaux4` alias is expected to consume unit 3; that particular MakeUp terrain source therefore does not, by itself, demonstrate a T4–T6 collision. The actual resolved shader's active-uniform set still needs runtime confirmation. Do not claim that MakeUp 9.6c is already broken by this collision.
 
+RenderCore's current `IrisFlywheelDrawSubmission.submit` ordering makes the consequence concrete: it calls `program.bind()` first (which calls Iris `ShaderInstance.apply()` and `ProgramSamplers.update()`), then invokes `instanceSamplerSetup`, then draws. Thus, if an Iris sampler has been allocated to T4/T5/T6, the later Flywheel texture bind overwrites that unit and the shaderpack fragment can sample the wrong texture. The inverse order would instead break Flywheel's vertex sampling. A shared/reserved unit namespace is required; draw ordering alone cannot solve it.
+
 This is not fixed by setting Flywheel sampler uniforms once in `postLink`. Uniform values and texture-unit texture bindings are separate state, and Iris re-applies its own texture bindings later.
 
 Candidate integration strategies:
