@@ -6,6 +6,7 @@ Implementation workspace for key-aware mapping between Flywheel's `PipelineProgr
 
 - Resolve the role at the `CompilationHarness.get(K key)` / factory-provider boundary, where the complete key is still available.
 - Distinguish default, embedded-light, crumbling, shadow, OIT, cutout, and debug variants without guessing from incomplete shader text.
+- Restrict instance shader templates to the audited built-in `transformed.vert`, `posed.vert`, and `oriented.vert` paths; custom mod-provided instance templates must use stock Flywheel fallback until separately audited.
 - Implement an immutable, Minecraft-independent snapshot classifier and a thin adapter from Flywheel's complete `PipelineProgramKey`.
 - Define explicit support tiers and fail-closed behavior for unsupported combinations.
 - Keep Iris pipeline/program references reload-safe and dimension-aware; do not retain stale pipeline objects across resource reload or dimension changes.
