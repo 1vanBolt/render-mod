@@ -56,6 +56,8 @@ dependencies {
     testImplementation 'it.unimi.dsi:fastutil:8.5.12'
     // Minecraft 1.21.1's Flywheel GL classes initialize Mojang LogUtils in standalone tests.
     testImplementation 'com.mojang:logging:1.2.7'
+    // Flywheel GL program signatures expose JOML types during reflective ABI inspection.
+    testImplementation 'org.joml:joml:1.10.5'
 
     // Iris 1.8.14 bundles glsl-transformer 3.0.0-pre3; compile against that exact AST API.
     // Tests include it directly so the transformer can be exercised without launching Minecraft.
