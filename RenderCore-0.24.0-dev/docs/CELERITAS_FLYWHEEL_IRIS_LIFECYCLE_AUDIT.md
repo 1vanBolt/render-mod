@@ -72,3 +72,13 @@ RenderCore's existing active-uniform inspection is more selective: reserve the i
 - Celeritas' Flywheel version differs from RenderCore's target.
 - No exact target Iris/Flywheel binary inspection, OpenGL compile/link, MakeUp, Distant Horizons, Create, FPS, or in-game validation is claimed.
 - This document changes no runtime behavior and activates no renderer.
+
+## Backend registration, extra render passes, and failure recovery
+
+Celeritas registers separate instancing and indirect backends with explicit priorities and capability predicates. Those predicates check the required GL feature support and whether the active shaderpack exposes compatible Flywheel program metadata. The compatibility check also rejects a shaderpack previously marked failed until the pack is reloaded; fallback mode is separately controlled by Iris configuration. This is a useful fail-closed pattern: compatibility is tied to the active pack, not merely to Iris being loaded.
+
+The custom engine captures the active shaderpack and dimension when created, builds its program set and draw manager, and owns Flywheel light/environment storage. Its frame plan combines draw-manager and light-storage preparation and uses a frame flag so the shared preparation runs once even though the engine can render in several passes.
+
+Flywheel's normal engine dispatch does not by itself cover every Iris pass. Celeritas subscribes to Iris shader render-pass events and dispatches additional translucent and shadow contexts through Flywheel's render dispatcher after entities. During rendering, the engine distinguishes shadow-solid, shadow-translucent, ordinary solid, and translucent contexts, and wraps GL work in a state-restoration guard. Exceptions trigger backend fallback; a pack that fails can be disabled for the current shaderpack instance so repeated renderer reloads do not loop through the same failure.
+
+These are not optional polish details for a future RenderCore backend. Pass dispatch, frame-plan synchronization, GL state restoration, and pack-scoped failure recovery belong in the compatibility design alongside shader composition.
