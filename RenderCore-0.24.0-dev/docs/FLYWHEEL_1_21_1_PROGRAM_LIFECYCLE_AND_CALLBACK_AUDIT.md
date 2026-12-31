@@ -2,7 +2,7 @@
 
 ## Evidence boundary
 
-RenderCore targets `dev.engine-room.flywheel:flywheel-neoforge-1.21.1:1.0.7-48`. The source cross-check below was read from the upstream `1.21.1/dev` branch. The branch source confirms the architectural contract, but this note does not claim that every line was independently verified against the published 1.0.7-48 jar bytecode. Before enabling runtime integration, compare the exact resolved jar's class members and method bodies.
+RenderCore targets `dev.engine-room.flywheel:flywheel-neoforge-1.21.1:1.0.7-48`. The source cross-check below was read from the upstream Flywheel 1.21.1 release-line source revision `dbc2c6318e7626298948e6d75734350a2cd99044`. The new `FlywheelTargetBytecodeSmokeTest` additionally inspects the class bytes loaded from the resolved test-runtime dependency. It verifies the narrow pre-link and program-deletion call chains listed below; it does not prove artifact provenance or every method in the source audit.
 
 Upstream files inspected:
 - `common/src/backend/java/dev/engine_room/flywheel/backend/compile/core/ProgramLinker.java`
@@ -45,9 +45,11 @@ It also binds the Flywheel fragment outputs before link:
 - `_flw_coeffs3` -> 3
 - `_flw_accumulate` -> 0
 
-`IrisIntermediateProgramLinker.link` currently ignores its `Consumer<GlProgram> preLink` argument. Calling it after the Iris `ShaderInstance` has already been created would be too late. This is a real compatibility gap unless Iris' supplied `IrisVertexFormats.TERRAIN` and shaderpack program path independently guarantee the same locations for every Flywheel input/output used by the composed program.
+`IrisIntermediateProgramLinker.link` currently ignores its `Consumer<GlProgram> preLink` argument. Calling it after the Iris `ShaderInstance` has already been created would be too late. This is a real compatibility gap for the six Flywheel vertex inputs unless the composed Iris vertex program and its `IrisVertexFormats.TERRAIN` path independently guarantee the same locations. The seven Flywheel fragment outputs are not part of the current composed Iris program: `IrisProgramSourceAdapter` retains Iris' original fragment source and directives. Do not treat Flywheel's output bindings as an Iris fragment-output requirement in this architecture.
 
 A new isolated `FlywheelPreLinkBindingRecorder` prototype now executes the callback against a `GlProgram` recorder that captures attribute/output bindings without native GL calls and rejects unsupported operations. Its smoke test covers all six attributes, all seven fragment outputs, conflict rejection, and fail-closed behavior. This is only a contract-capture step: it does not yet apply the recorded locations to Iris GLSL and is not wired into the live linker.
+
+The target callback is known from the audited source to contain only these binding calls. The recorder is not a sandbox for arbitrary callback code; direct static LWJGL calls cannot be intercepted. Its safety depends on the trusted target callback continuing to use only these `GlProgram` methods.
 
 ### postLink — invoked, but must be verified semantically
 
@@ -62,13 +64,13 @@ RenderCore's Iris wrapper inherits Flywheel's uniform-block and sampler helper m
 
 ## Required next steps before enabling
 
-1. Verify the exact 1.0.7-48 jar's `ProgramLinker`, `CompilationHarness`, `GlObject`, `GlProgram`, `Compile.ProgramStitcher`, and `PipelineCompiler` bytecode.
-2. Prove the final Iris shader's vertex input locations match all six Flywheel attribute bindings, including extended layout variants.
-3. Prove all active Flywheel fragment outputs have the required draw-buffer locations for every OIT mode; do not assume Iris' standard shaderpack outputs satisfy Flywheel's `_flw_*` contract.
+1. Complete bytecode inspection of `PipelineCompiler` and any remaining cache/compiler paths not covered by the smoke test.
+2. Prove the final Iris vertex shader's input locations match all six Flywheel attribute bindings, including extended layout variants.
+3. Keep Flywheel fragment-output/OIT bindings out of the current Iris fragment stage. If a future backend owns Flywheel fragment shaders, separately prove its active output/draw-buffer mapping for every OIT mode.
 4. Trace the post-link uniform-block bindings, six sampler assignments, `pipeline.onLink`, and `contextShader.onLink` under Iris' program bind/apply semantics.
-5. Add source/ABI tests for the location contract and a guarded runtime probe for the post-link state before enabling the backend.
+5. Add a guarded runtime probe for the post-link state before enabling the backend.
 6. Keep the existing backend gate closed until all of the above and OpenGL integration validation pass.
 
 ## Current status
 
-No renderer activation, gate bypass, or default change is included. This is a source-contract audit only. It does not claim runtime validation with Iris, MakeUp, Create/Flywheel instancing, DH, or a real OpenGL driver.
+No renderer activation, gate bypass, or default change is included. The ABI and bytecode smoke tests run against the resolved test-runtime Flywheel dependency; the broader ownership and Iris integration conclusions remain partly source-contract analysis. No runtime validation with Iris, MakeUp, Create/Flywheel instancing, DH, or a real OpenGL driver is claimed.
