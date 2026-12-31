@@ -2,8 +2,6 @@ package dev.rendercore.engine.flywheel;
 
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-
 /** Dependency-light checks for recording Flywheel's pre-link binding contract. */
 public final class FlywheelPreLinkBindingRecorderSmokeTest {
     private FlywheelPreLinkBindingRecorderSmokeTest() {
@@ -48,11 +46,8 @@ public final class FlywheelPreLinkBindingRecorderSmokeTest {
     }
 
     private static void rejectsNonBindingOperationsWithoutTouchingGl() {
-        AtomicBoolean rejected = new AtomicBoolean();
         expect(UnsupportedOperationException.class, () ->
                 FlywheelPreLinkBindingRecorder.capture(GlProgram::bind));
-        rejected.set(true);
-        require(rejected.get(), "unsupported callback operation is rejected");
     }
 
     private static void expect(Class<? extends Throwable> type, Runnable action) {
