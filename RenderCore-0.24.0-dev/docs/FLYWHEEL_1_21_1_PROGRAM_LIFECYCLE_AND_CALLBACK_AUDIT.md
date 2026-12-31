@@ -47,6 +47,8 @@ It also binds the Flywheel fragment outputs before link:
 
 `IrisIntermediateProgramLinker.link` currently ignores its `Consumer<GlProgram> preLink` argument. Calling it after the Iris `ShaderInstance` has already been created would be too late. This is a real compatibility gap unless Iris' supplied `IrisVertexFormats.TERRAIN` and shaderpack program path independently guarantee the same locations for every Flywheel input/output used by the composed program.
 
+A new isolated `FlywheelPreLinkBindingRecorder` prototype now executes the callback against a `GlProgram` recorder that captures attribute/output bindings without native GL calls and rejects unsupported operations. Its smoke test covers all six attributes, all seven fragment outputs, conflict rejection, and fail-closed behavior. This is only a contract-capture step: it does not yet apply the recorded locations to Iris GLSL and is not wired into the live linker.
+
 ### postLink — invoked, but must be verified semantically
 
 `Compile.ProgramStitcher.compile` does call `postLink.accept(key, out)` after the custom linker returns. Flywheel's post-link callback:
