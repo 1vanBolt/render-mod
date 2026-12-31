@@ -22,6 +22,9 @@ public final class FlywheelInstancingKeyPolicy {
 
         try {
             var context = context(key.contextShader());
+            var instanceType = key.instanceType();
+            String instanceVertexShader = instanceType == null || instanceType.vertexShader() == null
+                    ? null : instanceType.vertexShader().toString();
             var shaders = key.materialShaders();
             String vertex = shaders == null || shaders.vertexSource() == null
                     ? null : shaders.vertexSource().toString();
@@ -32,7 +35,8 @@ public final class FlywheelInstancingKeyPolicy {
                     ? null : lightShader.source().toString();
 
             var snapshot = new FlywheelInstancingKeySnapshotPolicy.Snapshot(
-                    key.instanceType() != null,
+                    instanceType != null,
+                    instanceVertexShader,
                     context,
                     vertex,
                     fragment,

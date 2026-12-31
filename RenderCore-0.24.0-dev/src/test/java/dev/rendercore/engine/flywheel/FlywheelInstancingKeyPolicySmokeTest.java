@@ -7,6 +7,7 @@ import static dev.rendercore.engine.flywheel.FlywheelInstancingKeySnapshotPolicy
 
 /** Table-driven checks for the dependency-free Flywheel instancing key policy. */
 public final class FlywheelInstancingKeyPolicySmokeTest {
+    private static final String DEFAULT_INSTANCE_SHADER = "flywheel:instance/transformed.vert";
     private static final String DEFAULT_VERTEX = "flywheel:material/default.vert";
     private static final String DEFAULT_FRAGMENT = "flywheel:material/default.frag";
     private static final String DEFAULT_LIGHT = "flywheel:light/smooth_when_embedded.glsl";
@@ -24,6 +25,10 @@ public final class FlywheelInstancingKeyPolicySmokeTest {
 
         expect(snapshot(true, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
                 false, "OFF", false, false), NONE, BLOCK);
+        expect(snapshotWithInstanceShader("flywheel:instance/posed.vert"), NONE, BLOCK);
+        expect(snapshotWithInstanceShader("flywheel:instance/oriented.vert"), NONE, BLOCK);
+        expect(snapshotWithInstanceShader("examplemod:instance/custom.vert"), UNSUPPORTED_INSTANCE_SHADER, null);
+        expect(snapshotWithInstanceShader(null), MISSING_INSTANCE_SHADER, null);
         expect(snapshot(true, DEFAULT, "flywheel:example/custom.vert", "flywheel:example/custom.frag",
                 DEFAULT_LIGHT, false, "OFF", false, false), NON_DEFAULT_MATERIAL_SHADERS, BLOCK);
         expect(snapshot(true, DEFAULT, null, null, DEFAULT_LIGHT,
@@ -65,7 +70,14 @@ public final class FlywheelInstancingKeyPolicySmokeTest {
             String vertex, String fragment, String light, boolean cutout,
             String oit, boolean debug, boolean shadow) {
         return new FlywheelInstancingKeySnapshotPolicy.Snapshot(
-                instanceType, context, vertex, fragment, light, shadow, oit, cutout, debug);
+                instanceType, DEFAULT_INSTANCE_SHADER, context, vertex, fragment, light, shadow, oit, cutout, debug);
+    }
+
+
+    private static FlywheelInstancingKeySnapshotPolicy.Snapshot snapshotWithInstanceShader(String shader) {
+        return new FlywheelInstancingKeySnapshotPolicy.Snapshot(
+                true, shader, DEFAULT, DEFAULT_VERTEX, DEFAULT_FRAGMENT, DEFAULT_LIGHT,
+                false, "OFF", false, false);
     }
 
     private static void expect(FlywheelInstancingKeySnapshotPolicy.Snapshot snapshot,

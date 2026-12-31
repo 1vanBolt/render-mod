@@ -5,6 +5,10 @@ package dev.rendercore.engine.flywheel;
  * The live adapter converts a PipelineProgramKey into this immutable snapshot.
  */
 public final class FlywheelInstancingKeySnapshotPolicy {
+    private static final java.util.Set<String> SUPPORTED_INSTANCE_SHADERS = java.util.Set.of(
+            "flywheel:instance/transformed.vert",
+            "flywheel:instance/posed.vert",
+            "flywheel:instance/oriented.vert");
     private static final String DEFAULT_VERTEX = "flywheel:material/default.vert";
     private static final String DEFAULT_FRAGMENT = "flywheel:material/default.frag";
     private static final String DEFAULT_LIGHT = "flywheel:light/smooth_when_embedded.glsl";
@@ -15,6 +19,10 @@ public final class FlywheelInstancingKeySnapshotPolicy {
     public static Decision inspect(Snapshot snapshot) {
         if (snapshot == null) return reject(null, Rejection.NULL_KEY);
         if (!snapshot.instanceTypePresent()) return reject(null, Rejection.MISSING_INSTANCE_TYPE);
+        if (snapshot.instanceVertexShader() == null) return reject(null, Rejection.MISSING_INSTANCE_SHADER);
+        if (!SUPPORTED_INSTANCE_SHADERS.contains(snapshot.instanceVertexShader())) {
+            return reject(null, Rejection.UNSUPPORTED_INSTANCE_SHADER);
+        }
 
         if (snapshot.context() == null) return reject(null, Rejection.UNKNOWN_CONTEXT);
         Role role = switch (snapshot.context()) {
@@ -52,7 +60,7 @@ public final class FlywheelInstancingKeySnapshotPolicy {
         return new Decision(role, rejection);
     }
 
-    public record Snapshot(boolean instanceTypePresent, Context context,
+    public record Snapshot(boolean instanceTypePresent, String instanceVertexShader, Context context,
                            String vertexSource, String fragmentSource, String lightSource,
                            boolean shadowPass, String oitMode,
                            boolean useCutout, boolean debugEnabled) {
@@ -87,6 +95,8 @@ public final class FlywheelInstancingKeySnapshotPolicy {
         NONE,
         NULL_KEY,
         MISSING_INSTANCE_TYPE,
+        MISSING_INSTANCE_SHADER,
+        UNSUPPORTED_INSTANCE_SHADER,
         UNKNOWN_CONTEXT,
         MISSING_MATERIAL_SHADERS,
         NON_DEFAULT_MATERIAL_SHADERS,
