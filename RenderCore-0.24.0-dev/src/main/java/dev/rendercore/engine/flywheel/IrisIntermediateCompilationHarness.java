@@ -33,6 +33,20 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
     }
 
+    /**
+     * Package-private source-free constructor for cache-lifecycle smoke tests whose
+     * KeyCompiler deliberately does not read shader resources.
+     */
+    IrisIntermediateCompilationHarness(
+            String marker,
+            CompilationHarness.KeyCompiler<K> compiler,
+            Function<? super K, IrisIntermediateProgramLinker.ShaderInstanceFactory> factoryProvider) {
+        super(marker, null, compiler);
+        this.sources = null;
+        this.compiler = Objects.requireNonNull(compiler, "compiler");
+        this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
+    }
+
     @Override
     public GlProgram get(K key) {
         Objects.requireNonNull(key, "key");
