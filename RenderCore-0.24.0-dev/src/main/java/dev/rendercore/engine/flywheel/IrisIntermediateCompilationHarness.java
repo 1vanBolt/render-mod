@@ -68,6 +68,20 @@ public final class IrisIntermediateCompilationHarness<K> extends CompilationHarn
         this.fallbackHarness = null;
     }
 
+
+    /** Source-free variant used by smoke tests with a stock fallback compiler. */
+    IrisIntermediateCompilationHarness(
+            String marker,
+            CompilationHarness.KeyCompiler<K> compiler,
+            Function<? super K, IrisIntermediateProgramLinker.ShaderInstanceFactory> factoryProvider,
+            CompilationHarness<K> fallbackHarness) {
+        super(marker, null, compiler);
+        this.sources = null;
+        this.compiler = Objects.requireNonNull(compiler, "compiler");
+        this.factoryProvider = Objects.requireNonNull(factoryProvider, "factoryProvider");
+        this.fallbackHarness = Objects.requireNonNull(fallbackHarness, "fallbackHarness");
+    }
+
     @Override
     public GlProgram get(K key) {
         Objects.requireNonNull(key, "key");
