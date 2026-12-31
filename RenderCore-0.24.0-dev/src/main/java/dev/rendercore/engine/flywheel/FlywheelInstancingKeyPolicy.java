@@ -3,7 +3,6 @@ package dev.rendercore.engine.flywheel;
 import dev.engine_room.flywheel.backend.compile.ContextShader;
 import dev.engine_room.flywheel.backend.compile.PipelineCompiler.PipelineProgramKey;
 import dev.engine_room.flywheel.backend.compile.PipelineCompiler.OitMode;
-import net.minecraft.resources.ResourceLocation;
 
 import java.util.Objects;
 import java.util.Optional;
