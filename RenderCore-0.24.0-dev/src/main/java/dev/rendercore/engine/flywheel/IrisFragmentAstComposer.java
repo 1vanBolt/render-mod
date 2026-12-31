@@ -37,6 +37,7 @@ public final class IrisFragmentAstComposer {
 
         try {
             ASTParser parser = new ASTParser();
+            parser.setThrowParseErrors(true);
             Matcher versionMatcher = VERSION_DIRECTIVE.matcher(preprocessedFragmentSource);
             if (!versionMatcher.find()) {
                 return Result.rejected(Failure.MISSING_VERSION_DIRECTIVE);
