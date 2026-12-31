@@ -8,8 +8,11 @@ solves the same broad integration problem: execute Flywheel material/light/cutou
 semantics inside an Iris shaderpack program while retaining shaderpack logic.
 
 This is an architectural reference, not a dependency recommendation and not proof
-that RenderCore can reuse the implementation unchanged. The source targets its own
-Flywheel/Iris versions, program pipeline, uniforms, sampler layout, and shaderpack
+that RenderCore can reuse the implementation unchanged. The pinned Colorwheel
+`gradle.properties` identifies Minecraft 1.20.1, Iris 1.7.6, and Flywheel 1.0.6-278.
+RenderCore targets Minecraft 1.21.1 with Iris 1.8.14 beta.1 and Flywheel 1.0.7-48,
+so treat every API, source ABI, and runtime detail as version-specific until re-audited.
+The source targets its own program pipeline, uniforms, sampler layout, and shaderpack
 contracts. No Colorwheel code is copied into RenderCore by this audit.
 
 ## 1. The central composition direction
