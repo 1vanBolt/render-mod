@@ -13,6 +13,7 @@ public final class FlywheelPreLinkBindingApplierSmokeTest {
         rejectsMultiDeclaratorLocationCollisions();
         preservesPreprocessorDirectives();
         rejectsUnsafeDirectiveRelocation();
+        rejectsDirectiveBeforeVersion();
         rejectsMissingDeclarationsAndUnsupportedVersions();
         System.out.println("FlywheelPreLinkBindingApplierSmokeTest: PASS");
     }
@@ -121,6 +122,7 @@ public final class FlywheelPreLinkBindingApplierSmokeTest {
                 #extension GL_ARB_explicit_attrib_location : enable
                 #define RC_TEMP 1
                 #undef RC_TEMP
+                #define RC_TEMP 1
                 #pragma optimize(on)
                 in vec3 _flw_aPos;
                 void main() { gl_Position = vec4(_flw_aPos, 1.0); }
@@ -131,6 +133,11 @@ public final class FlywheelPreLinkBindingApplierSmokeTest {
         require(result.source().contains("#extension GL_ARB_explicit_attrib_location : enable"),
                 "extension directive must survive AST printing");
         require(result.source().contains("#define RC_TEMP 1"), "define directive must survive AST printing");
+        require(count(result.source(), "#define RC_TEMP 1") == 2,
+                "repeated directives must retain their original multiplicity and order");
+        require(result.source().indexOf("#define RC_TEMP 1") < result.source().indexOf("#undef RC_TEMP")
+                        && result.source().lastIndexOf("#define RC_TEMP 1") > result.source().indexOf("#undef RC_TEMP"),
+                "preprocessor directive order must be preserved");
         require(result.source().contains("#undef RC_TEMP"), "undef directive must survive AST printing");
         require(result.source().contains("#pragma optimize(on)"), "pragma directive must survive AST printing");
     }
@@ -147,6 +154,30 @@ public final class FlywheelPreLinkBindingApplierSmokeTest {
         require(!result.accepted()
                         && result.failure() == FlywheelPreLinkBindingApplier.Failure.UNSUPPORTED_DIRECTIVE_LAYOUT,
                 "mid-shader preprocessor directive must not be relocated to the prefix");
+    }
+
+    private static void rejectsDirectiveBeforeVersion() {
+        String source = """
+                #define RC_EARLY 1
+                #version 330
+                in vec3 _flw_aPos;
+                void main() { gl_Position = vec4(_flw_aPos, 1.0); }
+                """;
+        var result = FlywheelPreLinkBindingApplier.apply(source,
+                bindings("_flw_aPos", 4, "_flw_outputColor", 0), FlywheelPreLinkBindingApplier.Stage.VERTEX);
+        require(!result.accepted()
+                        && result.failure() == FlywheelPreLinkBindingApplier.Failure.UNSUPPORTED_DIRECTIVE_LAYOUT,
+                "directive before #version must fail closed");
+    }
+
+    private static int count(String source, String token) {
+        int count = 0;
+        int offset = 0;
+        while ((offset = source.indexOf(token, offset)) >= 0) {
+            count++;
+            offset += token.length();
+        }
+        return count;
     }
 
     private static void rejectsMissingDeclarationsAndUnsupportedVersions() {
