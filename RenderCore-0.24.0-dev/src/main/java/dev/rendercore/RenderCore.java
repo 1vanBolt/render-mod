@@ -62,8 +62,12 @@ public final class RenderCore {
             return;
         }
         try {
-            String outcome = dev.rendercore.engine.flywheel.FlywheelBackendRegistrationProbe.register();
-            RenderCoreLog.info("Flywheel registration probe | outcome=" + outcome
+            Class<?> probe = Class.forName(
+                    "dev.rendercore.engine.flywheel.FlywheelBackendRegistrationProbe",
+                    true,
+                    RenderCore.class.getClassLoader());
+            Object result = probe.getMethod("register").invoke(null);
+            RenderCoreLog.info("Flywheel registration probe | outcome=" + result
                     + " | backend=rendercore:registration_probe"
                     + " | supported=false"
                     + " | engineFactory=guarded");
