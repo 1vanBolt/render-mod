@@ -88,15 +88,15 @@ public final class FlywheelPreLinkBindingApplier {
             }
             for (var declaration : topLevelDeclarations(tree)) {
                 if (!(declaration.getDeclaration() instanceof TypeAndInitDeclaration typeAndInit)) continue;
-                if (typeAndInit.getMembers().size() != 1) continue;
+                if (!hasStageStorage(typeAndInit.getType(), stage)) continue;
                 int location = explicitLocation(typeAndInit.getType());
-                if (location < 0) continue;
-                String name = typeAndInit.getMembers().get(0).getName().getName();
-                boolean isTarget = names.contains(name);
-                if (!isTarget && locations.contains(location)
-                        && hasStageStorage(typeAndInit.getType(), stage)) {
-                    return Result.reject(Failure.EXISTING_LOCATION_COLLISION);
-                }
+                if (location < 0 || !locations.contains(location)) continue;
+                // A location qualifier on a multi-declarator declaration applies
+                // to the declaration as a whole. Do not skip it during collision
+                // checks merely because the declaration has more than one name.
+                boolean containsOnlyTargets = typeAndInit.getMembers().stream()
+                        .allMatch(member -> names.contains(member.getName().getName()));
+                if (!containsOnlyTargets) return Result.reject(Failure.EXISTING_LOCATION_COLLISION);
             }
 
             for (var target : targets) {
