@@ -71,7 +71,7 @@ public final class RenderCore {
                     + " | backend=rendercore:registration_probe"
                     + " | supported=false"
                     + " | engineFactory=guarded");
-        } catch (LinkageError | RuntimeException failure) {
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException failure) {
             // The probe is opt-in and must never prevent the regular OpenGL client from starting.
             RenderCoreLog.error("Flywheel registration probe failed; optional integration remains disabled.", failure);
         }
