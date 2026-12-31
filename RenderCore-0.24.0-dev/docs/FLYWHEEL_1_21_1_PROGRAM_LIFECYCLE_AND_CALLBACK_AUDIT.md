@@ -1,0 +1,72 @@
+# Flywheel 1.21.1 program lifecycle and callback contract audit
+
+## Evidence boundary
+
+RenderCore targets `dev.engine-room.flywheel:flywheel-neoforge-1.21.1:1.0.7-48`. The source cross-check below was read from the upstream `1.21.1/dev` branch. The branch source confirms the architectural contract, but this note does not claim that every line was independently verified against the published 1.0.7-48 jar bytecode. Before enabling runtime integration, compare the exact resolved jar's class members and method bodies.
+
+Upstream files inspected:
+- `common/src/backend/java/dev/engine_room/flywheel/backend/compile/core/ProgramLinker.java`
+- `common/src/backend/java/dev/engine_room/flywheel/backend/compile/core/CompilationHarness.java`
+- `common/src/backend/java/dev/engine_room/flywheel/backend/gl/GlObject.java`
+- `common/src/backend/java/dev/engine_room/flywheel/backend/gl/shader/GlProgram.java`
+- `common/src/backend/java/dev/engine_room/flywheel/backend/compile/PipelineCompiler.java`
+- `common/src/backend/java/dev/engine_room/flywheel/backend/compile/core/Compile.java`
+
+## Ownership findings
+
+1. `ProgramLinker.link` creates a stock `GlProgram` only on its own stock path. It attaches compiled shaders, calls the supplied `preLink` callback, links, and deletes the stock wrapper on link failure.
+2. `CompilationHarness` owns the `GlProgram` instances returned by its `KeyCompiler`, stores them in its `programs` map, and calls `GlObject.delete()` for each cached value during `delete()`.
+3. `GlObject.delete()` calls `deleteInternal(handle)` and then invalidates the wrapper. Stock `GlProgram.deleteInternal` calls `glDeleteProgram(handle)`.
+4. RenderCore's `IrisIntermediateProgramLinker` does not call `super.link`; it creates an Iris `ShaderInstance` through the factory and returns an `IrisShaderInstanceGlProgram`. Therefore it does not create a temporary stock `GlProgram` and does not transfer a native handle out of one.
+5. `IrisShaderInstanceGlProgram.delete()` intentionally invalidates only the Flywheel-facing wrapper. It does not call `ShaderInstance.close()` or `glDeleteProgram`. Iris remains the native program owner.
+
+Conclusion: the current Iris intermediate path has no stock-GlProgram-to-Iris-wrapper handle handoff. The added `FlywheelGlProgramHandleLease` is an isolated ownership primitive, not a fix for the current linker path. Do not wire it into this path unless a future design actually transfers a native handle between wrappers.
+
+## Callback contract findings
+
+`Compile.ProgramStitcher.compile` passes its `preLink` callback to `ProgramLinker.link`, then calls `postLink` on the returned program. The upstream `PipelineCompiler` configures both callbacks:
+
+### preLink — currently not preserved by IrisIntermediateProgramLinker
+
+The stock callback binds six vertex attributes before link:
+- `_flw_aPos` -> 0
+- `_flw_aColor` -> 1
+- `_flw_aTexCoord` -> 2
+- `_flw_aOverlay` -> 3
+- `_flw_aLight` -> 4
+- `_flw_aNormal` -> 5
+
+It also binds the Flywheel fragment outputs before link:
+- `_flw_outputColor` -> 0
+- `_flw_depthRange_out` -> 0
+- `_flw_coeffs0` -> 0
+- `_flw_coeffs1` -> 1
+- `_flw_coeffs2` -> 2
+- `_flw_coeffs3` -> 3
+- `_flw_accumulate` -> 0
+
+`IrisIntermediateProgramLinker.link` currently ignores its `Consumer<GlProgram> preLink` argument. Calling it after the Iris `ShaderInstance` has already been created would be too late. This is a real compatibility gap unless Iris' supplied `IrisVertexFormats.TERRAIN` and shaderpack program path independently guarantee the same locations for every Flywheel input/output used by the composed program.
+
+### postLink — invoked, but must be verified semantically
+
+`Compile.ProgramStitcher.compile` does call `postLink.accept(key, out)` after the custom linker returns. Flywheel's post-link callback:
+- calls `Uniforms.setUniformBlockBindings(program)`;
+- binds the program;
+- sets sampler bindings for `flw_diffuseTex`, `flw_overlayTex`, `flw_lightTex`, `_flw_depthRange`, `_flw_coefficients`, and `_flw_blueNoise`;
+- invokes `pipeline.onLink()` and `contextShader.onLink(program)`;
+- unbinds the program.
+
+RenderCore's Iris wrapper inherits Flywheel's uniform-block and sampler helper methods while overriding `bind()` to call `ShaderInstance.apply()`. The callback is therefore reached by the existing `ProgramStitcher`, but the exact behavior must be checked against Iris' post-link uniform/sampler ownership and binding semantics. A Java call being made is not proof that the GL state is equivalent.
+
+## Required next steps before enabling
+
+1. Verify the exact 1.0.7-48 jar's `ProgramLinker`, `CompilationHarness`, `GlObject`, `GlProgram`, `Compile.ProgramStitcher`, and `PipelineCompiler` bytecode.
+2. Prove the final Iris shader's vertex input locations match all six Flywheel attribute bindings, including extended layout variants.
+3. Prove all active Flywheel fragment outputs have the required draw-buffer locations for every OIT mode; do not assume Iris' standard shaderpack outputs satisfy Flywheel's `_flw_*` contract.
+4. Trace the post-link uniform-block bindings, six sampler assignments, `pipeline.onLink`, and `contextShader.onLink` under Iris' program bind/apply semantics.
+5. Add source/ABI tests for the location contract and a guarded runtime probe for the post-link state before enabling the backend.
+6. Keep the existing backend gate closed until all of the above and OpenGL integration validation pass.
+
+## Current status
+
+No renderer activation, gate bypass, or default change is included. This is a source-contract audit only. It does not claim runtime validation with Iris, MakeUp, Create/Flywheel instancing, DH, or a real OpenGL driver.
