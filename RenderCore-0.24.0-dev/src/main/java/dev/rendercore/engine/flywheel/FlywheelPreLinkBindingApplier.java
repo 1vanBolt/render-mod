@@ -1,0 +1,235 @@
+package dev.rendercore.engine.flywheel;
+
+import io.github.douira.glsl_transformer.ast.node.Identifier;
+import io.github.douira.glsl_transformer.ast.node.TranslationUnit;
+import io.github.douira.glsl_transformer.ast.node.Version;
+import io.github.douira.glsl_transformer.ast.node.declaration.DeclarationMember;
+import io.github.douira.glsl_transformer.ast.node.declaration.TypeAndInitDeclaration;
+import io.github.douira.glsl_transformer.ast.node.expression.LiteralExpression;
+import io.github.douira.glsl_transformer.ast.node.external_declaration.DeclarationExternalDeclaration;
+import io.github.douira.glsl_transformer.ast.node.type.FullySpecifiedType;
+import io.github.douira.glsl_transformer.ast.node.type.qualifier.LayoutQualifier;
+import io.github.douira.glsl_transformer.ast.node.type.qualifier.NamedLayoutQualifierPart;
+import io.github.douira.glsl_transformer.ast.node.type.qualifier.StorageQualifier;
+import io.github.douira.glsl_transformer.ast.node.type.qualifier.TypeQualifier;
+import io.github.douira.glsl_transformer.ast.print.ASTPrinter;
+import io.github.douira.glsl_transformer.ast.print.PrintType;
+import io.github.douira.glsl_transformer.ast.query.RootSupplier;
+import io.github.douira.glsl_transformer.ast.transform.ASTParser;
+import io.github.douira.glsl_transformer.util.Type;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Isolated AST prototype for applying captured Flywheel pre-link locations before
+ * Iris compiles a shader. Only simple top-level single-variable declarations are
+ * supported. The caller must pass the active fragment-output variant, not the
+ * union of mutually exclusive OIT outputs.
+ */
+public final class FlywheelPreLinkBindingApplier {
+    private static final Pattern VERSION =
+            Pattern.compile("(?m)^[\\t ]*#version\\s+(\\d+)\\b[^\\r\\n]*");
+    private static final Pattern DIRECTIVES =
+            Pattern.compile("(?m)^[\\t ]*#(?:extension|define|undef|pragma)\\b[^\\r\\n]*");
+
+    private FlywheelPreLinkBindingApplier() {
+    }
+
+    public static Result apply(String source, FlywheelPreLinkBindingRecorder.Bindings bindings, Stage stage) {
+        if (source == null || source.isBlank()) return Result.reject(Failure.MISSING_SOURCE);
+        Objects.requireNonNull(bindings, "bindings");
+        Objects.requireNonNull(stage, "stage");
+
+        Matcher versionMatcher = VERSION.matcher(source);
+        if (!versionMatcher.find()) return Result.reject(Failure.MISSING_VERSION);
+        int version;
+        try {
+            version = Integer.parseInt(versionMatcher.group(1));
+        } catch (NumberFormatException ignored) {
+            return Result.reject(Failure.UNSUPPORTED_VERSION);
+        }
+        if (version < 330) return Result.reject(Failure.UNSUPPORTED_VERSION);
+
+        List<FlywheelPreLinkBindingRecorder.Binding> requested =
+                stage == Stage.VERTEX ? bindings.attributes() : bindings.fragmentOutputs();
+        if (requested.isEmpty()) return Result.reject(Failure.NO_BINDINGS);
+
+        try {
+            ASTParser parser = new ASTParser();
+            parser.setThrowParseErrors(true);
+            parser.getLexer().version = Version.fromNumber(version);
+            TranslationUnit tree = parser.parseTranslationUnit(RootSupplier.DEFAULT, source);
+
+            Set<String> names = new LinkedHashSet<>();
+            Set<Integer> locations = new LinkedHashSet<>();
+            List<Target> targets = new ArrayList<>();
+            for (var binding : requested) {
+                if (!names.add(binding.name())) return Result.reject(Failure.DUPLICATE_BINDING_NAME);
+                if (!locations.add(binding.location())) return Result.reject(Failure.BINDING_LOCATION_COLLISION);
+                Target target = findTarget(tree, binding.name(), stage);
+                if (target == null) return Result.reject(Failure.MISSING_OR_AMBIGUOUS_DECLARATION);
+                targets.add(target);
+            }
+
+            // Do not steal a location already explicitly assigned to an unrelated
+            // top-level input/output declaration.
+            for (var target : targets) {
+                int existing = explicitLocation(target.type());
+                if (existing >= 0 && existing != target.binding().location()) {
+                    return Result.reject(Failure.EXISTING_LOCATION_CONFLICT);
+                }
+            }
+            for (var declaration : topLevelDeclarations(tree)) {
+                if (!(declaration.getDeclaration() instanceof TypeAndInitDeclaration typeAndInit)) continue;
+                if (typeAndInit.getMembers().size() != 1) continue;
+                int location = explicitLocation(typeAndInit.getType());
+                if (location < 0) continue;
+                String name = typeAndInit.getMembers().get(0).getName().getName();
+                boolean isTarget = names.contains(name);
+                if (!isTarget && locations.contains(location)
+                        && hasStageStorage(typeAndInit.getType(), stage)) {
+                    return Result.reject(Failure.EXISTING_LOCATION_COLLISION);
+                }
+            }
+
+            for (var target : targets) {
+                int current = explicitLocation(target.type());
+                if (current == target.binding().location()) continue;
+                addLocation(target.type(), target.binding().location(), tree, parser);
+            }
+
+            String transformed = ASTPrinter.print(PrintType.SIMPLE, tree);
+            transformed = restoreDirectives(source, transformed);
+            TranslationUnit verified = parser.parseTranslationUnit(RootSupplier.DEFAULT, transformed);
+            for (var binding : requested) {
+                Target target = findTarget(verified, binding.name(), stage);
+                if (target == null || explicitLocation(target.type()) != binding.location()) {
+                    return Result.reject(Failure.ROUND_TRIP_VALIDATION_FAILED);
+                }
+            }
+            return Result.accept(transformed);
+        } catch (RuntimeException exception) {
+            return Result.reject(Failure.AST_TRANSFORM_FAILED);
+        }
+    }
+
+    private static List<DeclarationExternalDeclaration> topLevelDeclarations(TranslationUnit tree) {
+        return tree.getChildren().stream()
+                .filter(DeclarationExternalDeclaration.class::isInstance)
+                .map(DeclarationExternalDeclaration.class::cast)
+                .toList();
+    }
+
+    private static Target findTarget(TranslationUnit tree, String name, Stage stage) {
+        List<Target> matches = new ArrayList<>();
+        for (var external : topLevelDeclarations(tree)) {
+            if (!(external.getDeclaration() instanceof TypeAndInitDeclaration declaration)) continue;
+            for (DeclarationMember member : declaration.getMembers()) {
+                if (!member.getName().getName().equals(name)) continue;
+                if (declaration.getMembers().size() != 1 || !hasStageStorage(declaration.getType(), stage)) {
+                    return null;
+                }
+                matches.add(new Target(member, declaration.getType(), null));
+            }
+        }
+        return matches.size() == 1 ? matches.get(0) : null;
+    }
+
+    private static boolean hasStageStorage(FullySpecifiedType type, Stage stage) {
+        if (type.getTypeQualifier() == null) return false;
+        StorageQualifier.StorageType expected =
+                stage == Stage.VERTEX ? StorageQualifier.StorageType.IN : StorageQualifier.StorageType.OUT;
+        return type.getTypeQualifier().getParts().stream()
+                .filter(StorageQualifier.class::isInstance)
+                .map(StorageQualifier.class::cast)
+                .anyMatch(storage -> storage.storageType == expected);
+    }
+
+    private static int explicitLocation(FullySpecifiedType type) {
+        if (type.getTypeQualifier() == null) return -1;
+        List<NamedLayoutQualifierPart> matches = type.getTypeQualifier().getParts().stream()
+                .filter(LayoutQualifier.class::isInstance)
+                .map(LayoutQualifier.class::cast)
+                .flatMap(layout -> layout.getParts().stream())
+                .filter(NamedLayoutQualifierPart.class::isInstance)
+                .map(NamedLayoutQualifierPart.class::cast)
+                .filter(part -> "location".equals(part.getName().getName()))
+                .toList();
+        if (matches.isEmpty()) return -1;
+        if (matches.size() != 1 || !(matches.get(0).getExpression() instanceof LiteralExpression literal)
+                || !literal.isInteger()) {
+            throw new IllegalArgumentException("non-literal or ambiguous layout(location)");
+        }
+        long value = literal.getInteger();
+        if (value < 0 || value > Integer.MAX_VALUE) throw new IllegalArgumentException("invalid location");
+        return (int) value;
+    }
+
+    private static void addLocation(FullySpecifiedType type, int location, TranslationUnit tree, ASTParser parser) {
+        TypeQualifier existing = type.getTypeQualifier();
+        List<io.github.douira.glsl_transformer.ast.node.type.qualifier.TypeQualifierPart> parts =
+                new ArrayList<>();
+        if (existing != null) {
+            existing.getParts().forEach(part -> parts.add(part.cloneInto(tree.getRoot())));
+        }
+        TranslationUnit qualifierTree = parser.parseTranslationUnit(RootSupplier.DEFAULT,
+                "#version 330\nlayout(location = " + location + ") in vec4 _rendercore_location_probe;");
+        var qualifierDeclaration = (DeclarationExternalDeclaration) qualifierTree.getChildren().stream()
+                .filter(DeclarationExternalDeclaration.class::isInstance).findFirst().orElseThrow();
+        var probeType = ((TypeAndInitDeclaration) qualifierDeclaration.getDeclaration()).getType();
+        var layout = probeType.getTypeQualifier().getParts().stream()
+                .filter(LayoutQualifier.class::isInstance).map(LayoutQualifier.class::cast)
+                .findFirst().orElseThrow();
+        parts.add(layout.cloneInto(tree.getRoot()));
+        type.setTypeQualifier(new TypeQualifier(parts.stream()));
+    }
+
+    private static String restoreDirectives(String original, String transformed) {
+        if (transformed == null || transformed.isBlank()) throw new IllegalStateException("empty AST output");
+        LinkedHashSet<String> directives = new LinkedHashSet<>();
+        Matcher matcher = DIRECTIVES.matcher(original);
+        while (matcher.find()) directives.add(matcher.group().strip());
+        if (directives.isEmpty()) return transformed;
+        Matcher version = VERSION.matcher(transformed);
+        if (!version.find()) throw new IllegalStateException("AST printer dropped #version");
+        StringBuilder output = new StringBuilder(transformed.length() + directives.size() * 40);
+        output.append(transformed, 0, version.end()).append('\n');
+        directives.forEach(directive -> output.append(directive).append('\n'));
+        output.append(transformed.substring(version.end()).stripLeading());
+        return output.toString();
+    }
+
+    public enum Stage { VERTEX, FRAGMENT }
+
+    public enum Failure {
+        NONE, MISSING_SOURCE, MISSING_VERSION, UNSUPPORTED_VERSION, NO_BINDINGS,
+        DUPLICATE_BINDING_NAME, BINDING_LOCATION_COLLISION, MISSING_OR_AMBIGUOUS_DECLARATION,
+        EXISTING_LOCATION_CONFLICT, EXISTING_LOCATION_COLLISION, ROUND_TRIP_VALIDATION_FAILED,
+        AST_TRANSFORM_FAILED
+    }
+
+    private record Target(DeclarationMember member, FullySpecifiedType type,
+                          FlywheelPreLinkBindingRecorder.Binding binding) {
+        Target(DeclarationMember member, FullySpecifiedType type, Object ignored) {
+            this(member, type, (FlywheelPreLinkBindingRecorder.Binding) null);
+        }
+    }
+
+    public record Result(boolean accepted, Failure failure, String source) {
+        public Result {
+            Objects.requireNonNull(failure, "failure");
+            if (accepted != (failure == Failure.NONE)) throw new IllegalArgumentException("inconsistent result");
+            if (accepted && (source == null || source.isBlank())) throw new IllegalArgumentException("missing output");
+            if (!accepted && source != null) throw new IllegalArgumentException("rejected result exposes output");
+        }
+        static Result accept(String source) { return new Result(true, Failure.NONE, source); }
+        static Result reject(Failure failure) { return new Result(false, failure, null); }
+    }
+}
