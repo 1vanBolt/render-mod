@@ -116,16 +116,10 @@ public final class FlywheelTargetBytecodeSmokeTest {
 
     private static void verifiesTargetPipelineBindingContract() throws IOException {
         ClassNode pipeline = read(PipelineCompiler.class);
+        MethodNode callback = pipelinePreLinkCallback(pipeline);
         Map<String, Integer> attributes = new LinkedHashMap<>();
         Map<String, Integer> outputs = new LinkedHashMap<>();
-        boolean registersPreLink = false;
-        for (MethodNode method : pipeline.methods) {
-            for (AbstractInsnNode instruction : method.instructions) {
-                if (instruction instanceof MethodInsnNode call
-                        && call.owner.equals("dev/engine_room/flywheel/backend/compile/core/Compile$ProgramStitcher")
-                        && call.name.equals("preLink")) {
-                    registersPreLink = true;
-                }
+        for (AbstractInsnNode instruction : callback.instructions) {
                 if (!(instruction instanceof MethodInsnNode call)
                         || !call.owner.equals("dev/engine_room/flywheel/backend/gl/shader/GlProgram")) continue;
                 if (!call.name.equals("bindAttribLocation") && !call.name.equals("bindFragDataLocation")) continue;
@@ -164,6 +158,29 @@ public final class FlywheelTargetBytecodeSmokeTest {
                 "resolved PipelineCompiler contains the exact six Flywheel attribute bindings");
         require(outputs.equals(expectedOutputs),
                 "resolved PipelineCompiler contains the exact seven Flywheel fragment-output bindings");
+    }
+
+    private static MethodNode pipelinePreLinkCallback(ClassNode pipeline) {
+        for (MethodNode method : pipeline.methods) {
+            for (AbstractInsnNode instruction : method.instructions) {
+                if (!(instruction instanceof MethodInsnNode call)
+                        || !call.owner.equals("dev/engine_room/flywheel/backend/compile/core/Compile$ProgramStitcher")
+                        || !call.name.equals("preLink")) continue;
+                AbstractInsnNode previous = previousOpcode(instruction);
+                if (!(previous instanceof InvokeDynamicInsnNode dynamic)) {
+                    throw new AssertionError("PipelineCompiler preLink argument is not a lambda");
+                }
+                for (Object argument : dynamic.bsmArgs) {
+                    if (!(argument instanceof Handle handle) || !handle.getOwner().equals(pipeline.name)) continue;
+                    return pipeline.methods.stream()
+                            .filter(candidate -> candidate.name.equals(handle.getName())
+                                    && candidate.desc.equals(handle.getDesc()))
+                            .findFirst().orElseThrow(() -> new AssertionError(
+                                    "Missing PipelineCompiler preLink lambda body"));
+                }
+            }
+        }
+        throw new AssertionError("Resolved PipelineCompiler does not register ProgramStitcher.preLink");
     }
 
     private static AbstractInsnNode previousOpcode(AbstractInsnNode instruction) {
