@@ -6,6 +6,12 @@ Do not replay Flywheel's `preLink` callback against an Iris-owned `ShaderInstanc
 
 The existing `FlywheelPreLinkBindingRecorder` is the correct first boundary: execute the callback against a recorder, capture only declarative name/location pairs, and reject every operation outside that contract. It must remain disconnected from the live linker until the source transformation is proven.
 
+## Callback execution and recorder trust boundary
+
+The audited Flywheel source revision calls `preLink.accept(out)` after attaching both shader objects and immediately before `glLinkProgram(handle)` in the stock `ProgramLinker`. `ProgramStitcher.compile` supplies the stored callback to that linker, then invokes `postLink` on the returned program. The custom `IrisIntermediateProgramLinker` overrides `link` and never invokes the supplied callback; this is the exact point where the contract is currently dropped.
+
+The target `PipelineCompiler` callback body in the audited source contains only the six `bindAttribLocation` and seven `bindFragDataLocation` calls recorded by the prototype. `GlProgram` implements those through GL calls on its native handle. The recorder overrides the GL-touching instance methods on `GlProgram`, but it is not a general sandbox: it cannot intercept direct static LWJGL calls or unrelated side effects inside an arbitrary callback. Do not treat `capture(Consumer<GlProgram>)` as safe for untrusted callbacks. Its current safety argument is limited to the inspected target Flywheel callback body.
+
 ## Safe application point
 
 The only viable integration point in the current architecture is before Iris compiles/links the composed shader sources:
