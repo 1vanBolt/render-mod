@@ -4,7 +4,7 @@
 
 Source/API audit only. No runtime code, dependency, configuration, or installed-mod changes.
 
-Pinned upstream source snapshots:
+Reviewed upstream source snapshots:
 - Flywheel: `Engine-Room/Flywheel`, branch `1.21.1/dev`, commit `dbc2c6318e7626298948e6d75734350a2cd99044` (the 2026-09-20 version-bump commit associated with the 1.0.7-48 publication).
 - Iris: `IrisShaders/Iris`, commit `eb7afb99f747cc8ed5ee4072119539035d33cefd` (build declares Iris 1.8.14 and Minecraft 1.21.1).
 
