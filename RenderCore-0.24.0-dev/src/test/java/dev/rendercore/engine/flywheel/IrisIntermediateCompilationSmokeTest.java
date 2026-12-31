@@ -1,7 +1,6 @@
 package dev.rendercore.engine.flywheel;
 
 import dev.engine_room.flywheel.backend.compile.core.CompilationHarness;
-import dev.engine_room.flywheel.backend.compile.core.ProgramLinker;
 import dev.engine_room.flywheel.backend.gl.shader.GlProgram;
 import dev.engine_room.flywheel.backend.gl.shader.GlShader;
 import dev.engine_room.flywheel.backend.gl.shader.ShaderType;
