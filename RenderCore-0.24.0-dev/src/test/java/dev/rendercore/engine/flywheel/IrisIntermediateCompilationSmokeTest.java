@@ -71,6 +71,8 @@ public final class IrisIntermediateCompilationSmokeTest {
         cache.delete();
 
         testHarnessDeleteRemainsReusable();
+        testHarnessFallsBackToStockCompiler();
+        testHarnessFallsBackWhenFactoryProviderThrows();
     }
 
     private static void testHarnessDeleteRemainsReusable() {
@@ -95,6 +97,60 @@ public final class IrisIntermediateCompilationSmokeTest {
         GlProgram second = harness.get("second");
         require(second == IrisUnavailableGlProgram.INSTANCE,
                 "Flywheel deleteAll cache clear must leave the harness reusable");
+        harness.delete();
+    }
+
+
+    private static void testHarnessFallsBackToStockCompiler() {
+        java.util.concurrent.atomic.AtomicInteger fallbackCalls = new java.util.concurrent.atomic.AtomicInteger();
+        CompilationHarness.KeyCompiler<String> irisCompiler = (key, loader, shaderCache, programLinker) -> {
+            GlShader vertex = shaderCache.compile(GlslVersion.V150, ShaderType.VERTEX,
+                    "fallback_vertex_" + key, ignored -> { },
+                    List.of(component("fallback_vertex_" + key, "void main() {}")));
+            GlShader fragment = shaderCache.compile(GlslVersion.V150, ShaderType.FRAGMENT,
+                    "fallback_fragment_" + key, ignored -> { },
+                    List.of(component("fallback_fragment_" + key, "void main() {}")));
+            return programLinker.link(List.of(vertex, fragment), ignored -> { });
+        };
+        CompilationHarness.KeyCompiler<String> stockCompiler = (key, loader, shaderCache, programLinker) -> {
+            fallbackCalls.incrementAndGet();
+            return IrisUnavailableGlProgram.INSTANCE;
+        };
+        CompilationHarness<String> stock =
+                new CompilationHarness<>("instancing", null, stockCompiler);
+        IrisIntermediateCompilationHarness<String> harness =
+                new IrisIntermediateCompilationHarness<>("instancing", irisCompiler,
+                        ignored -> ignoredSources -> java.util.Optional.empty(), stock);
+
+        GlProgram result = harness.get("unsupported");
+        require(result == IrisUnavailableGlProgram.INSTANCE,
+                "fallback must return the original Flywheel compiler result");
+        require(fallbackCalls.get() == 1,
+                "unsupported Iris program must invoke the original Flywheel compiler");
+        harness.delete();
+    }
+
+
+    private static void testHarnessFallsBackWhenFactoryProviderThrows() {
+        java.util.concurrent.atomic.AtomicInteger fallbackCalls = new java.util.concurrent.atomic.AtomicInteger();
+        CompilationHarness.KeyCompiler<String> irisCompiler = (key, loader, shaderCache, programLinker) -> {
+            throw new AssertionError("Iris compiler must not run when factory resolution fails");
+        };
+        CompilationHarness.KeyCompiler<String> stockCompiler = (key, loader, shaderCache, programLinker) -> {
+            fallbackCalls.incrementAndGet();
+            return IrisUnavailableGlProgram.INSTANCE;
+        };
+        CompilationHarness<String> stock =
+                new CompilationHarness<>("instancing", null, stockCompiler);
+        IrisIntermediateCompilationHarness<String> harness =
+                new IrisIntermediateCompilationHarness<>("instancing", irisCompiler,
+                        ignored -> { throw new IllegalStateException("synthetic factory failure"); }, stock);
+
+        GlProgram result = harness.get("factory-failure");
+        require(result == IrisUnavailableGlProgram.INSTANCE,
+                "factory failure must preserve the stock Flywheel result");
+        require(fallbackCalls.get() == 1,
+                "factory resolution failure must invoke the original Flywheel compiler");
         harness.delete();
     }
 

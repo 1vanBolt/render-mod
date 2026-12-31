@@ -82,6 +82,10 @@ public final class FlywheelIrisVertexRepackerSmokeTest {
                                                      int sourceOffset,
                                                      ByteBuffer expectedDestination,
                                                      int expectedOffset) {
+        // NeoForge's Gradle runtime may set org.lwjgl.librarypath to its transient
+        // native runner directory. CI has produced truncated copies there; let
+        // LWJGL extract the matching native from the declared testRuntimeOnly jar.
+        System.clearProperty("org.lwjgl.librarypath");
         ByteBuffer nativeSource = ByteBuffer.allocateDirect(FlywheelIrisVertexRepacker.STRIDE);
         ByteBuffer nativeDestination = ByteBuffer.allocateDirect(FlywheelIrisVertexRepacker.STRIDE);
         for (int i = 0; i < FlywheelIrisVertexRepacker.STRIDE; i++) {

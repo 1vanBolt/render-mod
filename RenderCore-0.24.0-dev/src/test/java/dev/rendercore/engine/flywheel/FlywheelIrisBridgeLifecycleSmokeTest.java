@@ -35,6 +35,15 @@ public final class FlywheelIrisBridgeLifecycleSmokeTest {
         require(!FlywheelIrisBridgeLifecycle.isExtendedVertexFormatActive(),
                 "backend may disable the ABI after disposing its extended pools");
 
+        java.util.concurrent.atomic.AtomicInteger invalidations = new java.util.concurrent.atomic.AtomicInteger();
+        Runnable invalidator = invalidations::incrementAndGet;
+        Runnable unregister = FlywheelIrisBridgeLifecycle.registerProgramInvalidator(invalidator);
+        FlywheelIrisBridgeLifecycle.onIrisPipelineCreated();
+        require(invalidations.get() == 1, "Iris pipeline creation must invalidate registered programs");
+        unregister.run();
+        FlywheelIrisBridgeLifecycle.onIrisPipelineInvalidated();
+        require(invalidations.get() == 1, "unregistered invalidators must not be called again");
+
         System.out.println("FlywheelIrisBridgeLifecycleSmokeTest: PASS");
     }
 
