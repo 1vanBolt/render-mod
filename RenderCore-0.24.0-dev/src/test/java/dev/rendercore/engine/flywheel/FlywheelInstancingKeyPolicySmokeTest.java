@@ -2,13 +2,27 @@ package dev.rendercore.engine.flywheel;
 
 import dev.engine_room.flywheel.api.material.LightShader;
 import dev.engine_room.flywheel.api.material.MaterialShaders;
+import dev.engine_room.flywheel.api.instance.InstanceType;
 import dev.engine_room.flywheel.backend.compile.ContextShader;
 import dev.engine_room.flywheel.backend.compile.PipelineCompiler.PipelineProgramKey;
 import dev.engine_room.flywheel.backend.compile.PipelineCompiler.OitMode;
 import net.minecraft.resources.ResourceLocation;
 
+import java.lang.reflect.Proxy;
+
 /** Table-driven checks for fail-closed Flywheel instancing key routing. */
 public final class FlywheelInstancingKeyPolicySmokeTest {
+    private static final InstanceType<?> INSTANCE_TYPE = (InstanceType<?>) Proxy.newProxyInstance(
+            InstanceType.class.getClassLoader(), new Class<?>[]{InstanceType.class},
+            (proxy, method, args) -> {
+                Class<?> type = method.getReturnType();
+                if (type == boolean.class) return false;
+                if (type == int.class) return 0;
+                if (type == long.class) return 0L;
+                if (type == float.class) return 0.0f;
+                if (type == double.class) return 0.0d;
+                return null;
+            });
     private static final MaterialShaders DEFAULT_SHADERS = shaders(
             "material/default.vert", "material/default.frag");
     private static final MaterialShaders CUSTOM_SHADERS = shaders(
@@ -55,7 +69,7 @@ public final class FlywheelInstancingKeyPolicySmokeTest {
 
     private static PipelineProgramKey key(ContextShader context, LightShader light, MaterialShaders shaders,
                                           boolean cutout, boolean debug, OitMode oit) {
-        return new PipelineProgramKey(null, context, light, shaders, cutout, debug, oit);
+        return new PipelineProgramKey(INSTANCE_TYPE, context, light, shaders, cutout, debug, oit);
     }
 
     private static MaterialShaders shaders(String vertex, String fragment) {
