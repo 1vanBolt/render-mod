@@ -429,3 +429,14 @@ tasks.register('flywheelPreLinkBindingApplierSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('flywheelPreLinkBindingApplierSmokeTest')
 }
+
+
+tasks.register('flywheelIrisSamplerReservationPolicySmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.FlywheelIrisSamplerReservationPolicySmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('flywheelIrisSamplerReservationPolicySmokeTest')
+}
