@@ -75,15 +75,44 @@ The GL ordering itself is coherent for the wrapper: uniform-block bindings are s
 
 The five UBO binding points do not themselves bind or update the Flywheel UBO buffers. The eventual DrawManager must bind/update the correct Flywheel uniform buffers every frame/draw, in addition to the Iris/Flywheel per-draw matrices and material uniforms. A Java callback being invoked is not proof that the GL state or texture/UBO contents are equivalent.
 
+## Additional blocker: Iris/Flywheel texture-unit allocation collision
+
+The target source snapshots expose a concrete texture-unit namespace conflict in the current Iris-backed instancing path.
+
+Flywheel's `GlTextureUnit` maps `T0`–`T9` directly to texture units 0–9. Its `Samplers` constants are:
+
+| Flywheel sampler | Unit |
+|---|---:|
+| diffuse / overlay / light | 0 / 1 / 2 |
+| crumbling | 3 |
+| instance buffer | 4 |
+| light LUT | 5 |
+| light sections | 6 |
+| OIT depth range / coefficients / noise | 7 / 8 / 9 |
+
+The Iris 1.8.14 target source defines `WORLD_RESERVED_TEXTURE_UNITS = {0, 1, 2}`. `ProgramSamplers.Builder` starts dynamic allocation at unit 0 and skips only reserved units, so its first dynamic sampler is assigned unit 3. Iris registers world depth samplers (`depthtex0`, `depthtex1`, `depthtex2`), render-target samplers (`colortex*`), DH depth samplers, noise, custom textures, and optional normal/specular samplers through this dynamic allocator.
+
+The current Flywheel instancing `Pipeline.onLink` assigns `_flw_instances` to unit 4, `_flw_lightLut` to unit 5, and `_flw_lightSections` to unit 6. Iris can independently allocate its own active samplers to those same units. `ExtendedShader.apply()` calls `ProgramSamplers.update()` on every apply, so Iris rebinds its textures on the units it owns. The result can be a real alias: Flywheel vertex samplers and shaderpack samplers may sample the same unit while expecting different textures. Whether a particular shaderpack hits the collision depends on its active sampler set; the allocator does not reserve 4–6 for Flywheel.
+
+This is not fixed by setting Flywheel sampler uniforms once in `postLink`. Uniform values and texture-unit texture bindings are separate state, and Iris re-applies its own texture bindings later.
+
+Candidate integration strategies:
+
+1. **Per-RenderCore-program reservation:** make Iris reserve units 3–9 for RenderCore-owned Flywheel programs only, so Iris dynamic samplers start at 10. Do not globally waste those units for every ordinary shaderpack program. The DrawManager must bind Flywheel textures on the reserved units after Iris applies the shader.
+2. **Shared allocation:** register Flywheel's active samplers through Iris' `ProgramSamplers.Builder`, then pass the allocated unit mapping to the Flywheel wrapper and DrawManager. This is architecturally cleaner but requires a supported seam into Iris' sampler-builder creation.
+3. Do not ship a hard-coded remap without checking the active shaderpack sampler count, GL texture-unit limits, per-stage limits, and every texture binding site.
+
+Required runtime probe: with a shaderpack that actively uses multiple world-depth/custom samplers, record Iris sampler assignments and GL texture bindings before and after repeated `ShaderInstance.apply()` calls; verify Flywheel's instance buffer/light LUT/light sections remain distinct and correct. This check is mandatory before enabling the Iris/Flywheel backend. The current branch does not implement a reservation or remap and does not claim MakeUp compatibility.
+
 ## Required next steps before enabling
 
 1. Complete any additional bytecode checks needed for lifecycle paths not covered by the current smoke test.
 2. Prove the final Iris vertex shader's input locations match all six Flywheel attribute bindings, including extended layout variants.
 3. Keep Flywheel fragment-output/OIT bindings out of the current Iris fragment stage. If a future backend owns Flywheel fragment shaders, separately prove its active output/draw-buffer mapping for every OIT mode.
-4. Verify active sampler locations/units for the three instancing samplers and prove their values survive repeated Iris `ShaderInstance.apply()` calls; confirm fragment-only samplers are harmless no-ops.
+4. Resolve the Iris/Flywheel texture-unit collision with a per-program reservation or shared sampler allocator; verify active sampler locations/units and repeated `ShaderInstance.apply()` behavior.
 5. Verify the five Flywheel UBO buffers are bound and updated on the actual DrawManager path, not merely assigned program block indices.
 6. Trace `pipeline.onLink` and `contextShader.onLink` under Iris' program bind/apply semantics.
-7. Add a guarded runtime probe for the post-link state before enabling the backend.
+7. Add a guarded runtime probe for sampler bindings, UBO state, and the post-link path before enabling the backend.
 8. Keep the existing backend gate closed until all of the above and OpenGL integration validation pass.
 
 ## Current status
