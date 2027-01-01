@@ -39,8 +39,27 @@ public final class FlywheelIrisShaderCreationScopeSmokeTest {
 
         check(!FlywheelIrisShaderCreationScope.owns("rendercore_flywheel_block"),
                 "closing outer scope clears ownership");
+
+        FlywheelIrisShaderCreationScope.Scope outer =
+                FlywheelIrisShaderCreationScope.enter("outer");
+        FlywheelIrisShaderCreationScope.Scope inner =
+                FlywheelIrisShaderCreationScope.enter("inner");
+        check(rejectsClose(outer), "out-of-order close is rejected");
+        inner.close();
+        outer.close();
+        check(rejectsClose(outer), "duplicate close is rejected");
+
         check(rejectsBlankName(), "blank names are rejected");
         System.out.println("FlywheelIrisShaderCreationScopeSmokeTest: PASS");
+    }
+
+    private static boolean rejectsClose(FlywheelIrisShaderCreationScope.Scope scope) {
+        try {
+            scope.close();
+            return false;
+        } catch (IllegalStateException expected) {
+            return true;
+        }
     }
 
     private static boolean rejectsBlankName() {
