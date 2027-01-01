@@ -171,3 +171,16 @@ Added `FlywheelIrisSamplerReservationPolicy` and `FlywheelIrisSamplerReservation
 - A small first-fit allocator model verifies that the scoped set produces T3, then T7+, while the ordinary Iris set remains unchanged.
 
 The allocator model is explicitly a test aid, not Iris' implementation. This prototype is not wired into the shader factory, Iris constructor, or a Mixin. The current caller-controlled `derivedName` still does not provide a trustworthy positive discriminator; a future integration must introduce and validate a RenderCore-owned marker before passing the scoped flag. The smoke test is wired into Gradle `check`.
+
+
+## Positive RenderCore shader-construction discriminator prototype
+
+Added `FlywheelIrisShaderCreationScope` as a stricter alternative to trusting the caller-controlled `derivedName` string.
+
+- `IrisFlywheelShaderFactory.create` enters a thread-local, exact-name scope immediately around the synchronous Iris `createShader` / `createShadowShader` call.
+- A future Iris `ExtendedShader` constructor hook can positively identify the program only when both the constructor's name matches the active scope and construction occurs on the same thread.
+- Nested construction scopes restore the previous marker; closing on another thread, closing out of order, or closing twice fails closed.
+- The marker is not a string-prefix convention and cannot be activated merely by passing a matching `derivedName` outside the RenderCore factory call.
+- A dependency-free smoke test covers exact matching, non-matching names, nested restoration, and scope cleanup; it is wired into Gradle `check`.
+
+This remains a discriminator prototype only. No Iris constructor Mixin consumes it yet, and no sampler reservation is applied at runtime. The exact resolved Iris constructor bytecode and injection descriptor still need validation before adding that hook.
