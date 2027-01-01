@@ -70,17 +70,20 @@ public final class IrisFlywheelShaderFactory {
             IrisRenderingPipelineAccessorMixin access =
                     (IrisRenderingPipelineAccessorMixin) activePipeline;
 
-            if (resolved.shadowPass()) {
-                return Optional.of(access.rendercore$createShadowShader(
-                        derivedName, derived.get(), resolved.programId(), fallbackAlpha,
-                        IrisVertexFormats.TERRAIN, false, false, false, false));
-            }
+            try (FlywheelIrisShaderCreationScope ignored =
+                         FlywheelIrisShaderCreationScope.enter(derivedName)) {
+                if (resolved.shadowPass()) {
+                    return Optional.of(access.rendercore$createShadowShader(
+                            derivedName, derived.get(), resolved.programId(), fallbackAlpha,
+                            IrisVertexFormats.TERRAIN, false, false, false, false));
+                }
 
-            FogMode fogMode = embedded ? FogMode.PER_VERTEX : FogMode.OFF;
-            return Optional.of(access.rendercore$createShader(
-                    derivedName, derived.get(), resolved.programId(), fallbackAlpha,
-                    IrisVertexFormats.TERRAIN, fogMode,
-                    false, false, false, false, false));
+                FogMode fogMode = embedded ? FogMode.PER_VERTEX : FogMode.OFF;
+                return Optional.of(access.rendercore$createShader(
+                        derivedName, derived.get(), resolved.programId(), fallbackAlpha,
+                        IrisVertexFormats.TERRAIN, fogMode,
+                        false, false, false, false, false));
+            }
         } catch (IOException | LinkageError | RuntimeException exception) {
             RenderCoreLog.error("FlywheelIrisShaderFactory rejected Iris shader creation", exception);
             return Optional.empty();
