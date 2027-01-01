@@ -27,6 +27,14 @@ public final class FlywheelIrisShaderCreationScopeSmokeTest {
             }
             check(FlywheelIrisShaderCreationScope.owns("rendercore_flywheel_block"),
                     "closing nested scope restores outer ownership");
+
+            try (FlywheelIrisShaderCreationScope.Scope sameName =
+                         FlywheelIrisShaderCreationScope.enter("rendercore_flywheel_block")) {
+                check(FlywheelIrisShaderCreationScope.owns("rendercore_flywheel_block"),
+                        "nested scope with the same name is still positively scoped");
+            }
+            check(FlywheelIrisShaderCreationScope.owns("rendercore_flywheel_block"),
+                    "same-name nested scope restores the exact outer frame");
         }
 
         check(!FlywheelIrisShaderCreationScope.owns("rendercore_flywheel_block"),
