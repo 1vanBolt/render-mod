@@ -1,0 +1,50 @@
+package dev.rendercore.engine.flywheel;
+
+/** Dependency-free checks for the positive, synchronous shader-ownership marker. */
+public final class FlywheelIrisShaderCreationScopeSmokeTest {
+    private FlywheelIrisShaderCreationScopeSmokeTest() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        check(!FlywheelIrisShaderCreationScope.owns("rendercore_test"),
+                "no shader is owned outside a scope");
+
+        try (FlywheelIrisShaderCreationScope.Scope ignored =
+                     FlywheelIrisShaderCreationScope.enter("rendercore_flywheel_block")) {
+            check(FlywheelIrisShaderCreationScope.owns("rendercore_flywheel_block"),
+                    "exact active name is owned");
+            check(!FlywheelIrisShaderCreationScope.owns("rendercore_flywheel_other"),
+                    "different name is not owned");
+            check(!FlywheelIrisShaderCreationScope.owns(null),
+                    "null name is not owned");
+
+            try (FlywheelIrisShaderCreationScope.Scope nested =
+                         FlywheelIrisShaderCreationScope.enter("rendercore_flywheel_shadow")) {
+                check(FlywheelIrisShaderCreationScope.owns("rendercore_flywheel_shadow"),
+                        "nested scope temporarily owns its exact name");
+                check(!FlywheelIrisShaderCreationScope.owns("rendercore_flywheel_block"),
+                        "outer name is not active inside nested scope");
+            }
+            check(FlywheelIrisShaderCreationScope.owns("rendercore_flywheel_block"),
+                    "closing nested scope restores outer ownership");
+        }
+
+        check(!FlywheelIrisShaderCreationScope.owns("rendercore_flywheel_block"),
+                "closing outer scope clears ownership");
+        check(rejectsBlankName(), "blank names are rejected");
+        System.out.println("FlywheelIrisShaderCreationScopeSmokeTest: PASS");
+    }
+
+    private static boolean rejectsBlankName() {
+        try {
+            FlywheelIrisShaderCreationScope.enter("  ");
+            return false;
+        } catch (IllegalArgumentException expected) {
+            return true;
+        }
+    }
+
+    private static void check(boolean condition, String message) {
+        if (!condition) throw new AssertionError(message);
+    }
+}
