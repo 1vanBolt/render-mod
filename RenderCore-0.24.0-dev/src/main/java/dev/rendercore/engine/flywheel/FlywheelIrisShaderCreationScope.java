@@ -10,7 +10,7 @@ package dev.rendercore.engine.flywheel;
  * future, separately validated Iris constructor hook.</p>
  */
 public final class FlywheelIrisShaderCreationScope {
-    private static final ThreadLocal<String> ACTIVE_NAME = new ThreadLocal<>();
+    private static final ThreadLocal<Frame> ACTIVE = new ThreadLocal<>();
 
     private FlywheelIrisShaderCreationScope() {
     }
@@ -19,26 +19,35 @@ public final class FlywheelIrisShaderCreationScope {
         if (shaderName == null || shaderName.isBlank()) {
             throw new IllegalArgumentException("shaderName must not be blank");
         }
-        String previous = ACTIVE_NAME.get();
-        ACTIVE_NAME.set(shaderName);
-        return new Scope(Thread.currentThread(), shaderName, previous);
+        Frame frame = new Frame(shaderName, ACTIVE.get());
+        ACTIVE.set(frame);
+        return new Scope(Thread.currentThread(), frame);
     }
 
     /** True only while this exact name is being constructed inside the scoped factory call. */
     public static boolean owns(String shaderName) {
-        return shaderName != null && shaderName.equals(ACTIVE_NAME.get());
+        Frame frame = ACTIVE.get();
+        return shaderName != null && frame != null && shaderName.equals(frame.shaderName);
+    }
+
+    private static final class Frame {
+        private final String shaderName;
+        private final Frame previous;
+
+        private Frame(String shaderName, Frame previous) {
+            this.shaderName = shaderName;
+            this.previous = previous;
+        }
     }
 
     public static final class Scope implements AutoCloseable {
         private final Thread owner;
-        private final String enteredName;
-        private final String previousName;
+        private final Frame frame;
         private boolean closed;
 
-        private Scope(Thread owner, String enteredName, String previousName) {
+        private Scope(Thread owner, Frame frame) {
             this.owner = owner;
-            this.enteredName = enteredName;
-            this.previousName = previousName;
+            this.frame = frame;
         }
 
         @Override
@@ -49,13 +58,13 @@ public final class FlywheelIrisShaderCreationScope {
             if (Thread.currentThread() != owner) {
                 throw new IllegalStateException("shader creation scope closed on a different thread");
             }
-            if (!enteredName.equals(ACTIVE_NAME.get())) {
+            if (ACTIVE.get() != frame) {
                 throw new IllegalStateException("shader creation scopes must close in LIFO order");
             }
-            if (previousName == null) {
-                ACTIVE_NAME.remove();
+            if (frame.previous == null) {
+                ACTIVE.remove();
             } else {
-                ACTIVE_NAME.set(previousName);
+                ACTIVE.set(frame.previous);
             }
             closed = true;
         }
