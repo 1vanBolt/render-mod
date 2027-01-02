@@ -196,6 +196,11 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
             }
             if (call.owner.equals("org/spongepowered/asm/mixin/injection/invoke/arg/Args")
                     && call.name.equals("set") && call.desc.equals("(ILjava/lang/Object;)V")) {
+                AbstractInsnNode index = instruction;
+                for (int i = 0; i < 5; i++) index = previousCode(index);
+                if (!isIntegerConstant(index, 1)) {
+                    throw new AssertionError("Mixin must replace Args[1] (reserved Set), never Args[0]");
+                }
                 writesBuilderReservedSet = true;
             }
         }
