@@ -2,7 +2,7 @@ package dev.rendercore.engine.flywheel;
 
 import java.util.Set;
 
-/** Dependency-free checks for the future Iris constructor hook decision point. */
+/** Dependency-free checks for the active Iris constructor hook decision point. */
 public final class FlywheelIrisSamplerReservationHookSmokeTest {
     private static final Set<Integer> IRIS_RESERVED = Set.of(0, 1, 2);
 
