@@ -24,6 +24,23 @@ public final class IrisExtendedShaderBytecodeSmokeTest {
             "net/irisshaders/iris/pipeline/programs/ExtendedShader.class";
     private static final String SAMPLERS_OWNER =
             "net/irisshaders/iris/gl/program/ProgramSamplers";
+    private static final String RESERVED_FIELD_OWNER =
+            "net/irisshaders/iris/samplers/IrisSamplers";
+    private static final String RESERVED_FIELD_NAME = "WORLD_RESERVED_TEXTURE_UNITS";
+    private static final String RESERVED_FIELD_DESC =
+            "Lcom/google/common/collect/ImmutableSet;";
+    private static final String BUILDER_DESC =
+            "(ILjava/util/Set;)Lnet/irisshaders/iris/gl/program/ProgramSamplers$Builder;";
+    private static final String TARGET_CONSTRUCTOR_DESC =
+            "(Lnet/minecraft/server/packs/resources/ResourceProvider;Ljava/lang/String;"
+                    + "Lcom/mojang/blaze3d/vertex/VertexFormat;Z"
+                    + "Lnet/irisshaders/iris/gl/framebuffer/GlFramebuffer;"
+                    + "Lnet/irisshaders/iris/gl/framebuffer/GlFramebuffer;"
+                    + "Lnet/irisshaders/iris/gl/blending/BlendModeOverride;"
+                    + "Lnet/irisshaders/iris/gl/blending/AlphaTest;"
+                    + "Ljava/util/function/Consumer;Ljava/util/function/BiConsumer;Z"
+                    + "Lnet/irisshaders/iris/pipeline/IrisRenderingPipeline;"
+                    + "Ljava/util/List;Lnet/irisshaders/iris/uniforms/custom/CustomUniforms;)V";
 
     private IrisExtendedShaderBytecodeSmokeTest() {
     }
@@ -51,10 +68,16 @@ public final class IrisExtendedShaderBytecodeSmokeTest {
                 if (!"<init>".equals(method.name)) continue;
 
                 int callsInConstructor = 0;
+                boolean loadsWorldReservedUnits = false;
                 for (AbstractInsnNode instruction : method.instructions) {
                     if (instruction instanceof FieldInsnNode field
                             && field.getOpcode() == Opcodes.GETSTATIC) {
                         staticFieldLoads.add(field.owner + "." + field.name + " : " + field.desc);
+                        if (RESERVED_FIELD_OWNER.equals(field.owner)
+                                && RESERVED_FIELD_NAME.equals(field.name)
+                                && RESERVED_FIELD_DESC.equals(field.desc)) {
+                            loadsWorldReservedUnits = true;
+                        }
                     }
                     if (instruction instanceof MethodInsnNode call
                             && call.getOpcode() == Opcodes.INVOKESTATIC
@@ -63,7 +86,18 @@ public final class IrisExtendedShaderBytecodeSmokeTest {
                         callsInConstructor++;
                         builderCalls++;
                         constructors.add(method.desc + " -> " + call.desc);
+                        if (!TARGET_CONSTRUCTOR_DESC.equals(method.desc)) {
+                            throw new AssertionError("ProgramSamplers.builder moved to an unexpected "
+                                    + "ExtendedShader constructor: " + method.desc);
+                        }
+                        if (!BUILDER_DESC.equals(call.desc)) {
+                            throw new AssertionError("ProgramSamplers.builder descriptor changed: " + call.desc);
+                        }
                     }
+                }
+                if (callsInConstructor == 1 && !loadsWorldReservedUnits) {
+                    throw new AssertionError("The builder constructor no longer loads "
+                            + RESERVED_FIELD_OWNER + "." + RESERVED_FIELD_NAME);
                 }
                 if (callsInConstructor > 1) {
                     throw new AssertionError("ExtendedShader constructor contains multiple ProgramSamplers.builder calls: "
