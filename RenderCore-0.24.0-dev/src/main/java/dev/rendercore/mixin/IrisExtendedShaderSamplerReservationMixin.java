@@ -2,6 +2,7 @@ package dev.rendercore.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
 import dev.rendercore.engine.flywheel.FlywheelIrisSamplerReservationHook;
+import net.irisshaders.iris.gl.sampler.SamplerLimits;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyArgs;
@@ -33,7 +34,9 @@ public abstract class IrisExtendedShaderSamplerReservationMixin {
     private void rendercore$reserveFlywheelVertexSamplers(
             Args args,
             @Local(argsOnly = true) String constructorShaderName) {
-        int maxTextureUnits = (Integer) args.get(0);
+        // ProgramSamplers.builder's first argument is the GL program handle, not a texture-unit limit.
+        // Read Iris' own cached fragment-stage limit, which is the allocator limit used by its Builder.
+        int maxTextureUnits = SamplerLimits.get().getMaxTextureUnits();
         @SuppressWarnings("unchecked")
         Set<Integer> irisReservedUnits = (Set<Integer>) args.get(1);
         args.set(1, FlywheelIrisSamplerReservationHook.reservedUnits(
