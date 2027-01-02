@@ -56,6 +56,7 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
             ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
             ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
             return isFlywheelIrisRuntimePresent()
+                    && hasClassResource(loader, "com.llamalad7.mixinextras.sugar.Local")
                     && hasField(loader, "net.irisshaders.iris.samplers.IrisSamplers",
                             "WORLD_RESERVED_TEXTURE_UNITS", "Lcom/google/common/collect/ImmutableSet;")
                     && hasMethod(loader, "net.irisshaders.iris.gl.sampler.SamplerLimits",
@@ -203,6 +204,15 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                     method.name.equals(methodName)
                             && method.desc.equals(descriptor)
                             && (((method.access & Opcodes.ACC_STATIC) != 0) == requireStatic));
+        } catch (IOException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private static boolean hasClassResource(ClassLoader loader, String className) {
+        String resourceName = className.replace('.', '/') + ".class";
+        try (InputStream input = loader.getResourceAsStream(resourceName)) {
+            return input != null;
         } catch (IOException | RuntimeException | LinkageError ignored) {
             return false;
         }
