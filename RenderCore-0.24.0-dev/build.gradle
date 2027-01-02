@@ -48,6 +48,9 @@ dependencies {
 
     // Compile-only Iris target; the user modpack supplies the actual Iris runtime.
     compileOnly "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
+    // Resolve the same Iris artifact at test runtime so ASM can inspect its exact target bytecode.
+    // This does not package Iris into RenderCore or change the game runtime dependency model.
+    testRuntimeOnly "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
 
     // These APIs are needed by standalone smoke-test compilation/execution.
     testImplementation "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:${project.flywheel_target_version}"
@@ -449,4 +452,13 @@ tasks.register('flywheelIrisShaderCreationScopeSmokeTest', JavaExec) {
 
 tasks.named('check') {
     dependsOn tasks.named('flywheelIrisShaderCreationScopeSmokeTest')
+}
+
+tasks.register('irisExtendedShaderBytecodeSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.IrisExtendedShaderBytecodeSmokeTest'
+}
+tasks.named('check') {
+    dependsOn tasks.named('irisExtendedShaderBytecodeSmokeTest')
 }
