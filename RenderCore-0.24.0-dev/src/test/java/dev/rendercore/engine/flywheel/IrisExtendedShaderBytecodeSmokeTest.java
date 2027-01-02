@@ -24,8 +24,6 @@ public final class IrisExtendedShaderBytecodeSmokeTest {
             "net/irisshaders/iris/pipeline/programs/ExtendedShader.class";
     private static final String SAMPLERS_OWNER =
             "net/irisshaders/iris/gl/program/ProgramSamplers";
-    private static final String IRIS_SAMPLERS_OWNER =
-            "net/irisshaders/iris/gl/sampler/IrisSamplers";
 
     private IrisExtendedShaderBytecodeSmokeTest() {
     }
