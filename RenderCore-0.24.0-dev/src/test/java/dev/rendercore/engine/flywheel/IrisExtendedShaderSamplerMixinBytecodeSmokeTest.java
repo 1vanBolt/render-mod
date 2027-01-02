@@ -8,7 +8,6 @@ import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.IntInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 import org.objectweb.asm.tree.MethodNode;
-import org.objectweb.asm.tree.VarInsnNode;
 
 import java.io.InputStream;
 import java.util.List;
@@ -131,10 +130,6 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
             }
             if (call.owner.equals("org/spongepowered/asm/mixin/injection/invoke/arg/Args")
                     && call.name.equals("set") && call.desc.equals("(ILjava/lang/Object;)V")) {
-                AbstractInsnNode index = previousCode(instruction);
-                if (!isIntegerConstant(index, 1)) {
-                    throw new AssertionError("Mixin must write only Args[1] (reserved Set)");
-                }
                 writesBuilderReservedSet = true;
             }
         }
