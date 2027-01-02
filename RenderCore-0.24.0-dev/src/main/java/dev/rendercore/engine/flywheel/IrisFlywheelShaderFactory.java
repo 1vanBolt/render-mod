@@ -70,7 +70,7 @@ public final class IrisFlywheelShaderFactory {
             IrisRenderingPipelineAccessorMixin access =
                     (IrisRenderingPipelineAccessorMixin) activePipeline;
 
-            try (FlywheelIrisShaderCreationScope ignored =
+            try (FlywheelIrisShaderCreationScope.Scope ignored =
                          FlywheelIrisShaderCreationScope.enter(derivedName)) {
                 if (resolved.shadowPass()) {
                     return Optional.of(access.rendercore$createShadowShader(
