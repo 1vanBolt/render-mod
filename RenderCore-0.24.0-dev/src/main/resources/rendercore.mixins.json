@@ -14,7 +14,8 @@
     "FlywheelMeshPoolMixin",
     "FlywheelPooledMeshMixin",
     "IrisRenderingPipelineAccessorMixin",
-    "IrisRenderingPipelineLifecycleMixin"
+    "IrisRenderingPipelineLifecycleMixin",
+    "IrisExtendedShaderSamplerReservationMixin"
   ],
   "injectors": {
     "defaultRequire": 1
