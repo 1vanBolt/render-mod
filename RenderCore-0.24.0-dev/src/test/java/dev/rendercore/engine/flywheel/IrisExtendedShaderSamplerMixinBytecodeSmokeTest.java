@@ -104,18 +104,31 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
             throw new AssertionError("Iris dynamic sampler allocator no longer skips reserved units/capacity");
         }
 
+        AnnotationNode mixinAnnotation = annotation(mixin.visibleAnnotations,
+                "Lorg/spongepowered/asm/mixin/Mixin;");
+        Object targets = value(mixinAnnotation, "targets");
+        if (!(targets instanceof List<?> targetList)
+                || !targetList.contains("net.irisshaders.iris.pipeline.programs.ExtendedShader")
+                || !Boolean.FALSE.equals(value(mixinAnnotation, "remap"))) {
+            throw new AssertionError("Mixin must target the exact non-remapped Iris ExtendedShader class");
+        }
+
         MethodNode handler = method(mixin, "rendercore$reserveFlywheelVertexSamplers",
                 "(Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;Ljava/lang/String;)V");
         AnnotationNode modifyArgs = annotation(handler.visibleAnnotations,
                 "Lorg/spongepowered/asm/mixin/injection/ModifyArgs;");
         if (modifyArgs == null) throw new AssertionError("Missing @ModifyArgs");
+        if (!Boolean.FALSE.equals(value(modifyArgs, "remap"))) {
+            throw new AssertionError("@ModifyArgs target must remain non-remapped");
+        }
         if (!TARGET_CONSTRUCTOR.equals(singleStringValue(value(modifyArgs, "method")))) {
             throw new AssertionError("@ModifyArgs no longer targets the exact ExtendedShader constructor");
         }
         AnnotationNode at = nestedAnnotation(value(modifyArgs, "at"));
         if (!"INVOKE".equals(value(at, "value"))
                 || !("Lnet/irisshaders/iris/gl/program/ProgramSamplers;builder" + BUILDER)
-                        .equals(value(at, "target"))) {
+                        .equals(value(at, "target"))
+                || !Boolean.FALSE.equals(value(at, "remap"))) {
             throw new AssertionError("@ModifyArgs invocation target changed");
         }
 
