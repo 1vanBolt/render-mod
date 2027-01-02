@@ -25,6 +25,8 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
             "net/irisshaders/iris/pipeline/programs/ExtendedShader.class";
     private static final String LIMITS_CLASS =
             "net/irisshaders/iris/gl/sampler/SamplerLimits.class";
+    private static final String BUILDER_CLASS =
+            "net/irisshaders/iris/gl/program/ProgramSamplers$Builder.class";
     private static final String TARGET_CONSTRUCTOR =
             "(Lnet/minecraft/server/packs/resources/ResourceProvider;Ljava/lang/String;"
                     + "Lcom/mojang/blaze3d/vertex/VertexFormat;Z"
@@ -46,6 +48,7 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
         ClassNode mixin = read(loader, MIXIN_CLASS);
         ClassNode target = read(loader, TARGET_CLASS);
         ClassNode limits = read(loader, LIMITS_CLASS);
+        ClassNode builder = read(loader, BUILDER_CLASS);
 
         MethodNode constructor = method(target, "<init>", TARGET_CONSTRUCTOR);
         MethodInsnNode builderCall = null;
@@ -79,6 +82,27 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
 
         method(limits, "get", "()Lnet/irisshaders/iris/gl/sampler/SamplerLimits;");
         method(limits, "getMaxTextureUnits", "()I");
+
+        MethodNode builderConstructor = method(builder, "<init>", "(ILjava/util/Set;)V");
+        if (!hasInvocation(builderConstructor, "net/irisshaders/iris/gl/sampler/SamplerLimits",
+                "get", "()Lnet/irisshaders/iris/gl/sampler/SamplerLimits;")
+                || !hasInvocation(builderConstructor, "net/irisshaders/iris/gl/sampler/SamplerLimits",
+                "getMaxTextureUnits", "()I")
+                || !hasFieldAccess(builderConstructor, "remainingUnits")
+                || !hasFieldAccess(builderConstructor, "nextUnit")
+                || !hasFieldAccess(builderConstructor, "reservedTextureUnits")) {
+            throw new AssertionError("Iris sampler Builder no longer derives capacity from SamplerLimits and reserved set");
+        }
+        MethodNode dynamicSampler = method(builder, "addDynamicSampler",
+                "(Lnet/irisshaders/iris/gl/texture/TextureType;Ljava/util/function/IntSupplier;"
+                        + "Lnet/irisshaders/iris/gl/sampler/GlSampler;Z"
+                        + "Lnet/irisshaders/iris/gl/state/ValueUpdateNotifier;[Ljava/lang/String;)Z");
+        if (!hasFieldAccess(dynamicSampler, "remainingUnits")
+                || !hasFieldAccess(dynamicSampler, "nextUnit")
+                || !hasFieldAccess(dynamicSampler, "reservedTextureUnits")
+                || !hasInvocation(dynamicSampler, "java/util/Set", "contains", "(Ljava/lang/Object;)Z")) {
+            throw new AssertionError("Iris dynamic sampler allocator no longer skips reserved units/capacity");
+        }
 
         MethodNode handler = method(mixin, "rendercore$reserveFlywheelVertexSamplers",
                 "(Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;Ljava/lang/String;)V");
@@ -143,6 +167,7 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
         System.out.println("  ProgramSamplers.builder first arg = ShaderInstance.getId()");
         System.out.println("  sampler limit source = SamplerLimits.get().getMaxTextureUnits()");
         System.out.println("  constructor shader name = @Local(argsOnly = true)");
+        System.out.println("  Iris Builder allocator = SamplerLimits + reserved-unit skip");
     }
 
     private static ClassNode read(ClassLoader loader, String resource) throws Exception {
@@ -152,6 +177,26 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
             new ClassReader(input).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
             return node;
         }
+    }
+
+    private static boolean hasInvocation(MethodNode method, String owner, String name, String descriptor) {
+        for (AbstractInsnNode instruction = method.instructions.getFirst();
+             instruction != null; instruction = instruction.getNext()) {
+            if (instruction instanceof MethodInsnNode call
+                    && call.owner.equals(owner) && call.name.equals(name) && call.desc.equals(descriptor)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasFieldAccess(MethodNode method, String name) {
+        for (AbstractInsnNode instruction = method.instructions.getFirst();
+             instruction != null; instruction = instruction.getNext()) {
+            if (instruction instanceof org.objectweb.asm.tree.FieldInsnNode field
+                    && field.name.equals(name)) return true;
+        }
+        return false;
     }
 
     private static MethodNode method(ClassNode type, String name, String descriptor) {
