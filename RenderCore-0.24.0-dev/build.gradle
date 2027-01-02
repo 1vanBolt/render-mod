@@ -46,6 +46,9 @@ dependencies {
     // compileOnly keeps Flywheel external: Create/NTM continue to supply the runtime jar.
     compileOnly "dev.engine-room.flywheel:flywheel-neoforge-1.21.1:${project.flywheel_target_version}"
 
+    // NeoForge 21.1.265 supplies MixinExtras 0.5.5 at runtime; compile against that exact API only.
+    compileOnly 'io.github.llamalad7:mixinextras-neoforge:0.5.5'
+
     // Compile-only Iris target; the user modpack supplies the actual Iris runtime.
     compileOnly "maven.modrinth:YL57xq9U:${project.iris_target_maven_version}"
     // Resolve the same Iris artifact at test runtime so ASM can inspect its exact target bytecode.
