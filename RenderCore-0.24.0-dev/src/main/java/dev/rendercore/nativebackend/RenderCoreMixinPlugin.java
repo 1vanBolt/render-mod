@@ -58,6 +58,10 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
             return isFlywheelIrisRuntimePresent()
                     && hasField(loader, "net.irisshaders.iris.samplers.IrisSamplers",
                             "WORLD_RESERVED_TEXTURE_UNITS", "Lcom/google/common/collect/ImmutableSet;")
+                    && hasMethod(loader, "net.irisshaders.iris.gl.sampler.SamplerLimits",
+                            "get", "()Lnet/irisshaders/iris/gl/sampler/SamplerLimits;", true)
+                    && hasMethod(loader, "net.irisshaders.iris.gl.sampler.SamplerLimits",
+                            "getMaxTextureUnits", "()I", false)
                     && hasFlywheelIrisSamplerBuilderSeam(loader);
         }
         if (mixinClassName.endsWith(".IrisRenderingPipelineLifecycleMixin")) {
