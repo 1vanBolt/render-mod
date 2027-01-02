@@ -184,3 +184,14 @@ Added `FlywheelIrisShaderCreationScope` as a stricter alternative to trusting th
 - A dependency-free smoke test covers exact matching, non-matching names, nested restoration, and scope cleanup; it is wired into Gradle `check`.
 
 This remains a discriminator prototype only. No Iris constructor Mixin consumes it yet, and no sampler reservation is applied at runtime. The exact resolved Iris constructor bytecode and injection descriptor still need validation before adding that hook.
+
+
+## Follow-up implementation: scoped Iris sampler reservation
+
+The earlier "no reservation mixin" status above describes the state at the time of that audit and is superseded by the implementation now present in this branch.
+
+`IrisExtendedShaderSamplerReservationMixin` modifies the reserved-set argument at the exact `ExtendedShader` constructor call to `ProgramSamplers.builder`. The constructor's shader-name argument is captured with MixinExtras `@Local(argsOnly = true)`, then checked against the active same-thread factory scope. Ordinary Iris shaders are unchanged; only the positively scoped RenderCore Flywheel program reserves T4/T5/T6.
+
+A source-level reinspection found and corrected a critical parameter misunderstanding before enabling the hook: Iris calls `ProgramSamplers.builder(this.getId(), WORLD_RESERVED_TEXTURE_UNITS)`. The first argument is the GL program handle, not the available texture-unit count. The hook now reads the fragment-stage allocation limit from `SamplerLimits.get().getMaxTextureUnits()`, exactly as Iris' own Builder does. The Mixin plugin gates application on that API's exact method descriptors as well as the constructor and reserved-field ABI.
+
+`IrisExtendedShaderSamplerMixinBytecodeSmokeTest` verifies the target constructor's first argument producer, the sampler-limit source used by the Mixin, exact injection descriptors, and args-only name capture. It is included in Gradle `check`. CI success confirms compile and bytecode smoke tests only; no in-game GL validation is claimed. The renderer gate remains closed.
