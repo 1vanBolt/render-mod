@@ -27,6 +27,10 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
             "net/irisshaders/iris/gl/sampler/SamplerLimits.class";
     private static final String BUILDER_CLASS =
             "net/irisshaders/iris/gl/program/ProgramSamplers$Builder.class";
+    private static final String CREATOR_CLASS =
+            "net/irisshaders/iris/pipeline/programs/ShaderCreator.class";
+    private static final String PIPELINE_CLASS =
+            "net/irisshaders/iris/pipeline/IrisRenderingPipeline.class";
     private static final String TARGET_CONSTRUCTOR =
             "(Lnet/minecraft/server/packs/resources/ResourceProvider;Ljava/lang/String;"
                     + "Lcom/mojang/blaze3d/vertex/VertexFormat;Z"
@@ -49,6 +53,8 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
         ClassNode target = read(loader, TARGET_CLASS);
         ClassNode limits = read(loader, LIMITS_CLASS);
         ClassNode builder = read(loader, BUILDER_CLASS);
+        ClassNode creator = read(loader, CREATOR_CLASS);
+        ClassNode pipeline = read(loader, PIPELINE_CLASS);
 
         MethodNode constructor = method(target, "<init>", TARGET_CONSTRUCTOR);
         MethodInsnNode builderCall = null;
@@ -78,6 +84,29 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
                 || !getProgram.name.equals("getId")
                 || !getProgram.desc.equals("()I")) {
             throw new AssertionError("ProgramSamplers.builder first argument is no longer ShaderInstance.getId()");
+        }
+
+        String shaderCreatorDescriptor = null;
+        for (MethodNode candidate : creator.methods) {
+            if (!candidate.name.equals("create")) continue;
+            if (hasInvocation(candidate, "net/irisshaders/iris/pipeline/programs/ExtendedShader",
+                    "<init>", TARGET_CONSTRUCTOR)) {
+                if (shaderCreatorDescriptor != null) {
+                    throw new AssertionError("Multiple ShaderCreator.create methods construct ExtendedShader");
+                }
+                shaderCreatorDescriptor = candidate.desc;
+            }
+        }
+        if (shaderCreatorDescriptor == null) {
+            throw new AssertionError("ShaderCreator.create no longer synchronously constructs ExtendedShader");
+        }
+        if (!hasInvocation(method(pipeline, "createShader",
+                        findMethodDescriptor(pipeline, "createShader")),
+                "net/irisshaders/iris/pipeline/programs/ShaderCreator", "create", shaderCreatorDescriptor)
+                || !hasInvocation(method(pipeline, "createShadowShader",
+                        findMethodDescriptor(pipeline, "createShadowShader")),
+                "net/irisshaders/iris/pipeline/programs/ShaderCreator", "create", shaderCreatorDescriptor)) {
+            throw new AssertionError("Iris world/shadow shader creation no longer calls ShaderCreator synchronously");
         }
 
         method(limits, "get", "()Lnet/irisshaders/iris/gl/sampler/SamplerLimits;");
@@ -219,6 +248,17 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
                     && field.name.equals(name)) return true;
         }
         return false;
+    }
+
+    private static String findMethodDescriptor(ClassNode type, String name) {
+        List<String> descriptors = type.methods.stream()
+                .filter(candidate -> candidate.name.equals(name))
+                .map(candidate -> candidate.desc)
+                .toList();
+        if (descriptors.size() != 1) {
+            throw new AssertionError("Expected one " + type.name + "." + name + " method, found " + descriptors);
+        }
+        return descriptors.get(0);
     }
 
     private static MethodNode method(ClassNode type, String name, String descriptor) {
