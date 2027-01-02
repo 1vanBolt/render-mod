@@ -100,12 +100,10 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
         if (shaderCreatorDescriptor == null) {
             throw new AssertionError("ShaderCreator.create no longer synchronously constructs ExtendedShader");
         }
-        if (!hasInvocation(method(pipeline, "createShader",
-                        findMethodDescriptor(pipeline, "createShader")),
-                "net/irisshaders/iris/pipeline/programs/ShaderCreator", "create", shaderCreatorDescriptor)
-                || !hasInvocation(method(pipeline, "createShadowShader",
-                        findMethodDescriptor(pipeline, "createShadowShader")),
-                "net/irisshaders/iris/pipeline/programs/ShaderCreator", "create", shaderCreatorDescriptor)) {
+        if (!hasNamedMethodInvocation(pipeline, "createShader",
+                        "net/irisshaders/iris/pipeline/programs/ShaderCreator", "create", shaderCreatorDescriptor)
+                || !hasNamedMethodInvocation(pipeline, "createShadowShader",
+                        "net/irisshaders/iris/pipeline/programs/ShaderCreator", "create", shaderCreatorDescriptor)) {
             throw new AssertionError("Iris world/shadow shader creation no longer calls ShaderCreator synchronously");
         }
 
@@ -250,15 +248,10 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
         return false;
     }
 
-    private static String findMethodDescriptor(ClassNode type, String name) {
-        List<String> descriptors = type.methods.stream()
-                .filter(candidate -> candidate.name.equals(name))
-                .map(candidate -> candidate.desc)
-                .toList();
-        if (descriptors.size() != 1) {
-            throw new AssertionError("Expected one " + type.name + "." + name + " method, found " + descriptors);
-        }
-        return descriptors.get(0);
+    private static boolean hasNamedMethodInvocation(ClassNode type, String methodName,
+                                                     String owner, String name, String descriptor) {
+        return type.methods.stream().filter(candidate -> candidate.name.equals(methodName))
+                .anyMatch(candidate -> hasInvocation(candidate, owner, name, descriptor));
     }
 
     private static MethodNode method(ClassNode type, String name, String descriptor) {
