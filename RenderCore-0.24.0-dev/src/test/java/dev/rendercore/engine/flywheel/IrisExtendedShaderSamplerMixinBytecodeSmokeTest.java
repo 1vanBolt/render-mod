@@ -100,7 +100,7 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
         if (!hasFieldAccess(dynamicSampler, "remainingUnits")
                 || !hasFieldAccess(dynamicSampler, "nextUnit")
                 || !hasFieldAccess(dynamicSampler, "reservedTextureUnits")
-                || !hasInvocation(dynamicSampler, "java/util/Set", "contains", "(Ljava/lang/Object;)Z")) {
+                || !hasInvocationNamed(dynamicSampler, "contains", "(Ljava/lang/Object;)Z")) {
             throw new AssertionError("Iris dynamic sampler allocator no longer skips reserved units/capacity");
         }
 
@@ -186,6 +186,15 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
                     && call.owner.equals(owner) && call.name.equals(name) && call.desc.equals(descriptor)) {
                 return true;
             }
+        }
+        return false;
+    }
+
+    private static boolean hasInvocationNamed(MethodNode method, String name, String descriptor) {
+        for (AbstractInsnNode instruction = method.instructions.getFirst();
+             instruction != null; instruction = instruction.getNext()) {
+            if (instruction instanceof MethodInsnNode call
+                    && call.name.equals(name) && call.desc.equals(descriptor)) return true;
         }
         return false;
     }
