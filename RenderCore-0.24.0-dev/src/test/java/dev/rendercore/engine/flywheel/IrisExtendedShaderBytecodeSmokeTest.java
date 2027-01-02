@@ -86,6 +86,10 @@ public final class IrisExtendedShaderBytecodeSmokeTest {
                         callsInConstructor++;
                         builderCalls++;
                         constructors.add(method.desc + " -> " + call.desc);
+                        if (!loadsWorldReservedUnits) {
+                            throw new AssertionError("ProgramSamplers.builder is reached before the "
+                                    + RESERVED_FIELD_OWNER + "." + RESERVED_FIELD_NAME + " GETSTATIC load");
+                        }
                         if (!TARGET_CONSTRUCTOR_DESC.equals(method.desc)) {
                             throw new AssertionError("ProgramSamplers.builder moved to an unexpected "
                                     + "ExtendedShader constructor: " + method.desc);
