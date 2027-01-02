@@ -96,3 +96,27 @@ That behavior is correct for the current Iris-owned ShaderInstance experiment, b
 Keep the existing intermediate ShaderInstance path separate and fail-closed. A future Flywheel-owned path should have its own linker/factory and its own program type. It can use the stock Flywheel `ProgramLinker` to preserve pre-link behavior, then wrap the returned raw handle in an Iris-aware `GlProgram` subclass as described above. Its post-link initializer must receive the exact active pipeline and pass-specific flipped-target supplier; it must not reuse stale pipeline state from a prior reload.
 
 The first useful implementation milestone is not backend registration. It is an isolated source-level program wrapper with deterministic post-link setup, bind/unbind, and single-owner deletion tests, followed by a composed GLSL fixture that exercises the real Flywheel fragment ABI. Only after those pass should the instancing Engine/DrawManager path be connected.
+
+
+## Runtime sampler-reservation hook and ABI regression guard
+
+The constructor seam is now implemented as a narrowly scoped client Mixin in `IrisExtendedShaderSamplerReservationMixin`.
+
+- It targets only the exact `ExtendedShader` constructor descriptor and the exact `ProgramSamplers.builder(int, Set)` invocation.
+- MixinExtras `@Local(argsOnly = true)` captures the constructor's `String name` parameter at that invocation. The helper requires both that exact name and the active same-thread `FlywheelIrisShaderCreationScope`.
+- Ordinary Iris shader construction retains the original `WORLD_RESERVED_TEXTURE_UNITS`; only the positively scoped RenderCore Flywheel program receives T4/T5/T6.
+- The Mixin plugin additionally requires the exact reserved field, the exact builder call, and the `SamplerLimits.get()` / `getMaxTextureUnits()` ABI before applying the Mixin.
+- NeoForge 21.1.265 supplies MixinExtras 0.5.5 at runtime; RenderCore uses a compile-only dependency and does not bundle it.
+
+### Important argument correction
+
+The exact Iris source shows that `ProgramSamplers.builder(int, Set)` receives `this.getId()` as its first argument. That value is the OpenGL program handle, **not** a texture-unit count. The hook therefore reads the allocator limit from Iris' own `SamplerLimits.get().getMaxTextureUnits()` singleton and modifies only the second argument (the reserved-unit set).
+
+A dedicated `IrisExtendedShaderSamplerMixinBytecodeSmokeTest` now guards this distinction against the resolved target artifact and the compiled Mixin class. It verifies:
+- the exact target constructor calls `ProgramSamplers.builder` with `ShaderInstance.getId()` as its first argument;
+- the handler obtains the texture-unit limit from `SamplerLimits`, never from `Args[0]`;
+- the handler reads/replaces only the reserved-set argument `Args[1]`;
+- the exact constructor/invocation descriptors remain pinned; and
+- the shader-name parameter is captured with `@Local(argsOnly = true)`.
+
+The test is wired into Gradle `check`. This is a bytecode/ABI regression guard, not a live Mixin application or GL test. The hook still requires in-game validation of sampler assignments, repeated `ShaderInstance.apply()`, active shaderpack sampler capacity, and Flywheel texture bindings before any renderer gate may be enabled.
