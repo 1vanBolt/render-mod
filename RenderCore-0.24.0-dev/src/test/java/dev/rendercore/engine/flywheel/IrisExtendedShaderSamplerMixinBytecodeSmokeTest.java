@@ -109,7 +109,7 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
         AnnotationNode modifyArgs = annotation(handler.visibleAnnotations,
                 "Lorg/spongepowered/asm/mixin/injection/ModifyArgs;");
         if (modifyArgs == null) throw new AssertionError("Missing @ModifyArgs");
-        if (!TARGET_CONSTRUCTOR.equals(value(modifyArgs, "method"))) {
+        if (!TARGET_CONSTRUCTOR.equals(singleStringValue(value(modifyArgs, "method")))) {
             throw new AssertionError("@ModifyArgs no longer targets the exact ExtendedShader constructor");
         }
         AnnotationNode at = nestedAnnotation(value(modifyArgs, "at"));
@@ -226,6 +226,14 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
             if (Objects.equals(annotation.values.get(i), name)) return annotation.values.get(i + 1);
         }
         return null;
+    }
+
+    private static String singleStringValue(Object value) {
+        if (value instanceof String string) return string;
+        if (value instanceof List<?> list && list.size() == 1 && list.get(0) instanceof String string) {
+            return string;
+        }
+        throw new AssertionError("Expected one method descriptor string, got " + value);
     }
 
     private static AnnotationNode nestedAnnotation(Object value) {
