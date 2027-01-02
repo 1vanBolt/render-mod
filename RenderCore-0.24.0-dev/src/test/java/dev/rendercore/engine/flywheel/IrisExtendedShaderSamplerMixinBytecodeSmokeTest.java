@@ -1,0 +1,208 @@
+package dev.rendercore.engine.flywheel;
+
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.AnnotationNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.IntInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
+
+import java.io.InputStream;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Guards the runtime Mixin against a subtle but fatal ABI mistake:
+ * ProgramSamplers.builder's first argument is a GL program handle, not a
+ * texture-unit limit. The limit must come from Iris' SamplerLimits singleton.
+ */
+public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
+    private static final String MIXIN_CLASS =
+            "dev/rendercore/mixin/IrisExtendedShaderSamplerReservationMixin.class";
+    private static final String TARGET_CLASS =
+            "net/irisshaders/iris/pipeline/programs/ExtendedShader.class";
+    private static final String LIMITS_CLASS =
+            "net/irisshaders/iris/gl/sampler/SamplerLimits.class";
+    private static final String TARGET_CONSTRUCTOR =
+            "(Lnet/minecraft/server/packs/resources/ResourceProvider;Ljava/lang/String;"
+                    + "Lcom/mojang/blaze3d/vertex/VertexFormat;Z"
+                    + "Lnet/irisshaders/iris/gl/framebuffer/GlFramebuffer;"
+                    + "Lnet/irisshaders/iris/gl/framebuffer/GlFramebuffer;"
+                    + "Lnet/irisshaders/iris/gl/blending/BlendModeOverride;"
+                    + "Lnet/irisshaders/iris/gl/blending/AlphaTest;"
+                    + "Ljava/util/function/Consumer;Ljava/util/function/BiConsumer;Z"
+                    + "Lnet/irisshaders/iris/pipeline/IrisRenderingPipeline;"
+                    + "Ljava/util/List;Lnet/irisshaders/iris/uniforms/custom/CustomUniforms;)V";
+    private static final String BUILDER =
+            "(ILjava/util/Set;)Lnet/irisshaders/iris/gl/program/ProgramSamplers$Builder;";
+
+    private IrisExtendedShaderSamplerMixinBytecodeSmokeTest() {
+    }
+
+    public static void main(String[] args) throws Exception {
+        ClassLoader loader = IrisExtendedShaderSamplerMixinBytecodeSmokeTest.class.getClassLoader();
+        ClassNode mixin = read(loader, MIXIN_CLASS);
+        ClassNode target = read(loader, TARGET_CLASS);
+        ClassNode limits = read(loader, LIMITS_CLASS);
+
+        MethodNode constructor = method(target, "<init>", TARGET_CONSTRUCTOR);
+        MethodInsnNode builderCall = null;
+        for (AbstractInsnNode instruction = constructor.instructions.getFirst();
+             instruction != null; instruction = instruction.getNext()) {
+            if (instruction instanceof MethodInsnNode call
+                    && call.getOpcode() == Opcodes.INVOKESTATIC
+                    && call.owner.equals("net/irisshaders/iris/gl/program/ProgramSamplers")
+                    && call.name.equals("builder")) {
+                if (builderCall != null) throw new AssertionError("Multiple ProgramSamplers.builder calls");
+                builderCall = call;
+                if (!BUILDER.equals(call.desc)) {
+                    throw new AssertionError("Unexpected ProgramSamplers.builder descriptor: " + call.desc);
+                }
+            }
+        }
+        if (builderCall == null) throw new AssertionError("Exact ExtendedShader constructor lost builder call");
+
+        AbstractInsnNode prior = previousCode(builderCall);
+        if (!(prior instanceof org.objectweb.asm.tree.FieldInsnNode field)
+                || !field.owner.equals("net/irisshaders/iris/samplers/IrisSamplers")
+                || !field.name.equals("WORLD_RESERVED_TEXTURE_UNITS")) {
+            throw new AssertionError("Expected Iris reserved set immediately before ProgramSamplers.builder");
+        }
+        prior = previousCode(prior);
+        if (!(prior instanceof MethodInsnNode getProgram)
+                || !getProgram.name.equals("getId")
+                || !getProgram.desc.equals("()I")) {
+            throw new AssertionError("ProgramSamplers.builder first argument is no longer ShaderInstance.getId()");
+        }
+
+        method(limits, "get", "()Lnet/irisshaders/iris/gl/sampler/SamplerLimits;");
+        method(limits, "getMaxTextureUnits", "()I");
+
+        MethodNode handler = method(mixin, "rendercore$reserveFlywheelVertexSamplers",
+                "(Lorg/spongepowered/asm/mixin/injection/invoke/arg/Args;Ljava/lang/String;)V");
+        AnnotationNode modifyArgs = annotation(handler.visibleAnnotations,
+                "Lorg/spongepowered/asm/mixin/injection/ModifyArgs;");
+        if (modifyArgs == null) throw new AssertionError("Missing @ModifyArgs");
+        if (!TARGET_CONSTRUCTOR.equals(value(modifyArgs, "method"))) {
+            throw new AssertionError("@ModifyArgs no longer targets the exact ExtendedShader constructor");
+        }
+        AnnotationNode at = nestedAnnotation(value(modifyArgs, "at"));
+        if (!"INVOKE".equals(value(at, "value"))
+                || !("Lnet/irisshaders/iris/gl/program/ProgramSamplers;builder" + BUILDER)
+                        .equals(value(at, "target"))) {
+            throw new AssertionError("@ModifyArgs invocation target changed");
+        }
+
+        List<AnnotationNode>[] parameterAnnotations = handler.visibleParameterAnnotations;
+        if (parameterAnnotations == null || parameterAnnotations.length < 2) {
+            throw new AssertionError("Missing handler parameter annotations");
+        }
+        AnnotationNode local = annotation(parameterAnnotations[1],
+                "Lcom/llamalad7/mixinextras/sugar/Local;");
+        if (local == null || !Boolean.TRUE.equals(value(local, "argsOnly"))) {
+            throw new AssertionError("Shader-name capture must use @Local(argsOnly = true)");
+        }
+
+        boolean readsSamplerLimits = false;
+        boolean readsTextureLimit = false;
+        boolean readsBuilderReservedSet = false;
+        boolean writesBuilderReservedSet = false;
+        for (AbstractInsnNode instruction = handler.instructions.getFirst();
+             instruction != null; instruction = instruction.getNext()) {
+            if (!(instruction instanceof MethodInsnNode call)) continue;
+            if (call.owner.equals("net/irisshaders/iris/gl/sampler/SamplerLimits")
+                    && call.name.equals("get") && call.desc.equals("()Lnet/irisshaders/iris/gl/sampler/SamplerLimits;")) {
+                readsSamplerLimits = true;
+            }
+            if (call.owner.equals("net/irisshaders/iris/gl/sampler/SamplerLimits")
+                    && call.name.equals("getMaxTextureUnits") && call.desc.equals("()I")) {
+                readsTextureLimit = true;
+            }
+            if (call.owner.equals("org/spongepowered/asm/mixin/injection/invoke/arg/Args")
+                    && call.name.equals("get") && call.desc.equals("(I)Ljava/lang/Object;")) {
+                AbstractInsnNode index = previousCode(instruction);
+                if (!isIntegerConstant(index, 1)) {
+                    throw new AssertionError("Mixin must read only Args[1] (reserved Set), never Args[0] (program handle)");
+                }
+                readsBuilderReservedSet = true;
+            }
+            if (call.owner.equals("org/spongepowered/asm/mixin/injection/invoke/arg/Args")
+                    && call.name.equals("set") && call.desc.equals("(ILjava/lang/Object;)V")) {
+                AbstractInsnNode index = previousCode(instruction);
+                if (!isIntegerConstant(index, 1)) {
+                    throw new AssertionError("Mixin must write only Args[1] (reserved Set)");
+                }
+                writesBuilderReservedSet = true;
+            }
+        }
+        if (!readsSamplerLimits || !readsTextureLimit || !readsBuilderReservedSet || !writesBuilderReservedSet) {
+            throw new AssertionError("Mixin does not use Iris' real sampler limit and only replace reserved Set: "
+                    + "limits=" + readsSamplerLimits + "/" + readsTextureLimit
+                    + ", argsRead=" + readsBuilderReservedSet + ", argsWrite=" + writesBuilderReservedSet);
+        }
+
+        System.out.println("IrisExtendedShaderSamplerMixinBytecodeSmokeTest: PASS");
+        System.out.println("  ProgramSamplers.builder first arg = ShaderInstance.getId()");
+        System.out.println("  sampler limit source = SamplerLimits.get().getMaxTextureUnits()");
+        System.out.println("  constructor shader name = @Local(argsOnly = true)");
+    }
+
+    private static ClassNode read(ClassLoader loader, String resource) throws Exception {
+        try (InputStream input = loader.getResourceAsStream(resource)) {
+            if (input == null) throw new AssertionError("Missing class resource: " + resource);
+            ClassNode node = new ClassNode();
+            new ClassReader(input).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            return node;
+        }
+    }
+
+    private static MethodNode method(ClassNode type, String name, String descriptor) {
+        return type.methods.stream()
+                .filter(candidate -> candidate.name.equals(name) && candidate.desc.equals(descriptor))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("Missing method " + type.name + "." + name + descriptor));
+    }
+
+    private static AnnotationNode annotation(List<AnnotationNode> annotations, String descriptor) {
+        if (annotations == null) return null;
+        return annotations.stream().filter(value -> value.desc.equals(descriptor)).findFirst().orElse(null);
+    }
+
+    private static Object value(AnnotationNode annotation, String name) {
+        if (annotation == null || annotation.values == null) return null;
+        for (int i = 0; i < annotation.values.size(); i += 2) {
+            if (Objects.equals(annotation.values.get(i), name)) return annotation.values.get(i + 1);
+        }
+        return null;
+    }
+
+    private static AnnotationNode nestedAnnotation(Object value) {
+        if (value instanceof AnnotationNode annotation) return annotation;
+        if (value instanceof List<?> list && !list.isEmpty() && list.get(0) instanceof AnnotationNode annotation) {
+            return annotation;
+        }
+        throw new AssertionError("Expected nested @At annotation, got " + value);
+    }
+
+    private static AbstractInsnNode previousCode(AbstractInsnNode instruction) {
+        AbstractInsnNode previous = instruction.getPrevious();
+        while (previous != null && previous.getOpcode() < 0) previous = previous.getPrevious();
+        if (previous == null) throw new AssertionError("Unexpected beginning of instruction stream");
+        return previous;
+    }
+
+    private static boolean isIntegerConstant(AbstractInsnNode instruction, int expected) {
+        if (instruction == null) return false;
+        if (instruction instanceof IntInsnNode value) return value.operand == expected;
+        if (instruction.getOpcode() == Opcodes.ICONST_0) return expected == 0;
+        if (instruction.getOpcode() == Opcodes.ICONST_1) return expected == 1;
+        if (instruction.getOpcode() == Opcodes.ICONST_2) return expected == 2;
+        if (instruction.getOpcode() == Opcodes.ICONST_3) return expected == 3;
+        if (instruction.getOpcode() == Opcodes.ICONST_4) return expected == 4;
+        if (instruction.getOpcode() == Opcodes.ICONST_5) return expected == 5;
+        return false;
+    }
+}
