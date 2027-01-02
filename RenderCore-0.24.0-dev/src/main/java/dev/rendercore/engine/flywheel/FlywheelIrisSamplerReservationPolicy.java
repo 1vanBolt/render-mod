@@ -9,9 +9,9 @@ import java.util.Set;
  * Pure policy for the Iris sampler units that must remain unavailable to Iris'
  * dynamic sampler allocator when a RenderCore Flywheel vertex program is used.
  *
- * <p>This policy is deliberately not wired into Iris or a Mixin. The caller
- * must positively identify a RenderCore-owned Flywheel program before passing
- * {@code true}; ordinary Iris programs must always pass {@code false}.</p>
+ * <p>The constructor hook consumes this policy only after the exact shader
+ * name matches the active same-thread RenderCore creation scope. Ordinary
+ * Iris programs must always pass {@code false}.</p>
  */
 public final class FlywheelIrisSamplerReservationPolicy {
     private static final Set<Integer> FLYWHEEL_VERTEX_UNITS = Set.of(4, 5, 6);
