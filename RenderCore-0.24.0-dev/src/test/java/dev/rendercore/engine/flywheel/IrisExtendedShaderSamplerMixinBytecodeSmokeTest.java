@@ -159,12 +159,14 @@ public final class IrisExtendedShaderSamplerMixinBytecodeSmokeTest {
             throw new AssertionError("@ModifyArgs invocation target changed");
         }
 
-        List<AnnotationNode>[] parameterAnnotations = handler.visibleParameterAnnotations;
-        if (parameterAnnotations == null || parameterAnnotations.length < 2) {
-            throw new AssertionError("Missing handler parameter annotations");
+        List<AnnotationNode>[] parameterAnnotations = handler.invisibleParameterAnnotations;
+        AnnotationNode local = parameterAnnotations == null || parameterAnnotations.length < 2
+                ? null : annotation(parameterAnnotations[1], "Lcom/llamalad7/mixinextras/sugar/Local;");
+        if (local == null && handler.visibleParameterAnnotations != null
+                && handler.visibleParameterAnnotations.length > 1) {
+            local = annotation(handler.visibleParameterAnnotations[1],
+                    "Lcom/llamalad7/mixinextras/sugar/Local;");
         }
-        AnnotationNode local = annotation(parameterAnnotations[1],
-                "Lcom/llamalad7/mixinextras/sugar/Local;");
         if (local == null || !Boolean.TRUE.equals(value(local, "argsOnly"))) {
             throw new AssertionError("Shader-name capture must use @Local(argsOnly = true)");
         }
