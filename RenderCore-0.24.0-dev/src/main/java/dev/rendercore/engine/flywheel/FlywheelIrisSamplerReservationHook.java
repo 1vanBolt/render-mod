@@ -4,9 +4,9 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Narrow decision point for a future Iris ExtendedShader constructor hook.
+ * Decision point consumed by the Iris ExtendedShader constructor Mixin.
  * It combines the exact shader-name scope with the pure reservation policy.
- * This class does not modify Iris or GL state and is not itself a Mixin.
+ * This class does not modify GL state; the Mixin applies its returned set.
  */
 public final class FlywheelIrisSamplerReservationHook {
     private FlywheelIrisSamplerReservationHook() {
