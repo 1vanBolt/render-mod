@@ -475,3 +475,14 @@ tasks.register('irisExtendedShaderBytecodeSmokeTest', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('irisExtendedShaderBytecodeSmokeTest')
 }
+
+
+tasks.register('irisExtendedShaderSamplerMixinBytecodeSmokeTest', JavaExec) {
+    dependsOn tasks.named('testClasses')
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.rendercore.engine.flywheel.IrisExtendedShaderSamplerMixinBytecodeSmokeTest'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('irisExtendedShaderSamplerMixinBytecodeSmokeTest')
+}
