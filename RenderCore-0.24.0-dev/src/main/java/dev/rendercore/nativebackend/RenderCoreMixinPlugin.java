@@ -52,6 +52,19 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                             "createShadowShader", "(Ljava/lang/String;Lnet/irisshaders/iris/shaderpack/programs/ProgramSource;Lnet/irisshaders/iris/shaderpack/loading/ProgramId;Lnet/irisshaders/iris/gl/blending/AlphaTest;Lcom/mojang/blaze3d/vertex/VertexFormat;ZZZZ)Lnet/minecraft/client/renderer/ShaderInstance;",
                             false);
         }
+        if (mixinClassName.endsWith(".IrisExtendedShaderSamplerReservationMixin")) {
+            ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
+            ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
+            return isFlywheelIrisRuntimePresent()
+                    && hasClassResource(loader, "com.llamalad7.mixinextras.sugar.Local")
+                    && hasField(loader, "net.irisshaders.iris.samplers.IrisSamplers",
+                            "WORLD_RESERVED_TEXTURE_UNITS", "Lcom/google/common/collect/ImmutableSet;")
+                    && hasMethod(loader, "net.irisshaders.iris.gl.sampler.SamplerLimits",
+                            "get", "()Lnet/irisshaders/iris/gl/sampler/SamplerLimits;", true)
+                    && hasMethod(loader, "net.irisshaders.iris.gl.sampler.SamplerLimits",
+                            "getMaxTextureUnits", "()I", false)
+                    && hasFlywheelIrisSamplerBuilderSeam(loader);
+        }
         if (mixinClassName.endsWith(".IrisRenderingPipelineLifecycleMixin")) {
             ClassLoader contextLoader = Thread.currentThread().getContextClassLoader();
             ClassLoader loader = contextLoader != null ? contextLoader : RenderCoreMixinPlugin.class.getClassLoader();
@@ -65,6 +78,25 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
         return true;
     }
 
+
+    /** Verify the exact ExtendedShader constructor and sampler-builder call before applying the hook. */
+    private static boolean hasFlywheelIrisSamplerBuilderSeam(ClassLoader loader) {
+        String constructorDescriptor = "(Lnet/minecraft/server/packs/resources/ResourceProvider;"
+                + "Ljava/lang/String;Lcom/mojang/blaze3d/vertex/VertexFormat;Z"
+                + "Lnet/irisshaders/iris/gl/framebuffer/GlFramebuffer;"
+                + "Lnet/irisshaders/iris/gl/framebuffer/GlFramebuffer;"
+                + "Lnet/irisshaders/iris/gl/blending/BlendModeOverride;"
+                + "Lnet/irisshaders/iris/gl/blending/AlphaTest;"
+                + "Ljava/util/function/Consumer;Ljava/util/function/BiConsumer;Z"
+                + "Lnet/irisshaders/iris/pipeline/IrisRenderingPipeline;"
+                + "Ljava/util/List;Lnet/irisshaders/iris/uniforms/custom/CustomUniforms;)V";
+        return hasMethodInvocation(loader,
+                "net.irisshaders.iris.pipeline.programs.ExtendedShader",
+                "<init>", constructorDescriptor, false,
+                "net/irisshaders/iris/gl/program/ProgramSamplers",
+                "builder",
+                "(ILjava/util/Set;)Lnet/irisshaders/iris/gl/program/ProgramSamplers$Builder;");
+    }
 
     /**
      * Verify the exact static factory and exact ProgramStitcher invocation before
@@ -172,6 +204,15 @@ public final class RenderCoreMixinPlugin implements IMixinConfigPlugin {
                     method.name.equals(methodName)
                             && method.desc.equals(descriptor)
                             && (((method.access & Opcodes.ACC_STATIC) != 0) == requireStatic));
+        } catch (IOException | RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
+
+    private static boolean hasClassResource(ClassLoader loader, String className) {
+        String resourceName = className.replace('.', '/') + ".class";
+        try (InputStream input = loader.getResourceAsStream(resourceName)) {
+            return input != null;
         } catch (IOException | RuntimeException | LinkageError ignored) {
             return false;
         }
